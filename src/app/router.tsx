@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './Layout';
 import { PokedexPage } from '../features/pokedex/PokedexPage';
 import { RegulationsPage } from '../features/regulations/RegulationsPage';
@@ -19,7 +19,7 @@ export const AppRouter: React.FC = () => {
   }, [initAuth]);
 
   return (
-    <BrowserRouter>
+    <HashRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route
@@ -39,6 +39,6 @@ export const AppRouter: React.FC = () => {
         </Route>
         <Route path="*" element={<Navigate to="/regulacoes" replace />} />
       </Routes>
-    </BrowserRouter>
+    </HashRouter>
   );
 };

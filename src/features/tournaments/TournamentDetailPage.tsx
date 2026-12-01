@@ -76,7 +76,7 @@ export const TournamentDetailPage: React.FC = () => {
   const isOrganizer = tournament.organizerUserId === session?.userId;
   const isParticipant = tournament.participants.some((p) => p.userId === session?.userId);
   const maxSlots = tournament.maxParticipants ?? 64;
-  const inviteUrl = `${window.location.origin}/campeonatos/convite/${tournament.inviteCode}`;
+  const inviteUrl = `${window.location.origin}${window.location.pathname}#/campeonatos/convite/${tournament.inviteCode}`;
 
   const handleCopyInvite = async () => {
     try {

@@ -97,7 +97,7 @@ export const TournamentsPage: React.FC = () => {
   };
 
   const handleCopyInviteLink = async (tournament: Tournament) => {
-    const inviteUrl = `${window.location.origin}/campeonatos/convite/${tournament.inviteCode}`;
+    const inviteUrl = `${window.location.origin}${window.location.pathname}#/campeonatos/convite/${tournament.inviteCode}`;
     try {
       await navigator.clipboard.writeText(inviteUrl);
       setCopiedId(tournament.id);
