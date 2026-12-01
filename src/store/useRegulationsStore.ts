@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Regulation } from '../domain/models/regulation';
+import { PortableRegulationInput } from '../domain/serializers/regulationSerializer';
 import { useAuthStore } from './useAuthStore';
 
 interface RegulationsState {
@@ -8,6 +9,7 @@ interface RegulationsState {
   activeRegulationId: string | null;
   claimLegacyRegulations: (userId: string) => void;
   addRegulation: (regulation: Omit<Regulation, 'id' | 'updatedAt'>) => Regulation;
+  importRegulations: (items: PortableRegulationInput[]) => Regulation[];
   updateRegulation: (id: string, patch: Partial<Omit<Regulation, 'id'>>) => void;
   deleteRegulation: (id: string) => void;
   duplicateRegulation: (id: string) => Regulation | null;
@@ -48,6 +50,28 @@ export const useRegulationsStore = create<RegulationsState>()(
           activeRegulationId: newReg.id,
         }));
         return newReg;
+      },
+
+      importRegulations: (items) => {
+        if (items.length === 0) return [];
+        const currentUserId = useAuthStore.getState().session?.userId;
+        const now = new Date().toISOString();
+
+        const created: Regulation[] = items.map((item) => ({
+          ...item,
+          ownerUserId: currentUserId,
+          id: crypto.randomUUID(),
+          allowedPokemonIds: [...item.allowedPokemonIds],
+          bannedPokemonIds: [...item.bannedPokemonIds],
+          updatedAt: now,
+        }));
+
+        set((state) => ({
+          regulations: [...created, ...state.regulations],
+          activeRegulationId: created[0]?.id ?? state.activeRegulationId,
+        }));
+
+        return created;
       },
 
       updateRegulation: (id, patch) => {
