@@ -53,10 +53,10 @@ export const Layout: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 shrink-0">
             <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">
-              PK
+              GLS
             </div>
             <div className="hidden md:block">
-              <h1 className="font-bold text-base leading-tight text-white">PokéRules & Builder</h1>
+              <h1 className="font-bold text-base leading-tight text-white">GLS</h1>
               <p className="text-[11px] text-slate-400">Competitive Rules & Team Builder</p>
             </div>
           </div>
