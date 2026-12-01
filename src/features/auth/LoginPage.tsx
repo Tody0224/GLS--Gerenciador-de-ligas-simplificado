@@ -77,10 +77,10 @@ export const LoginPage: React.FC = () => {
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <div className="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center font-extrabold text-xl text-white shadow-lg shadow-indigo-600/30 mx-auto">
-            GLS
+            PK
           </div>
           <h1 className="text-2xl font-bold text-white tracking-tight">
-            GLS
+            PokéRules & Builder
           </h1>
           <p className="text-xs text-slate-400">
             Sistema Competitivo de Regulações, Equipes & Campeonatos

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck,
   BookOpen,
   Users,
   Trophy,
+  MessageSquare,
   UserCircle2,
   LogOut,
   KeyRound,
@@ -12,12 +13,14 @@ import {
 import { useRegulationsStore } from '../store/useRegulationsStore';
 import { useTeamsStore } from '../store/useTeamsStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { useSocialStore } from '../store/useSocialStore';
 import { ChangePasswordModal } from '../features/auth/ChangePasswordModal';
 
 export const Layout: React.FC = () => {
   const { session, logout } = useAuthStore();
   const { regulations, activeRegulationId, claimLegacyRegulations } = useRegulationsStore();
   const { claimLegacyTeams } = useTeamsStore();
+  const { friendships, messages, initSocialForUser } = useSocialStore();
   const navigate = useNavigate();
 
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
@@ -26,8 +29,20 @@ export const Layout: React.FC = () => {
     if (session?.userId) {
       claimLegacyRegulations(session.userId);
       claimLegacyTeams(session.userId);
+      initSocialForUser(session.userId);
     }
-  }, [session?.userId, claimLegacyRegulations, claimLegacyTeams]);
+  }, [session?.userId, claimLegacyRegulations, claimLegacyTeams, initSocialForUser]);
+
+  const socialBadgeCount = useMemo(() => {
+    if (!session?.userId) return 0;
+    const unreadMessages = messages.filter(
+      (m) => m.recipientId === session.userId && !m.readAt
+    ).length;
+    const pendingRequests = friendships.filter(
+      (f) => f.status === 'pending' && f.addresseeId === session.userId
+    ).length;
+    return unreadMessages + pendingRequests;
+  }, [session?.userId, messages, friendships]);
 
   const userRegulations = regulations.filter(
     (r) => !r.ownerUserId || r.ownerUserId === session?.userId
@@ -53,11 +68,11 @@ export const Layout: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 shrink-0">
             <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">
-              GLS
+              PK
             </div>
             <div className="hidden md:block">
-              <h1 className="font-bold text-base leading-tight text-white">GLS</h1>
-              <p className="text-[11px] text-slate-400">Gerenciador_de_ligas_simplificado</p>
+              <h1 className="font-bold text-base leading-tight text-white">PokéRules & Builder</h1>
+              <p className="text-[11px] text-slate-400">Competitive Rules & Team Builder</p>
             </div>
           </div>
 
@@ -77,6 +92,15 @@ export const Layout: React.FC = () => {
             <NavLink to="/campeonatos" className={linkClass}>
               <Trophy className="w-4 h-4 shrink-0" />
               <span>Campeonatos</span>
+            </NavLink>
+            <NavLink to="/amigos" className={linkClass}>
+              <MessageSquare className="w-4 h-4 shrink-0" />
+              <span>Amigos</span>
+              {socialBadgeCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-4">
+                  {socialBadgeCount}
+                </span>
+              )}
             </NavLink>
           </nav>
 

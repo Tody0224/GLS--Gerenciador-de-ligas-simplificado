@@ -7,6 +7,7 @@ import { TeamBuilderPage } from '../features/team-builder/TeamBuilderPage';
 import { TournamentsPage } from '../features/tournaments/TournamentsPage';
 import { TournamentInvitePage } from '../features/tournaments/TournamentInvitePage';
 import { TournamentDetailPage } from '../features/tournaments/TournamentDetailPage';
+import { AmigosPage } from '../features/social/AmigosPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { useAuthStore } from '../store/useAuthStore';
@@ -36,6 +37,7 @@ export const AppRouter: React.FC = () => {
           <Route path="/campeonatos" element={<TournamentsPage />} />
           <Route path="/campeonatos/convite/:inviteCode" element={<TournamentInvitePage />} />
           <Route path="/campeonatos/:tournamentId" element={<TournamentDetailPage />} />
+          <Route path="/amigos" element={<AmigosPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/regulacoes" replace />} />
       </Routes>

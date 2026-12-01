@@ -1,4 +1,4 @@
-# Pokémon Gerenciador_de_ligas_simplificado (Etapa 5)
+# Pokémon Competitive Rules & Team Builder (Etapa 5)
 
 Aplicação web modular para criação e gerenciamento de regulações competitivas de Pokémon, autenticação de treinadores (nome de usuário e senha) e construção completa de equipes integradas à **PokéAPI** com cache persistente em **IndexedDB**.
 

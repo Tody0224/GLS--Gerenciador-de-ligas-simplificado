@@ -5,9 +5,18 @@ import { generateSalt, hashPassword } from '../services/auth/passwordHash';
 const USERS_STORAGE_KEY = 'poke-builder-users-v1';
 const SESSION_STORAGE_KEY = 'poke-builder-session-v1';
 
-const DEMO_USER_ID = 'demo-trainer-001';
-const DEMO_USERNAME = 'treinador';
+export const DEMO_USER_ID = 'demo-trainer-001';
+export const DEMO_USERNAME = 'treinador';
 const DEMO_PASSWORD = '1234';
+
+export const DEMO_RIVAL_CYNTHIA_ID = 'demo-trainer-cynthia';
+export const DEMO_RIVAL_RED_ID = 'demo-trainer-red';
+
+const SEED_ACCOUNTS: Array<{ id: string; username: string; password: string }> = [
+  { id: DEMO_USER_ID, username: DEMO_USERNAME, password: DEMO_PASSWORD },
+  { id: DEMO_RIVAL_CYNTHIA_ID, username: 'cynthia', password: DEMO_PASSWORD },
+  { id: DEMO_RIVAL_RED_ID, username: 'red', password: DEMO_PASSWORD },
+];
 
 function loadStoredUsers(): UserAccount[] {
   try {
@@ -59,23 +68,31 @@ function persistSession(session: AuthSession | null, rememberMe = true): void {
   }
 }
 
-async function ensureDemoAccountExists(currentUsers: UserAccount[]): Promise<UserAccount[]> {
-  const hasDemo = currentUsers.some((u) => u.normalizedUsername === DEMO_USERNAME);
-  if (hasDemo) return currentUsers;
+async function ensureDemoAccountsExist(currentUsers: UserAccount[]): Promise<UserAccount[]> {
+  let next = [...currentUsers];
+  let changed = false;
 
-  const salt = generateSalt();
-  const passwordHash = await hashPassword(DEMO_PASSWORD, salt);
-  const demoAccount: UserAccount = {
-    id: DEMO_USER_ID,
-    username: DEMO_USERNAME,
-    normalizedUsername: DEMO_USERNAME,
-    passwordHash,
-    salt,
-    createdAt: new Date().toISOString(),
-  };
+  for (const seed of SEED_ACCOUNTS) {
+    const normalized = seed.username.toLowerCase();
+    const exists = next.some((u) => u.normalizedUsername === normalized || u.id === seed.id);
+    if (!exists) {
+      const salt = generateSalt();
+      const passwordHash = await hashPassword(seed.password, salt);
+      next.push({
+        id: seed.id,
+        username: seed.username,
+        normalizedUsername: normalized,
+        passwordHash,
+        salt,
+        createdAt: new Date().toISOString(),
+      });
+      changed = true;
+    }
+  }
 
-  const next = [demoAccount, ...currentUsers];
-  saveStoredUsers(next);
+  if (changed) {
+    saveStoredUsers(next);
+  }
   return next;
 }
 
@@ -89,6 +106,7 @@ interface AuthState {
   session: AuthSession | null;
   isReady: boolean;
   initAuth: () => Promise<void>;
+  syncUsersFromStorage: () => void;
   login: (username: string, password: string, rememberMe?: boolean) => Promise<AuthActionResult>;
   register: (
     username: string,
@@ -111,12 +129,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   initAuth: async () => {
     const existing = loadStoredUsers();
-    const updated = await ensureDemoAccountExists(existing);
+    const updated = await ensureDemoAccountsExist(existing);
     set({
       users: updated,
       session: loadStoredSession(),
       isReady: true,
     });
+  },
+
+  syncUsersFromStorage: () => {
+    set({ users: loadStoredUsers() });
   },
 
   login: async (usernameInput, password, rememberMe = true) => {
@@ -127,7 +149,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return { ok: false, error: 'Preencha o nome de usuário e a senha.' };
     }
 
-    const users = await ensureDemoAccountExists(get().users);
+    const users = await ensureDemoAccountsExist(get().users);
     const user = users.find((u) => u.normalizedUsername === normalized);
 
     if (!user) {
@@ -173,7 +195,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return { ok: false, error: 'A confirmação de senha não confere.' };
     }
 
-    const users = await ensureDemoAccountExists(get().users);
+    const users = await ensureDemoAccountsExist(get().users);
     if (users.some((u) => u.normalizedUsername === normalized)) {
       return { ok: false, error: 'Este nome de usuário já está em uso.' };
     }

@@ -1,8 +1,8 @@
 {
   "name": "pokemon-competitive-builder",
   "private": true,
-  "version": "0.8.1",
-  "description": "Pokémon Competitive Rules, Team Builder & Tournaments (Import/Export de Regulações + Swiss/Top Cut)",
+  "version": "0.9.0",
+  "description": "Pokémon Competitive Rules, Team Builder, Tournaments & Friends/Chat",
   "type": "module",
   "scripts": {
     "dev": "vite",
