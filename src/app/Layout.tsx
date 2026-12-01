@@ -1,0 +1,132 @@
+import React, { useEffect, useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import {
+  ShieldCheck,
+  BookOpen,
+  Users,
+  Trophy,
+  UserCircle2,
+  LogOut,
+  KeyRound,
+} from 'lucide-react';
+import { useRegulationsStore } from '../store/useRegulationsStore';
+import { useTeamsStore } from '../store/useTeamsStore';
+import { useAuthStore } from '../store/useAuthStore';
+import { ChangePasswordModal } from '../features/auth/ChangePasswordModal';
+
+export const Layout: React.FC = () => {
+  const { session, logout } = useAuthStore();
+  const { regulations, activeRegulationId, claimLegacyRegulations } = useRegulationsStore();
+  const { claimLegacyTeams } = useTeamsStore();
+  const navigate = useNavigate();
+
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (session?.userId) {
+      claimLegacyRegulations(session.userId);
+      claimLegacyTeams(session.userId);
+    }
+  }, [session?.userId, claimLegacyRegulations, claimLegacyTeams]);
+
+  const userRegulations = regulations.filter(
+    (r) => !r.ownerUserId || r.ownerUserId === session?.userId
+  );
+  const activeRegulation =
+    userRegulations.find((r) => r.id === activeRegulationId) ?? userRegulations[0];
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
+
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+      isActive
+        ? 'bg-indigo-600 text-white shadow-sm'
+        : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+    }`;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/90 backdrop-blur">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">
+              PK
+            </div>
+            <div className="hidden md:block">
+              <h1 className="font-bold text-base leading-tight text-white">PokéRules & Builder</h1>
+              <p className="text-[11px] text-slate-400">Competitive Rules & Team Builder</p>
+            </div>
+          </div>
+
+          <nav className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto" aria-label="Navegação principal">
+            <NavLink to="/regulacoes" className={linkClass}>
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Regulações</span>
+            </NavLink>
+            <NavLink to="/pokedex" className={linkClass}>
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span>Pokédex</span>
+            </NavLink>
+            <NavLink to="/team-builder" className={linkClass}>
+              <Users className="w-4 h-4 shrink-0" />
+              <span>Team Builder</span>
+            </NavLink>
+            <NavLink to="/campeonatos" className={linkClass}>
+              <Trophy className="w-4 h-4 shrink-0" />
+              <span>Campeonatos</span>
+            </NavLink>
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden xl:flex items-center gap-2 text-xs bg-slate-800/80 border border-slate-700 px-3 py-1.5 rounded-full max-w-[200px] truncate">
+              <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
+              <span className="font-semibold text-white truncate">
+                {activeRegulation ? activeRegulation.name : 'Sem regulação'}
+              </span>
+            </div>
+
+            {session && (
+              <div className="flex items-center gap-1.5 bg-slate-950/90 border border-slate-800 pl-2.5 pr-1.5 py-1 rounded-xl">
+                <UserCircle2 className="w-4 h-4 text-indigo-400 shrink-0" />
+                <span className="text-xs font-semibold text-slate-100 max-w-[100px] truncate">
+                  {session.username}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => setIsPasswordModalOpen(true)}
+                  title="Alterar senha"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Sair da conta"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-xs font-medium text-slate-200 hover:text-rose-200 transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Sair</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        <Outlet />
+      </main>
+
+      <ChangePasswordModal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+      />
+    </div>
+  );
+};

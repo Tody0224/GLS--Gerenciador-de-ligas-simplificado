@@ -1,0 +1,149 @@
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Plus, CheckCircle2, RefreshCw } from 'lucide-react';
+import { PokemonDetail, PokemonIndexItem } from '../../../domain/models/pokemon';
+import { fetchPokemonDetail } from '../../../services/pokeapi/endpoints';
+import { TypeBadge } from '../../../components/pokemon/TypeBadge';
+
+interface AllowedPokemonResultCardProps {
+  pokemon: PokemonIndexItem;
+  isAlreadyInTeam: boolean;
+  targetSlotLabel: string;
+  onAddToTeam: (detail: PokemonDetail) => void;
+}
+
+export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> = ({
+  pokemon,
+  isAlreadyInTeam,
+  targetSlotLabel,
+  onAddToTeam,
+}) => {
+  const { data: detail, isLoading } = useQuery({
+    queryKey: ['pokemon-detail', pokemon.id],
+    queryFn: () => fetchPokemonDetail(pokemon.id),
+  });
+
+  const bst = detail
+    ? Object.values(detail.baseStats).reduce((acc, v) => acc + v, 0)
+    : null;
+
+  return (
+    <div className="rounded-xl bg-slate-950/90 border border-slate-800 hover:border-indigo-500/70 p-4 flex flex-col justify-between gap-3 transition-all">
+      <div className="flex items-start gap-3">
+        <img
+          src={detail?.spriteUrl ?? pokemon.spriteUrl}
+          alt={pokemon.name}
+          loading="lazy"
+          className="w-16 h-16 object-contain bg-slate-900 rounded-lg p-1 border border-slate-800 shrink-0"
+        />
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-mono text-slate-500">
+              #{String(pokemon.id).padStart(4, '0')}
+            </span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
+              <CheckCircle2 className="w-3 h-3" />
+              Permitido
+            </span>
+          </div>
+
+          <h4 className="text-sm font-bold text-white capitalize truncate">
+            {pokemon.name.replace(/-/g, ' ')}
+          </h4>
+
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            {isLoading ? (
+              <span className="text-[11px] text-slate-500">Carregando tipos...</span>
+            ) : (
+              detail?.types.map((t) => <TypeBadge key={t} type={t} size="sm" />)
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          Habilidades
+        </p>
+        {isLoading || !detail ? (
+          <div className="h-5 bg-slate-900 rounded animate-pulse" />
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {detail.abilities.map((ab) => (
+              <span
+                key={`${ab.name}-${ab.slot}`}
+                className={`text-[11px] px-2 py-0.5 rounded capitalize border ${
+                  ab.isHidden
+                    ? 'bg-amber-950/40 border-amber-700/50 text-amber-300'
+                    : 'bg-slate-900 border-slate-800 text-slate-300'
+                }`}
+              >
+                {ab.name.replace(/-/g, ' ')} {ab.isHidden && '(HA)'}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
+        <div className="flex items-center justify-between text-[10px] text-slate-400">
+          <span className="font-semibold uppercase tracking-wider">Base Stats</span>
+          {bst !== null && <span className="font-mono text-indigo-300">BST {bst}</span>}
+        </div>
+        {isLoading || !detail ? (
+          <div className="h-8 bg-slate-900 rounded animate-pulse" />
+        ) : (
+          <div className="grid grid-cols-6 gap-1 text-center bg-slate-900/90 rounded-lg p-1.5 border border-slate-800/80">
+            <div>
+              <p className="text-[9px] text-slate-500">HP</p>
+              <p className="text-xs font-mono font-bold text-slate-200">{detail.baseStats.hp}</p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-500">ATK</p>
+              <p className="text-xs font-mono font-bold text-slate-200">{detail.baseStats.attack}</p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-500">DEF</p>
+              <p className="text-xs font-mono font-bold text-slate-200">{detail.baseStats.defense}</p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-500">SPA</p>
+              <p className="text-xs font-mono font-bold text-slate-200">
+                {detail.baseStats.specialAttack}
+              </p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-500">SPD</p>
+              <p className="text-xs font-mono font-bold text-slate-200">
+                {detail.baseStats.specialDefense}
+              </p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-500">SPE</p>
+              <p className="text-xs font-mono font-bold text-slate-200">{detail.baseStats.speed}</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <button
+        type="button"
+        disabled={!detail}
+        onClick={() => detail && onAddToTeam(detail)}
+        className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
+      >
+        {isAlreadyInTeam ? (
+          <>
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Adicionar novamente ({targetSlotLabel})</span>
+          </>
+        ) : (
+          <>
+            <Plus className="w-3.5 h-3.5" />
+            <span>Adicionar ({targetSlotLabel})</span>
+          </>
+        )}
+      </button>
+    </div>
+  );
+};

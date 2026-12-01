@@ -1,0 +1,425 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  X,
+  Trophy,
+  ShieldCheck,
+  Info,
+  ImagePlus,
+  Trash2,
+  Users,
+  GitBranch,
+} from 'lucide-react';
+import { Regulation } from '../../../domain/models/regulation';
+import { SeriesFormat, TopCutSize } from '../../../domain/models/tournament';
+import {
+  suggestSwissRounds,
+  suggestTopCutSize,
+} from '../../../domain/calculators/swissEngine';
+import { getVersionLabel } from '../../../domain/constants/versionGroups';
+import { compressTournamentLogoFile } from '../../../services/storage/logoImageHelper';
+
+export interface CreateTournamentFormValues {
+  name: string;
+  description: string;
+  logoUrl: string | null;
+  maxParticipants: number;
+  regulation: Regulation;
+  seriesFormat: SeriesFormat;
+  topCutSize: TopCutSize;
+  totalSwissRounds: number;
+}
+
+interface CreateTournamentModalProps {
+  isOpen: boolean;
+  regulations: Regulation[];
+  defaultRegulationId?: string | null;
+  onClose: () => void;
+  onSubmit: (values: CreateTournamentFormValues) => void;
+}
+
+const QUICK_PLAYER_COUNTS = [4, 8, 12, 16, 32];
+
+export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
+  isOpen,
+  regulations,
+  defaultRegulationId,
+  onClose,
+  onSubmit,
+}) => {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [maxParticipants, setMaxParticipants] = useState<number>(8);
+  const [regulationId, setRegulationId] = useState('');
+  const [seriesFormat, setSeriesFormat] = useState<SeriesFormat>('MD3');
+  const [topCutSize, setTopCutSize] = useState<TopCutSize>(4);
+  const [totalSwissRounds, setTotalSwissRounds] = useState<number>(3);
+  const [error, setError] = useState('');
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setName('');
+      setDescription('');
+      setLogoUrl(null);
+      setMaxParticipants(8);
+      const initialReg =
+        regulations.find((r) => r.id === defaultRegulationId)?.id ??
+        regulations[0]?.id ??
+        '';
+      setRegulationId(initialReg);
+      setSeriesFormat('MD3');
+      setTopCutSize(suggestTopCutSize(8));
+      setTotalSwissRounds(suggestSwissRounds(8));
+      setError('');
+    }
+  }, [isOpen, regulations, defaultRegulationId]);
+
+  if (!isOpen) return null;
+
+  const selectedRegulation = regulations.find((r) => r.id === regulationId) ?? null;
+
+  const handleParticipantsCountChange = (rawCount: number) => {
+    const clamped = Math.max(2, Math.min(128, Math.floor(rawCount || 2)));
+    setMaxParticipants(clamped);
+    setTopCutSize(suggestTopCutSize(clamped));
+    setTotalSwissRounds(suggestSwissRounds(clamped));
+  };
+
+  const handleLogoFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError('');
+    try {
+      const compressed = await compressTournamentLogoFile(file);
+      setLogoUrl(compressed);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao carregar o logo.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError('Informe um nome para o campeonato.');
+      return;
+    }
+    if (!selectedRegulation) {
+      setError('Selecione uma regulação obrigatória para o campeonato.');
+      return;
+    }
+    if (maxParticipants < 2 || maxParticipants > 128) {
+      setError('A quantidade de participantes deve ser entre 2 e 128.');
+      return;
+    }
+    if (totalSwissRounds < 1 || totalSwissRounds > 10) {
+      setError('O número de rodadas suíças deve estar entre 1 e 10.');
+      return;
+    }
+
+    onSubmit({
+      name: name.trim(),
+      description: description.trim(),
+      logoUrl,
+      maxParticipants,
+      regulation: selectedRegulation,
+      seriesFormat,
+      topCutSize,
+      totalSwissRounds,
+    });
+    onClose();
+  };
+
+  const availableTopCuts: TopCutSize[] = ([2, 4, 8, 16] as TopCutSize[]).filter(
+    (size) => size <= maxParticipants
+  );
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <Trophy className="w-5 h-5 text-indigo-400" />
+            <h3 className="text-lg font-bold text-white">Novo Campeonato</h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200">
+              {error}
+            </div>
+          )}
+
+          {/* Slot do Logo do Campeonato + Nome e Descrição */}
+          <div className="flex flex-col sm:flex-row gap-4 items-start">
+            <div className="space-y-1.5 shrink-0">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Logo do Campeonato
+              </label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleLogoFileSelected}
+                className="hidden"
+              />
+
+              {logoUrl ? (
+                <div className="relative w-28 h-28 rounded-2xl bg-slate-950 border border-indigo-500/60 overflow-hidden group">
+                  <img
+                    src={logoUrl}
+                    alt="Logo do campeonato"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Trocar imagem"
+                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-white"
+                    >
+                      <ImagePlus className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLogoUrl(null)}
+                      title="Remover logo"
+                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-white"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-28 h-28 rounded-2xl border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/70 hover:bg-slate-950 flex flex-col items-center justify-center gap-1.5 text-slate-400 hover:text-indigo-300 transition-colors p-2 text-center"
+                >
+                  <ImagePlus className="w-6 h-6" />
+                  <span className="text-[11px] font-semibold leading-tight">
+                    Adicionar Logo
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 w-full space-y-3">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                  Nome do Campeonato *
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ex.: Copa Liga Paldea — Temporada 1"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                  Descrição / Regras Gerais (Opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Informe horários, canal de comunicação ou observações para os treinadores..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Regulação Vinculada */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Regulação Vinculada (Obrigatória) *
+            </label>
+            {regulations.length === 0 ? (
+              <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-700/70 text-xs text-amber-200 space-y-2">
+                <p>Você ainda não possui regulações cadastradas para vincular ao campeonato.</p>
+                <Link
+                  to="/regulacoes"
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 font-semibold text-white"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Criar Regulação Primeiro</span>
+                </Link>
+              </div>
+            ) : (
+              <>
+                <select
+                  value={regulationId}
+                  onChange={(e) => setRegulationId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                >
+                  {regulations.map((reg) => (
+                    <option key={reg.id} value={reg.id}>
+                      {reg.name} ({reg.battleFormat.toUpperCase()} • {getVersionLabel(reg.versionGroup)})
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1.5 text-[11px] text-slate-400 flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                  <span>
+                    Uma cópia congelada (snapshot) desta regulação será salva no torneio para validar automaticamente todas as equipes inscritas.
+                  </span>
+                </p>
+              </>
+            )}
+          </div>
+
+          {/* Quantidade de Pessoas no Campeonato -> Gera Chaveamento & Rodadas Automaticamente */}
+          <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-300">
+                <Users className="w-4 h-4" />
+                <span>Quantidade de Pessoas no Campeonato *</span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {QUICK_PLAYER_COUNTS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => handleParticipantsCountChange(preset)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                      maxParticipants === preset
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                    }`}
+                  >
+                    {preset} jog.
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+              <div>
+                <span className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                  Número de Vagas (2–128)
+                </span>
+                <input
+                  type="number"
+                  min={2}
+                  max={128}
+                  value={maxParticipants}
+                  onChange={(e) => handleParticipantsCountChange(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <span className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                  Chaveamento Final (Auto)
+                </span>
+                <select
+                  value={topCutSize}
+                  onChange={(e) => setTopCutSize(Number(e.target.value) as TopCutSize)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-amber-300 focus:outline-none focus:border-indigo-500"
+                >
+                  {availableTopCuts.map((size) => (
+                    <option key={size} value={size}>
+                      {size === 2 ? 'Top 2 (Final Direta)' : `Top ${size} Eliminatório`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <span className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                  Rodadas Suíças (Auto)
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={totalSwissRounds}
+                  onChange={(e) =>
+                    setTotalSwissRounds(Math.max(1, Math.min(10, Number(e.target.value) || 1)))
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+              <GitBranch className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <span>
+                Para <strong>{maxParticipants} participantes</strong>: estrutura gerada com{' '}
+                <strong className="text-slate-200">{totalSwissRounds} rodada(s) suíça(s)</strong> + chaveamento{' '}
+                <strong className="text-amber-300">
+                  {topCutSize === 2 ? 'Final (Top 2)' : `Top ${topCutSize}`}
+                </strong>
+                .
+              </span>
+            </p>
+          </div>
+
+          {/* Formato da Série */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Formato da Série
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(['MD1', 'MD3'] as SeriesFormat[]).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => setSeriesFormat(fmt)}
+                  className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+                    seriesFormat === fmt
+                      ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  {fmt === 'MD1' ? 'MD1 (Jogo Único)' : 'MD3 (Melhor de 3)'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={regulations.length === 0}
+              className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20"
+            >
+              Criar Campeonato e Gerar Convite
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

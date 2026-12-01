@@ -1,0 +1,296 @@
+import React, { useMemo, useState } from 'react';
+import { Trophy, Crown, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
+import { Tournament, TournamentMatch } from '../../../domain/models/tournament';
+import { computeSwissStandings } from '../../../domain/calculators/swissEngine';
+import { TeamPreviewStrip } from './TeamPreviewStrip';
+
+interface TopCutBracketViewProps {
+  tournament: Tournament;
+  currentUserId: string;
+  isOrganizer: boolean;
+  onSubmitTopCutResult: (
+    matchId: string,
+    scoreA: number,
+    scoreB: number
+  ) => { ok: boolean; error?: string };
+}
+
+export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
+  tournament,
+  currentUserId,
+  isOrganizer,
+  onSubmitTopCutResult,
+}) => {
+  const [error, setError] = useState('');
+
+  const topCutMatches = useMemo(
+    () => tournament.matches.filter((m) => m.phase === 'top_cut'),
+    [tournament.matches]
+  );
+
+  const seedMap = useMemo(() => {
+    const standings = computeSwissStandings(tournament.participants, tournament.matches);
+    const map = new Map<string, number>();
+    standings.forEach((row) => map.set(row.participant.userId, row.rank));
+    return map;
+  }, [tournament.participants, tournament.matches]);
+
+  const participantMap = useMemo(() => {
+    const map = new Map<string, (typeof tournament.participants)[number]>();
+    for (const p of tournament.participants) {
+      map.set(p.userId, p);
+    }
+    return map;
+  }, [tournament.participants]);
+
+  const roundsGrouped = useMemo(() => {
+    const roundNumbers = Array.from(new Set(topCutMatches.map((m) => m.round))).sort(
+      (a, b) => a - b
+    );
+    return roundNumbers.map((rNum) => {
+      const matches = topCutMatches
+        .filter((m) => m.round === rNum)
+        .sort((a, b) => a.matchIndex - b.matchIndex);
+      return {
+        round: rNum,
+        label: matches[0]?.roundLabel ?? `Fase ${rNum}`,
+        matches,
+      };
+    });
+  }, [topCutMatches]);
+
+  const champion = tournament.championUserId
+    ? participantMap.get(tournament.championUserId) ?? null
+    : null;
+
+  const handleReport = (match: TournamentMatch, scoreA: number, scoreB: number) => {
+    setError('');
+    const res = onSubmitTopCutResult(match.id, scoreA, scoreB);
+    if (!res.ok) {
+      setError(res.error ?? 'Não foi possível registrar o resultado.');
+    }
+  };
+
+  if (topCutMatches.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-10 text-center space-y-2">
+        <Trophy className="w-10 h-10 text-amber-400 mx-auto" />
+        <h3 className="text-base font-bold text-white">
+          Chaveamento Top {tournament.topCutSize} Aguardando Fase Suíça
+        </h3>
+        <p className="text-xs text-slate-400 max-w-md mx-auto">
+          Ao concluir as {tournament.totalSwissRounds} rodadas da Fase Suíça, os{' '}
+          <strong>{tournament.topCutSize} melhores colocados</strong> serão cruzados automaticamente por seed nesta chave eliminatória.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Banner do Campeão */}
+      {champion && (
+        <div className="rounded-2xl bg-gradient-to-r from-amber-950/60 via-slate-900 to-indigo-950/60 border border-amber-500/50 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xl">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center shrink-0">
+              <Crown className="w-8 h-8 text-amber-400" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
+                Campeão do Torneio • {tournament.name}
+              </span>
+              <h3 className="text-2xl font-extrabold text-white">{champion.username}</h3>
+              <p className="text-xs text-slate-300">
+                Seed #{seedMap.get(champion.userId) ?? '-'} na Fase Suíça
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <TeamPreviewStrip teamPreview={champion.teamPreview} showPrivacyBadge />
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Árvore Horizontal do Top Cut */}
+      <div className="overflow-x-auto pb-2">
+        <div className="min-w-[760px] grid grid-flow-col auto-cols-fr gap-6">
+          {roundsGrouped.map((col) => (
+            <div key={col.round} className="space-y-4 flex flex-col">
+              <div className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                  {col.label}
+                </h4>
+              </div>
+
+              <div className="flex-1 flex flex-col justify-around gap-4">
+                {col.matches.map((match) => {
+                  const playerA = match.playerAId ? participantMap.get(match.playerAId) : null;
+                  const playerB = match.playerBId ? participantMap.get(match.playerBId) : null;
+                  const seedA = match.playerAId ? seedMap.get(match.playerAId) : undefined;
+                  const seedB = match.playerBId ? seedMap.get(match.playerBId) : undefined;
+
+                  const isReady = Boolean(playerA && playerB);
+                  const canReport =
+                    isReady &&
+                    (isOrganizer ||
+                      currentUserId === match.playerAId ||
+                      currentUserId === match.playerBId);
+
+                  return (
+                    <div
+                      key={match.id}
+                      className={`rounded-2xl border p-4 space-y-3 bg-slate-900/95 ${
+                        match.isCompleted
+                          ? 'border-slate-800'
+                          : isReady
+                          ? 'border-indigo-500/50 shadow-lg shadow-indigo-950/30'
+                          : 'border-slate-800/70 opacity-80'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-400">
+                        <span>
+                          {col.label} #{match.matchIndex + 1}
+                        </span>
+                        {match.isCompleted ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Finalizada
+                          </span>
+                        ) : isReady ? (
+                          <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                            <Clock className="w-3 h-3" />
+                            Em disputa
+                          </span>
+                        ) : (
+                          <span>Aguardando chave anterior</span>
+                        )}
+                      </div>
+
+                      {/* Slot A */}
+                      <div
+                        className={`p-2.5 rounded-xl border space-y-1.5 ${
+                          match.winnerId && match.winnerId === match.playerAId
+                            ? 'bg-emerald-950/30 border-emerald-600/60'
+                            : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {seedA !== undefined && (
+                              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-800 text-indigo-300">
+                                #{seedA}
+                              </span>
+                            )}
+                            <span className="text-xs font-bold text-white truncate">
+                              {playerA ? playerA.username : 'A definir'}
+                            </span>
+                          </div>
+                          <span className="text-base font-extrabold font-mono text-white">
+                            {match.scoreA}
+                          </span>
+                        </div>
+                        {playerA && <TeamPreviewStrip teamPreview={playerA.teamPreview} compact />}
+                      </div>
+
+                      {/* Slot B */}
+                      <div
+                        className={`p-2.5 rounded-xl border space-y-1.5 ${
+                          match.winnerId && match.winnerId === match.playerBId
+                            ? 'bg-emerald-950/30 border-emerald-600/60'
+                            : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {seedB !== undefined && (
+                              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-800 text-indigo-300">
+                                #{seedB}
+                              </span>
+                            )}
+                            <span className="text-xs font-bold text-white truncate">
+                              {playerB ? playerB.username : 'A definir'}
+                            </span>
+                          </div>
+                          <span className="text-base font-extrabold font-mono text-white">
+                            {match.scoreB}
+                          </span>
+                        </div>
+                        {playerB && <TeamPreviewStrip teamPreview={playerB.teamPreview} compact />}
+                      </div>
+
+                      {/* Controles de Placar Eliminatório (sem empate) */}
+                      {canReport && (
+                        <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                          <span className="block text-[10px] font-semibold uppercase text-slate-400">
+                            Definir vencedor ({tournament.seriesFormat}):
+                          </span>
+                          {tournament.seriesFormat === 'MD1' ? (
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleReport(match, 1, 0)}
+                                className="px-2 py-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-700/60 text-[11px] font-semibold text-emerald-200 truncate"
+                              >
+                                1–0 {playerA?.username}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReport(match, 0, 1)}
+                                className="px-2 py-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-700/60 text-[11px] font-semibold text-emerald-200 truncate"
+                              >
+                                0–1 {playerB?.username}
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleReport(match, 2, 0)}
+                                className="px-2 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-700/60 text-[11px] font-semibold text-emerald-200"
+                              >
+                                2–0 ({playerA?.username})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReport(match, 2, 1)}
+                                className="px-2 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-700/60 text-[11px] font-semibold text-emerald-200"
+                              >
+                                2–1 ({playerA?.username})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReport(match, 1, 2)}
+                                className="px-2 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-700/60 text-[11px] font-semibold text-emerald-200"
+                              >
+                                1–2 ({playerB?.username})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReport(match, 0, 2)}
+                                className="px-2 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-700/60 text-[11px] font-semibold text-emerald-200"
+                              >
+                                0–2 ({playerB?.username})
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

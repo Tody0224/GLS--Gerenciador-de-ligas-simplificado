@@ -1,0 +1,83 @@
+import { Regulation } from './regulation';
+import { CompetitiveTeam } from './team';
+
+export type TournamentStatus =
+  | 'inscricoes_abertas'
+  | 'suico_em_andamento'
+  | 'top_cut'
+  | 'finalizado';
+
+export type SeriesFormat = 'MD1' | 'MD3';
+export type TopCutSize = 2 | 4 | 8 | 16;
+export type TournamentPhase = 'swiss' | 'top_cut';
+
+export interface TeamPreviewPokemon {
+  slot: number;
+  pokemonId: number;
+  speciesName: string;
+  spriteUrl: string;
+}
+
+export interface TournamentParticipant {
+  userId: string;
+  username: string;
+  joinedAt: string;
+  teamName: string;
+  /** Cópia completa da equipe mantida apenas para auditoria de conformidade com a regulação */
+  teamSnapshot: CompetitiveTeam;
+  /** Projeção pública: APENAS os 6 Pokémon (ID, espécie e sprite), sem builds */
+  teamPreview: TeamPreviewPokemon[];
+  /** Estatísticas acumuladas na Fase Suíça */
+  matchPoints: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  gamesWon: number;
+  gamesLost: number;
+  opponentIds: string[];
+  hadBye: boolean;
+}
+
+export interface TournamentMatch {
+  id: string;
+  phase: TournamentPhase;
+  round: number;
+  roundLabel: string;
+  matchIndex: number;
+  playerAId: string | null;
+  playerBId: string | null;
+  scoreA: number;
+  scoreB: number;
+  /** ID do vencedor, 'TIE' em caso de empate no Suíço, ou null enquanto pendente */
+  winnerId: string | null;
+  isBye: boolean;
+  isCompleted: boolean;
+  /** Vínculo para avanço automático no Top Cut */
+  nextMatchId?: string | null;
+  nextMatchSlot?: 'A' | 'B' | null;
+}
+
+export interface Tournament {
+  id: string;
+  name: string;
+  description: string;
+  /** Imagem (Data URL comprimida ou URL externa) usada como logo do campeonato */
+  logoUrl?: string | null;
+  /** Quantidade máxima de pessoas/vagas escolhida pelo organizador */
+  maxParticipants: number;
+  organizerUserId: string;
+  organizerUsername: string;
+  status: TournamentStatus;
+  inviteCode: string;
+  seriesFormat: SeriesFormat;
+  topCutSize: TopCutSize;
+  totalSwissRounds: number;
+  currentSwissRound: number;
+  /** Cópia congelada (snapshot) das regras da regulação no momento da criação */
+  regulationSnapshot: Regulation;
+  participants: TournamentParticipant[];
+  matches: TournamentMatch[];
+  championUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

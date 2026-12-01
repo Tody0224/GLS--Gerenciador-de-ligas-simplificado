@@ -1,0 +1,323 @@
+import { fetchPokeApi } from './client';
+import {
+  CHAMPIONS_FALLBACK_VERSION_GROUP,
+  CHAMPIONS_VERSION_GROUP,
+  NATIONAL_DEX_VERSION_GROUP,
+  resolveLatestMainlineVersionGroup,
+} from '../../domain/constants/versionGroups';
+import {
+  AbilityDetail,
+  ItemDetail,
+  MoveDetail,
+  NamedResourceItem,
+  PokemonDetail,
+  PokemonIndexItem,
+} from '../../domain/models/pokemon';
+
+interface RawNamedListResponse {
+  results: { name: string; url: string }[];
+}
+
+interface RawPokemonResponse {
+  id: number;
+  name: string;
+  types: { slot: number; type: { name: string } }[];
+  abilities: { slot: number; is_hidden: boolean; ability: { name: string } }[];
+  stats: { base_stat: number; stat: { name: string } }[];
+  sprites: {
+    front_default: string | null;
+    other?: {
+      'official-artwork'?: {
+        front_default: string | null;
+      };
+    };
+  };
+  moves: {
+    move: { name: string };
+    version_group_details: {
+      level_learned_at: number;
+      move_learn_method: { name: string };
+      version_group: { name: string };
+    }[];
+  }[];
+}
+
+interface RawTypeResponse {
+  pokemon: { pokemon: { name: string; url: string } }[];
+}
+
+interface RawAbilityResponse {
+  id: number;
+  name: string;
+  pokemon: { is_hidden: boolean; pokemon: { name: string; url: string } }[];
+  effect_entries: { effect: string; short_effect: string; language: { name: string } }[];
+  flavor_text_entries: { flavor_text: string; language: { name: string } }[];
+}
+
+interface RawMoveResponse {
+  id: number;
+  name: string;
+  type: { name: string };
+  damage_class: { name: 'physical' | 'special' | 'status' };
+  power: number | null;
+  accuracy: number | null;
+  pp: number | null;
+  priority: number;
+  effect_chance: number | null;
+  learned_by_pokemon: { name: string; url: string }[];
+  effect_entries: { effect: string; short_effect: string; language: { name: string } }[];
+  flavor_text_entries: { flavor_text: string; language: { name: string } }[];
+}
+
+interface RawItemAttributeResponse {
+  items: { name: string; url: string }[];
+}
+
+interface RawItemResponse {
+  id: number;
+  name: string;
+  sprites: { default: string | null };
+  effect_entries: { effect: string; short_effect: string; language: { name: string } }[];
+  flavor_text_entries: { text: string; language: { name: string } }[];
+}
+
+function extractIdFromUrl(url: string): number {
+  const parts = url.replace(/\/$/, '').split('/');
+  return Number(parts[parts.length - 1]);
+}
+
+export function getOfficialSpriteUrl(id: number): string {
+  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+}
+
+export function getItemSpriteUrl(itemName: string): string {
+  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${itemName}.png`;
+}
+
+export async function fetchAllPokemonIndex(): Promise<PokemonIndexItem[]> {
+  const raw = await fetchPokeApi<RawNamedListResponse>('/pokemon?limit=1500');
+  return raw.results.map((item) => {
+    const id = extractIdFromUrl(item.url);
+    return {
+      id,
+      name: item.name,
+      spriteUrl: getOfficialSpriteUrl(id),
+    };
+  });
+}
+
+export async function fetchAllAbilitiesIndex(): Promise<NamedResourceItem[]> {
+  const raw = await fetchPokeApi<RawNamedListResponse>('/ability?limit=450');
+  return raw.results
+    .map((item) => ({
+      id: extractIdFromUrl(item.url),
+      name: item.name,
+    }))
+    .filter((item) => item.id < 10000);
+}
+
+export async function fetchAllMovesIndex(): Promise<NamedResourceItem[]> {
+  const raw = await fetchPokeApi<RawNamedListResponse>('/move?limit=1000');
+  return raw.results
+    .map((item) => ({
+      id: extractIdFromUrl(item.url),
+      name: item.name,
+    }))
+    .filter((item) => item.id < 10000);
+}
+
+export async function fetchHoldableItemsIndex(): Promise<NamedResourceItem[]> {
+  const [holdable, holdableActive] = await Promise.all([
+    fetchPokeApi<RawItemAttributeResponse>('/item-attribute/holdable'),
+    fetchPokeApi<RawItemAttributeResponse>('/item-attribute/holdable-active'),
+  ]);
+
+  const map = new Map<string, NamedResourceItem>();
+  for (const item of [...holdable.items, ...holdableActive.items]) {
+    if (!map.has(item.name)) {
+      map.set(item.name, {
+        id: extractIdFromUrl(item.url),
+        name: item.name,
+      });
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function fetchPokemonIdsByType(typeName: string): Promise<Set<number>> {
+  const raw = await fetchPokeApi<RawTypeResponse>(`/type/${typeName.toLowerCase()}`);
+  const ids = new Set<number>();
+  for (const entry of raw.pokemon) {
+    ids.add(extractIdFromUrl(entry.pokemon.url));
+  }
+  return ids;
+}
+
+export async function fetchPokemonIdsByAbility(abilityName: string): Promise<Set<number>> {
+  const raw = await fetchPokeApi<RawAbilityResponse>(`/ability/${abilityName.toLowerCase()}`);
+  const ids = new Set<number>();
+  for (const entry of raw.pokemon) {
+    ids.add(extractIdFromUrl(entry.pokemon.url));
+  }
+  return ids;
+}
+
+export async function fetchPokemonIdsByMove(
+  moveName: string,
+  versionGroup?: string
+): Promise<Set<number>> {
+  const normalizedMove = moveName.trim().toLowerCase().replace(/\s+/g, '-');
+  const raw = await fetchPokeApi<RawMoveResponse>(`/move/${normalizedMove}`);
+
+  const candidateIds = Array.from(
+    new Set(
+      raw.learned_by_pokemon
+        .map((entry) => extractIdFromUrl(entry.url))
+        .filter((id) => Number.isFinite(id) && id > 0)
+    )
+  );
+
+  if (!versionGroup) {
+    return new Set(candidateIds);
+  }
+
+  const validIds = new Set<number>();
+  const batchSize = 25;
+
+  for (let i = 0; i < candidateIds.length; i += batchSize) {
+    const batch = candidateIds.slice(i, i + batchSize);
+    const settled = await Promise.allSettled(
+      batch.map((id) => fetchPokemonDetail(id))
+    );
+
+    for (const result of settled) {
+      if (result.status === 'fulfilled') {
+        const detail = result.value;
+        let effectiveVersionGroup = versionGroup;
+
+        if (versionGroup === NATIONAL_DEX_VERSION_GROUP) {
+          effectiveVersionGroup =
+            resolveLatestMainlineVersionGroup(detail.moves.map((m) => m.versionGroup)) ??
+            versionGroup;
+        } else if (versionGroup === CHAMPIONS_VERSION_GROUP) {
+          const hasDirect = detail.moves.some((m) => m.versionGroup === CHAMPIONS_VERSION_GROUP);
+          if (!hasDirect) {
+            effectiveVersionGroup = CHAMPIONS_FALLBACK_VERSION_GROUP;
+          }
+        }
+
+        const learnsInVersion = detail.moves.some(
+          (m) => m.moveName === normalizedMove && m.versionGroup === effectiveVersionGroup
+        );
+        if (learnsInVersion) {
+          validIds.add(detail.id);
+        }
+      }
+    }
+  }
+
+  return validIds;
+}
+
+export async function fetchAbilityDetail(abilityName: string): Promise<AbilityDetail> {
+  const raw = await fetchPokeApi<RawAbilityResponse>(`/ability/${abilityName.toLowerCase()}`);
+  const enEffect = raw.effect_entries.find((e) => e.language.name === 'en');
+  const enFlavor = raw.flavor_text_entries.find((f) => f.language.name === 'en');
+  const description = (
+    enEffect?.short_effect ||
+    enFlavor?.flavor_text ||
+    'Sem descrição disponível na PokéAPI.'
+  ).replace(/\s+/g, ' ');
+
+  return {
+    id: raw.id,
+    name: raw.name,
+    description,
+  };
+}
+
+export async function fetchMoveDetail(moveName: string): Promise<MoveDetail> {
+  const raw = await fetchPokeApi<RawMoveResponse>(`/move/${moveName.toLowerCase()}`);
+  const enEffect = raw.effect_entries.find((e) => e.language.name === 'en');
+  const enFlavor = raw.flavor_text_entries.find((f) => f.language.name === 'en');
+  const rawDesc =
+    enEffect?.short_effect ||
+    enFlavor?.flavor_text ||
+    'Sem descrição disponível na PokéAPI.';
+
+  const description = rawDesc
+    .replace(/\$effect_chance/g, String(raw.effect_chance ?? ''))
+    .replace(/\s+/g, ' ');
+
+  return {
+    id: raw.id,
+    name: raw.name,
+    type: raw.type.name,
+    damageClass: raw.damage_class.name,
+    power: raw.power,
+    accuracy: raw.accuracy,
+    pp: raw.pp,
+    priority: raw.priority,
+    description,
+  };
+}
+
+export async function fetchItemDetail(itemName: string): Promise<ItemDetail> {
+  const raw = await fetchPokeApi<RawItemResponse>(`/item/${itemName.toLowerCase()}`);
+  const enEffect = raw.effect_entries.find((e) => e.language.name === 'en');
+  const enFlavor = raw.flavor_text_entries.find((f) => f.language.name === 'en');
+  const description = (
+    enEffect?.short_effect ||
+    enFlavor?.text ||
+    'Sem descrição disponível na PokéAPI.'
+  ).replace(/\s+/g, ' ');
+
+  return {
+    id: raw.id,
+    name: raw.name,
+    spriteUrl: raw.sprites.default ?? getItemSpriteUrl(raw.name),
+    description,
+  };
+}
+
+export async function fetchPokemonDetail(idOrName: number | string): Promise<PokemonDetail> {
+  const raw = await fetchPokeApi<RawPokemonResponse>(`/pokemon/${String(idOrName).toLowerCase()}`);
+
+  const statMap: Record<string, number> = {};
+  for (const s of raw.stats) {
+    statMap[s.stat.name] = s.base_stat;
+  }
+
+  return {
+    id: raw.id,
+    name: raw.name,
+    types: raw.types.sort((a, b) => a.slot - b.slot).map((t) => t.type.name),
+    abilities: raw.abilities.map((a) => ({
+      name: a.ability.name,
+      isHidden: a.is_hidden,
+      slot: a.slot,
+    })),
+    baseStats: {
+      hp: statMap['hp'] ?? 0,
+      attack: statMap['attack'] ?? 0,
+      defense: statMap['defense'] ?? 0,
+      specialAttack: statMap['special-attack'] ?? 0,
+      specialDefense: statMap['special-defense'] ?? 0,
+      speed: statMap['speed'] ?? 0,
+    },
+    spriteUrl: raw.sprites.front_default ?? getOfficialSpriteUrl(raw.id),
+    artworkUrl:
+      raw.sprites.other?.['official-artwork']?.front_default ??
+      raw.sprites.front_default ??
+      getOfficialSpriteUrl(raw.id),
+    moves: raw.moves.flatMap((m) =>
+      m.version_group_details.map((v) => ({
+        moveName: m.move.name,
+        versionGroup: v.version_group.name,
+        learnMethod: v.move_learn_method.name,
+        levelLearnedAt: v.level_learned_at,
+      }))
+    ),
+  };
+}
