@@ -57,7 +57,7 @@ export const Layout: React.FC = () => {
             </div>
             <div className="hidden md:block">
               <h1 className="font-bold text-base leading-tight text-white">GLS</h1>
-              <p className="text-[11px] text-slate-400">Competitive Rules & Team Builder</p>
+              <p className="text-[11px] text-slate-400">Gerenciador_de_ligas_simplificado</p>
             </div>
           </div>
 
