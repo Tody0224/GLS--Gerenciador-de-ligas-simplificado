@@ -1,0 +1,2 @@
+# GLS_-Gerenciador_de_ligas_simplificado-
+Gerenciador_de_ligas_simplificado
