@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Users,
   Plus,
@@ -14,9 +14,12 @@ import {
   RotateCcw,
   Swords,
   X,
+  Trophy,
+  Send,
 } from 'lucide-react';
 import { useTeamsStore } from '../../store/useTeamsStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
+import { useTournamentsStore } from '../../store/useTournamentsStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { POKEMON_TYPES } from '../../domain/constants/types';
 import { getVersionLabel } from '../../domain/constants/versionGroups';
@@ -41,6 +44,9 @@ import { AllowedPokemonResultCard } from './components/AllowedPokemonResultCard'
 
 export const TeamBuilderPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const targetTournamentId = searchParams.get('tournamentId');
 
   const {
     teams,
@@ -54,9 +60,12 @@ export const TeamBuilderPage: React.FC = () => {
     updateTeamSlotMember,
   } = useTeamsStore();
 
-  const { regulations, activeRegulationId, addRegulation } = useRegulationsStore();
+  const { regulations, activeRegulationId, addRegulation, setActiveRegulationId } =
+    useRegulationsStore();
+  const { tournaments, submitParticipantTeam } = useTournamentsStore();
 
   const [selectedSlot, setSelectedSlot] = useState<number>(0);
+  const [tournamentSubmitError, setTournamentSubmitError] = useState('');
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -77,9 +86,60 @@ export const TeamBuilderPage: React.FC = () => {
     [regulations, session?.userId]
   );
 
+  const targetTournament = useMemo(() => {
+    if (!targetTournamentId) return null;
+    const found = tournaments.find((t) => t.id === targetTournamentId) ?? null;
+    if (!found || found.status !== 'inscricoes_abertas') return null;
+    const isJoined = found.participants.some((p) => p.userId === session?.userId);
+    return isJoined ? found : null;
+  }, [targetTournamentId, tournaments, session?.userId]);
+
+  const tournamentRegulationInAccount = useMemo(() => {
+    if (!targetTournament) return null;
+    const snap = targetTournament.regulationSnapshot;
+    return (
+      userRegulations.find(
+        (r) =>
+          r.name === snap.name &&
+          r.versionGroup === snap.versionGroup &&
+          r.battleFormat === snap.battleFormat &&
+          r.ruleType === snap.ruleType
+      ) ?? null
+    );
+  }, [targetTournament, userRegulations]);
+
+  useEffect(() => {
+    if (!targetTournament) return;
+    if (tournamentRegulationInAccount) {
+      if (activeRegulationId !== tournamentRegulationInAccount.id) {
+        setActiveRegulationId(tournamentRegulationInAccount.id);
+      }
+      return;
+    }
+    const snap = targetTournament.regulationSnapshot;
+    const imported = addRegulation({
+      name: snap.name,
+      description: snap.description,
+      generation: snap.generation,
+      versionGroup: snap.versionGroup,
+      battleFormat: snap.battleFormat,
+      ruleType: snap.ruleType,
+      allowedPokemonIds: [...snap.allowedPokemonIds],
+      bannedPokemonIds: [...snap.bannedPokemonIds],
+    });
+    setActiveRegulationId(imported.id);
+  }, [
+    targetTournament,
+    tournamentRegulationInAccount,
+    activeRegulationId,
+    addRegulation,
+    setActiveRegulationId,
+  ]);
+
   const activeTeam = userTeams.find((t) => t.id === activeTeamId) ?? userTeams[0] ?? null;
   const currentRegulation =
     userRegulations.find((r) => r.id === activeTeam?.regulationId) ??
+    tournamentRegulationInAccount ??
     userRegulations.find((r) => r.id === activeRegulationId) ??
     userRegulations[0] ??
     null;
@@ -233,7 +293,7 @@ export const TeamBuilderPage: React.FC = () => {
   }, [activeTeam, currentRegulation, pokemonDetailsById]);
 
   const handleQuickStart = () => {
-    let reg = currentRegulation;
+    let reg = tournamentRegulationInAccount ?? currentRegulation;
     if (!reg) {
       reg = addRegulation({
         name: 'Regulação Livre (Gen 9)',
@@ -247,6 +307,17 @@ export const TeamBuilderPage: React.FC = () => {
       });
     }
     createTeam(`Equipe #${userTeams.length + 1}`, reg.id);
+  };
+
+  const handleSubmitTeamToTargetTournament = () => {
+    if (!targetTournament || !activeTeam) return;
+    setTournamentSubmitError('');
+    const res = submitParticipantTeam(targetTournament.id, activeTeam);
+    if (!res.ok) {
+      setTournamentSubmitError(res.error ?? 'Não foi possível enviar a equipe ao campeonato.');
+      return;
+    }
+    navigate(`/campeonatos/${targetTournament.id}`);
   };
 
   const clearAllFilters = () => {
@@ -276,6 +347,24 @@ export const TeamBuilderPage: React.FC = () => {
   if (!activeTeam) {
     return (
       <div className="space-y-6">
+        {targetTournament && (
+          <div className="rounded-2xl bg-indigo-950/40 border border-indigo-500/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs text-indigo-100">
+              <Trophy className="w-4 h-4 text-indigo-400 shrink-0" />
+              <span>
+                Montando equipe para o campeonato <strong>{targetTournament.name}</strong> (Regulação:{' '}
+                <strong>{targetTournament.regulationSnapshot.name}</strong>).
+              </span>
+            </div>
+            <Link
+              to={`/campeonatos/${targetTournament.id}`}
+              className="text-xs font-semibold text-indigo-300 hover:text-white shrink-0"
+            >
+              Voltar ao Campeonato
+            </Link>
+          </div>
+        )}
+
         <div>
           <h2 className="text-2xl font-bold text-white">Team Builder</h2>
           <p className="text-sm text-slate-400">
@@ -325,6 +414,49 @@ export const TeamBuilderPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {targetTournament && (
+        <div className="rounded-2xl bg-indigo-950/40 border border-indigo-500/50 p-4 space-y-2.5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 text-xs text-indigo-100">
+              <Trophy className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+              <div>
+                <p>
+                  Montando equipe para o campeonato <strong>{targetTournament.name}</strong> • Regulação exigida:{' '}
+                  <strong>{targetTournament.regulationSnapshot.name}</strong>.
+                </p>
+                <p className="text-[11px] text-indigo-300/80">
+                  Assim que adicionar pelo menos 1 Pokémon compatível, envie sua equipe diretamente por aqui.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleSubmitTeamToTargetTournament}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-600/20"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Enviar "{activeTeam.name}" ao Campeonato</span>
+              </button>
+
+              <Link
+                to={`/campeonatos/${targetTournament.id}`}
+                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+              >
+                Voltar
+              </Link>
+            </div>
+          </div>
+
+          {tournamentSubmitError && (
+            <div className="p-2.5 rounded-lg bg-rose-950/70 border border-rose-800 text-xs text-rose-200">
+              {tournamentSubmitError}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -343,7 +475,10 @@ export const TeamBuilderPage: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                const baseRegId = currentRegulation?.id ?? userRegulations[0]?.id;
+                const baseRegId =
+                  tournamentRegulationInAccount?.id ??
+                  currentRegulation?.id ??
+                  userRegulations[0]?.id;
                 if (!baseRegId) {
                   handleQuickStart();
                   return;

@@ -1,6 +1,14 @@
 {
   "users": [
     {
+      "id": "335dc7c4-66d0-4b03-abd8-ea8ac0d9f6dd",
+      "username": "sus",
+      "normalizedUsername": "sus",
+      "passwordHash": "69e8e9ba074031f6cd44aeb74cc58bcec68dd42a536ebadbc1553846a7df0aea",
+      "salt": "6ad2da7fad070f73ad4b48ee78fff08d",
+      "createdAt": "2026-12-02T19:32:40.768Z"
+    },
+    {
       "id": "demo-trainer-001",
       "username": "treinador",
       "normalizedUsername": "treinador",
@@ -60,6 +68,57 @@
     }
   ],
   "tournaments": [
+    {
+      "id": "b1e9ccef-9e9c-4846-9db1-e7e261f95fe2",
+      "name": "ghkhkhgk",
+      "description": "hgkhgkhgk",
+      "logoUrl": null,
+      "maxParticipants": 8,
+      "organizerUserId": "335dc7c4-66d0-4b03-abd8-ea8ac0d9f6dd",
+      "organizerUsername": "sus",
+      "status": "inscricoes_abertas",
+      "inviteCode": "PK-M5YW64",
+      "seriesFormat": "MD3",
+      "topCutSize": 4,
+      "totalSwissRounds": 3,
+      "currentSwissRound": 0,
+      "regulationSnapshot": {
+        "name": "hgmghmhg",
+        "description": "hmghmghm",
+        "generation": 9,
+        "versionGroup": "national-dex-latest",
+        "battleFormat": "doubles",
+        "ruleType": "allow_all_except_banned",
+        "allowedPokemonIds": [],
+        "bannedPokemonIds": [],
+        "ownerUserId": "335dc7c4-66d0-4b03-abd8-ea8ac0d9f6dd",
+        "id": "20d569e7-c527-4b42-bed1-dc07d9fa67cb",
+        "updatedAt": "2026-12-02T19:32:47.479Z"
+      },
+      "participants": [
+        {
+          "userId": "335dc7c4-66d0-4b03-abd8-ea8ac0d9f6dd",
+          "username": "sus",
+          "joinedAt": "2026-12-02T19:33:03.765Z",
+          "teamStatus": "pending",
+          "teamName": "",
+          "teamSnapshot": null,
+          "teamPreview": [],
+          "matchPoints": 0,
+          "wins": 0,
+          "losses": 0,
+          "ties": 0,
+          "gamesWon": 0,
+          "gamesLost": 0,
+          "opponentIds": [],
+          "hadBye": false
+        }
+      ],
+      "matches": [],
+      "championUserId": null,
+      "createdAt": "2026-12-02T19:32:52.943Z",
+      "updatedAt": "2026-12-02T19:33:03.765Z"
+    },
     {
       "id": "8937153e-671f-447e-a390-2e60a9e4921d",
       "name": "Liga Lixão",

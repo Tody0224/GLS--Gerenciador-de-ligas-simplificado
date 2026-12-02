@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { Regulation } from '../domain/models/regulation';
 import { CompetitiveTeam } from '../domain/models/team';
 import {
+  hasParticipantSubmittedTeam,
   SeriesFormat,
   TopCutSize,
   Tournament,
@@ -75,6 +76,8 @@ interface ActionResult {
   ok: boolean;
   error?: string;
   tournamentId?: string;
+  pendingCount?: number;
+  readyCount?: number;
 }
 
 interface CreateTournamentParams {
@@ -90,6 +93,7 @@ interface CreateTournamentParams {
 
 interface TournamentsState {
   tournaments: Tournament[];
+  isSyncing: boolean;
   syncTournamentsFromServer: () => Promise<void>;
   createTournament: (params: CreateTournamentParams) => Tournament;
   updateTournamentConfig: (
@@ -105,9 +109,14 @@ interface TournamentsState {
     }
   ) => void;
   deleteTournament: (tournamentId: string) => void;
+  joinTournament: (inviteCode: string, optionalTeam?: CompetitiveTeam | null) => ActionResult;
   joinTournamentWithTeam: (inviteCode: string, team: CompetitiveTeam) => ActionResult;
+  submitParticipantTeam: (tournamentId: string, team: CompetitiveTeam) => ActionResult;
   leaveTournament: (tournamentId: string) => void;
-  startSwissPhase: (tournamentId: string) => ActionResult;
+  startSwissPhase: (
+    tournamentId: string,
+    options?: { dropPendingParticipants?: boolean }
+  ) => ActionResult;
   submitSwissMatchResult: (
     tournamentId: string,
     matchId: string,
@@ -127,8 +136,10 @@ export const useTournamentsStore = create<TournamentsState>()(
   persist(
     (set, get) => ({
       tournaments: [],
+      isSyncing: false,
 
       syncTournamentsFromServer: async () => {
+        set({ isSyncing: true });
         try {
           const res = await fetch('/api/tournaments', { cache: 'no-store' });
           const data = await res.json();
@@ -139,12 +150,14 @@ export const useTournamentsStore = create<TournamentsState>()(
               for (const localT of localOnly) {
                 void pushTournamentToServer(localT);
               }
-              return { tournaments: [...data.tournaments, ...localOnly] };
+              return { tournaments: [...data.tournaments, ...localOnly], isSyncing: false };
             });
+            return;
           }
         } catch {
           // fallback local
         }
+        set({ isSyncing: false });
       },
 
       createTournament: ({
@@ -218,7 +231,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         void deleteTournamentFromServer(tournamentId);
       },
 
-      joinTournamentWithTeam: (rawInviteCode, team) => {
+      joinTournament: (rawInviteCode, optionalTeam = null) => {
         const session = useAuthStore.getState().session;
         if (!session) {
           return { ok: false, error: 'Você precisa estar logado para entrar em um campeonato.' };
@@ -250,36 +263,43 @@ export const useTournamentsStore = create<TournamentsState>()(
 
         if (tournament.participants.some((p) => p.userId === session.userId)) {
           return {
-            ok: false,
-            error: 'Você já está inscrito neste campeonato.',
+            ok: true,
             tournamentId: tournament.id,
           };
         }
 
-        const activeMembersCount = team.members.filter(Boolean).length;
-        if (activeMembersCount === 0) {
-          return {
-            ok: false,
-            error: 'Selecione uma equipe com pelo menos 1 Pokémon cadastrado.',
-          };
-        }
+        let hasValidTeam = false;
+        if (optionalTeam) {
+          const activeMembersCount = optionalTeam.members.filter(Boolean).length;
+          if (activeMembersCount === 0) {
+            return {
+              ok: false,
+              error: 'A equipe selecionada não possui nenhum Pokémon cadastrado.',
+            };
+          }
 
-        const issues = validateTeamAgainstRegulation(team, tournament.regulationSnapshot);
-        const blockingErrors = issues.filter((i) => i.severity === 'error');
-        if (blockingErrors.length > 0) {
-          return {
-            ok: false,
-            error: `Equipe incompatível com a regulação do campeonato: ${blockingErrors[0].message}`,
-          };
+          const issues = validateTeamAgainstRegulation(
+            optionalTeam,
+            tournament.regulationSnapshot
+          );
+          const blockingErrors = issues.filter((i) => i.severity === 'error');
+          if (blockingErrors.length > 0) {
+            return {
+              ok: false,
+              error: `Equipe incompatível com a regulação do campeonato: ${blockingErrors[0].message}`,
+            };
+          }
+          hasValidTeam = true;
         }
 
         const participant: TournamentParticipant = {
           userId: session.userId,
           username: session.username,
           joinedAt: new Date().toISOString(),
-          teamName: team.name,
-          teamSnapshot: cloneTeamSnapshot(team),
-          teamPreview: buildTeamPreview(team),
+          teamStatus: hasValidTeam ? 'submitted' : 'pending',
+          teamName: hasValidTeam && optionalTeam ? optionalTeam.name : '',
+          teamSnapshot: hasValidTeam && optionalTeam ? cloneTeamSnapshot(optionalTeam) : null,
+          teamPreview: hasValidTeam && optionalTeam ? buildTeamPreview(optionalTeam) : [],
           matchPoints: 0,
           wins: 0,
           losses: 0,
@@ -307,6 +327,81 @@ export const useTournamentsStore = create<TournamentsState>()(
         return { ok: true, tournamentId: tournament.id };
       },
 
+      joinTournamentWithTeam: (rawInviteCode, team) => {
+        return get().joinTournament(rawInviteCode, team);
+      },
+
+      submitParticipantTeam: (tournamentId, team) => {
+        const session = useAuthStore.getState().session;
+        if (!session) {
+          return { ok: false, error: 'Você precisa estar logado para enviar sua equipe.' };
+        }
+
+        const tournament = get().tournaments.find((t) => t.id === tournamentId);
+        if (!tournament) {
+          return { ok: false, error: 'Campeonato não encontrado.' };
+        }
+
+        if (tournament.status !== 'inscricoes_abertas') {
+          return {
+            ok: false,
+            error: 'Não é mais possível alterar equipes após o início do campeonato.',
+          };
+        }
+
+        const participantExists = tournament.participants.some(
+          (p) => p.userId === session.userId
+        );
+        if (!participantExists) {
+          return {
+            ok: false,
+            error: 'Você precisa entrar no campeonato antes de enviar uma equipe.',
+          };
+        }
+
+        const activeMembersCount = team.members.filter(Boolean).length;
+        if (activeMembersCount === 0) {
+          return {
+            ok: false,
+            error: 'Selecione uma equipe com pelo menos 1 Pokémon cadastrado.',
+          };
+        }
+
+        const issues = validateTeamAgainstRegulation(team, tournament.regulationSnapshot);
+        const blockingErrors = issues.filter((i) => i.severity === 'error');
+        if (blockingErrors.length > 0) {
+          return {
+            ok: false,
+            error: `Equipe incompatível com a regulação "${tournament.regulationSnapshot.name}": ${blockingErrors[0].message}`,
+          };
+        }
+
+        set((state) => ({
+          tournaments: state.tournaments.map((t) => {
+            if (t.id !== tournamentId) return t;
+            return {
+              ...t,
+              participants: t.participants.map((p) =>
+                p.userId === session.userId
+                  ? {
+                      ...p,
+                      teamStatus: 'submitted',
+                      teamName: team.name,
+                      teamSnapshot: cloneTeamSnapshot(team),
+                      teamPreview: buildTeamPreview(team),
+                    }
+                  : p
+              ),
+              updatedAt: new Date().toISOString(),
+            };
+          }),
+        }));
+
+        const latest = get().tournaments.find((t) => t.id === tournamentId);
+        if (latest) void pushTournamentToServer(latest);
+        return { ok: true, tournamentId };
+      },
+
       leaveTournament: (tournamentId) => {
         const session = useAuthStore.getState().session;
         if (!session) return;
@@ -325,7 +420,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         if (latest) void pushTournamentToServer(latest);
       },
 
-      startSwissPhase: (tournamentId) => {
+      startSwissPhase: (tournamentId, options) => {
         const tournament = get().tournaments.find((t) => t.id === tournamentId);
         if (!tournament) {
           return { ok: false, error: 'Campeonato não encontrado.' };
@@ -335,15 +430,34 @@ export const useTournamentsStore = create<TournamentsState>()(
           return { ok: false, error: 'Este campeonato já foi iniciado.' };
         }
 
-        const count = tournament.participants.length;
-        if (count < 2) {
+        const readyParticipants = tournament.participants.filter(hasParticipantSubmittedTeam);
+        const pendingCount = tournament.participants.length - readyParticipants.length;
+
+        if (readyParticipants.length < 2) {
           return {
             ok: false,
-            error: 'São necessários pelo menos 2 treinadores inscritos para iniciar o campeonato.',
+            error:
+              pendingCount > 0
+                ? `São necessários pelo menos 2 treinadores com equipe enviada para iniciar (${readyParticipants.length} pronta(s), ${pendingCount} pendente(s)).`
+                : 'São necessários pelo menos 2 treinadores inscritos com equipe para iniciar o campeonato.',
+            pendingCount,
+            readyCount: readyParticipants.length,
           };
         }
 
-        // Ajusta automaticamente o Top Cut e as rodadas caso o número real de inscritos seja menor que o previsto
+        if (pendingCount > 0 && !options?.dropPendingParticipants) {
+          return {
+            ok: false,
+            error: `Existem ${pendingCount} treinador(es) inscrito(s) que ainda não enviaram equipe.`,
+            pendingCount,
+            readyCount: readyParticipants.length,
+          };
+        }
+
+        const activeParticipants = readyParticipants;
+        const count = activeParticipants.length;
+
+        // Ajusta automaticamente o Top Cut e as rodadas caso o número real de inscritos prontos seja menor que o previsto
         let effectiveTopCut: TopCutSize = tournament.topCutSize;
         while (effectiveTopCut > 2 && count < effectiveTopCut) {
           effectiveTopCut = (effectiveTopCut / 2) as TopCutSize;
@@ -353,14 +467,14 @@ export const useTournamentsStore = create<TournamentsState>()(
         const effectiveSwissRounds = Math.min(tournament.totalSwissRounds, maxReasonableSwissRounds);
 
         const round1Matches = generateSwissRoundPairings(
-          tournament.participants,
+          activeParticipants,
           [],
           1,
           tournament.seriesFormat
         );
 
         const updatedParticipants = recalculateParticipantsSwissStats(
-          tournament.participants,
+          activeParticipants,
           round1Matches
         );
 
@@ -505,8 +619,8 @@ export const useTournamentsStore = create<TournamentsState>()(
           }));
 
           const latest = get().tournaments.find((t) => t.id === tournament.id);
-        if (latest) void pushTournamentToServer(latest);
-        return { ok: true };
+          if (latest) void pushTournamentToServer(latest);
+          return { ok: true };
         }
 
         // Fase Suíça encerrada -> Gera chaveamento Top Cut dimensionado para os participantes reais
@@ -598,6 +712,7 @@ export const useTournamentsStore = create<TournamentsState>()(
     }),
     {
       name: 'poke-builder-tournaments-v1',
+      partialize: (state) => ({ tournaments: state.tournaments }),
     }
   )
 );

@@ -10,6 +10,7 @@ export type TournamentStatus =
 export type SeriesFormat = 'MD1' | 'MD3';
 export type TopCutSize = 2 | 4 | 8 | 16;
 export type TournamentPhase = 'swiss' | 'top_cut';
+export type ParticipantTeamStatus = 'pending' | 'submitted';
 
 export interface TeamPreviewPokemon {
   slot: number;
@@ -22,9 +23,11 @@ export interface TournamentParticipant {
   userId: string;
   username: string;
   joinedAt: string;
+  /** Indica se o treinador já vinculou uma equipe válida ou apenas garantiu a vaga */
+  teamStatus?: ParticipantTeamStatus;
   teamName: string;
-  /** Cópia completa da equipe mantida apenas para auditoria de conformidade com a regulação */
-  teamSnapshot: CompetitiveTeam;
+  /** Cópia completa da equipe mantida apenas para auditoria de conformidade com a regulação (null enquanto pendente) */
+  teamSnapshot: CompetitiveTeam | null;
   /** Projeção pública: APENAS os 6 Pokémon (ID, espécie e sprite), sem builds */
   teamPreview: TeamPreviewPokemon[];
   /** Estatísticas acumuladas na Fase Suíça */
@@ -36,6 +39,16 @@ export interface TournamentParticipant {
   gamesLost: number;
   opponentIds: string[];
   hadBye: boolean;
+}
+
+export function hasParticipantSubmittedTeam(participant: TournamentParticipant): boolean {
+  if (participant.teamStatus === 'submitted') return true;
+  if (participant.teamStatus === 'pending') return false;
+  return Boolean(
+    participant.teamSnapshot &&
+      Array.isArray(participant.teamSnapshot.members) &&
+      participant.teamSnapshot.members.some(Boolean)
+  );
 }
 
 export interface TournamentMatch {

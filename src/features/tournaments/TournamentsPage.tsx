@@ -10,6 +10,7 @@ import {
   Check,
   ArrowRight,
   Trash2,
+  Clock,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
@@ -17,7 +18,10 @@ import {
   extractInviteCode,
   useTournamentsStore,
 } from '../../store/useTournamentsStore';
-import { Tournament } from '../../domain/models/tournament';
+import {
+  hasParticipantSubmittedTeam,
+  Tournament,
+} from '../../domain/models/tournament';
 import { getVersionLabel } from '../../domain/constants/versionGroups';
 import {
   CreateTournamentFormValues,
@@ -52,7 +56,7 @@ function getStatusBadge(status: Tournament['status']) {
 export const TournamentsPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
   const { regulations, activeRegulationId } = useRegulationsStore();
-  const { tournaments, createTournament, deleteTournament } = useTournamentsStore();
+  const { tournaments, createTournament, joinTournament, deleteTournament } = useTournamentsStore();
   const navigate = useNavigate();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -109,9 +113,12 @@ export const TournamentsPage: React.FC = () => {
 
   const renderTournamentCard = (tournament: Tournament, isOwner: boolean) => {
     const statusInfo = getStatusBadge(tournament.status);
-    const isAlreadyRegistered = tournament.participants.some(
-      (p) => p.userId === session?.userId
-    );
+    const myEntry = tournament.participants.find((p) => p.userId === session?.userId);
+    const isAlreadyRegistered = Boolean(myEntry);
+    const isTeamPending =
+      myEntry &&
+      tournament.status === 'inscricoes_abertas' &&
+      !hasParticipantSubmittedTeam(myEntry);
     const maxSlots = tournament.maxParticipants ?? 64;
 
     return (
@@ -142,11 +149,19 @@ export const TournamentsPage: React.FC = () => {
               </div>
             </div>
 
-            <span
-              className={`shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full border ${statusInfo.className}`}
-            >
-              {statusInfo.label}
-            </span>
+            <div className="flex flex-col items-end gap-1 shrink-0">
+              <span
+                className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${statusInfo.className}`}
+              >
+                {statusInfo.label}
+              </span>
+              {isTeamPending && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60">
+                  <Clock className="w-2.5 h-2.5" />
+                  Equipe pendente
+                </span>
+              )}
+            </div>
           </div>
 
           {tournament.description && (
@@ -210,12 +225,16 @@ export const TournamentsPage: React.FC = () => {
               !isAlreadyRegistered &&
               tournament.status === 'inscricoes_abertas' &&
               tournament.participants.length < maxSlots && (
-                <Link
-                  to={`/campeonatos/convite/${tournament.inviteCode}`}
+                <button
+                  type="button"
+                  onClick={() => {
+                    joinTournament(tournament.inviteCode, null);
+                    navigate(`/campeonatos/${tournament.id}`);
+                  }}
                   className="px-2.5 py-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-700/60 text-xs font-semibold text-emerald-200"
                 >
-                  Inscrever Time
-                </Link>
+                  Participar
+                </button>
               )}
 
             <Link

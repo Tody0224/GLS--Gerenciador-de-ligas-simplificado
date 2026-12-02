@@ -4,17 +4,18 @@ Aplicação web full-stack para criação e gerenciamento de regulações compet
 
 ## Como rodar localmente
 
-1. Instale as dependências:
-   ```bash
-   npm install
-   ```
+### Pelo Makefile no Windows
 
-2. Gere o build do front-end e inicie o servidor da API:
-   ```bash
-   npm run build
-   npm start
-   ```
-   O sistema ficará disponível em `http://localhost:3000` (usando `server/data/db.json` localmente ou `DATABASE_URL` se configurada).
+Instale as dependências e inicie a aplicação:
+
+```bash
+npm install
+make run
+```
+
+O comando gera o frontend e inicia a aplicação em `http://localhost:3000`.
+
+Sem o Make, use `npm run build` e depois `npm start`. Localmente, os dados ficam em `server/data/db.json`; com `DATABASE_URL`, o app usa PostgreSQL.
 
 ## Banco de dados online gratuito e sem expiração (Neon + Render)
 

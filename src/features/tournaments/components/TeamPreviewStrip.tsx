@@ -1,11 +1,12 @@
 import React from 'react';
-import { EyeOff } from 'lucide-react';
+import { Clock, EyeOff } from 'lucide-react';
 import { TeamPreviewPokemon } from '../../../domain/models/tournament';
 
 interface TeamPreviewStripProps {
-  teamPreview: TeamPreviewPokemon[];
+  teamPreview?: TeamPreviewPokemon[] | null;
   compact?: boolean;
   showPrivacyBadge?: boolean;
+  emptyLabel?: string;
 }
 
 /**
@@ -13,12 +14,24 @@ interface TeamPreviewStripProps {
  * Golpes, itens, habilidades, Nature, EVs e IVs permanecem ocultos.
  */
 export const TeamPreviewStrip: React.FC<TeamPreviewStripProps> = ({
-  teamPreview,
+  teamPreview = [],
   compact = false,
   showPrivacyBadge = false,
+  emptyLabel = 'Equipe ainda não enviada',
 }) => {
+  const list = Array.isArray(teamPreview) ? teamPreview : [];
+
+  if (list.length === 0) {
+    return (
+      <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-950/30 border border-dashed border-amber-700/50 text-[11px] font-medium text-amber-300">
+        <Clock className="w-3.5 h-3.5 shrink-0" />
+        <span>{emptyLabel}</span>
+      </div>
+    );
+  }
+
   const slots = Array.from({ length: 6 }, (_, idx) =>
-    teamPreview.find((p) => p.slot === idx + 1) ?? teamPreview[idx] ?? null
+    list.find((p) => p.slot === idx + 1) ?? list[idx] ?? null
   );
 
   return (

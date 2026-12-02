@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Trophy,
   ArrowLeft,
@@ -15,16 +15,29 @@ import {
   AlertCircle,
   EyeOff,
   ImagePlus,
+  Download,
+  Wrench,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useRegulationsStore } from '../../store/useRegulationsStore';
+import { useTeamsStore } from '../../store/useTeamsStore';
 import { useTournamentsStore } from '../../store/useTournamentsStore';
-import { SeriesFormat, TopCutSize } from '../../domain/models/tournament';
+import {
+  hasParticipantSubmittedTeam,
+  SeriesFormat,
+  TopCutSize,
+} from '../../domain/models/tournament';
 import {
   suggestSwissRounds,
   suggestTopCutSize,
 } from '../../domain/calculators/swissEngine';
 import { getVersionLabel } from '../../domain/constants/versionGroups';
 import { getRuleTypeLabel } from '../../domain/validators/regulationValidator';
+import { validateTeamAgainstRegulation } from '../../domain/validators/teamValidator';
+import { buildTeamPreview } from '../../domain/calculators/teamPreview';
 import { compressTournamentLogoFile } from '../../services/storage/logoImageHelper';
 import { TeamPreviewStrip } from './components/TeamPreviewStrip';
 import { SwissStandingsAndRounds } from './components/SwissStandingsAndRounds';
@@ -34,10 +47,17 @@ type DetailTab = 'swiss' | 'top_cut' | 'participants';
 
 export const TournamentDetailPage: React.FC = () => {
   const { tournamentId = '' } = useParams<{ tournamentId: string }>();
+  const navigate = useNavigate();
+
   const session = useAuthStore((s) => s.session);
+  const { regulations, addRegulation, setActiveRegulationId } = useRegulationsStore();
+  const { teams } = useTeamsStore();
   const {
     tournaments,
+    syncTournamentsFromServer,
     updateTournamentConfig,
+    joinTournament,
+    submitParticipantTeam,
     leaveTournament,
     startSwissPhase,
     submitSwissMatchResult,
@@ -48,6 +68,12 @@ export const TournamentDetailPage: React.FC = () => {
   const tournament = tournaments.find((t) => t.id === tournamentId);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
+  useEffect(() => {
+    if (!tournament) {
+      void syncTournamentsFromServer();
+    }
+  }, [tournament, syncTournamentsFromServer]);
+
   const [activeTab, setActiveTab] = useState<DetailTab>(() => {
     if (!tournament) return 'participants';
     if (tournament.status === 'inscricoes_abertas') return 'participants';
@@ -56,6 +82,24 @@ export const TournamentDetailPage: React.FC = () => {
   });
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [startError, setStartError] = useState('');
+  const [pendingStartConfirmCount, setPendingStartConfirmCount] = useState<number | null>(null);
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [teamActionFeedback, setTeamActionFeedback] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+  const [isChangingTeam, setIsChangingTeam] = useState(false);
+  const [regImportedNotice, setRegImportedNotice] = useState(false);
+
+  const userTeams = useMemo(
+    () => teams.filter((t) => !t.ownerUserId || t.ownerUserId === session?.userId),
+    [teams, session?.userId]
+  );
+
+  const userRegulations = useMemo(
+    () => regulations.filter((r) => !r.ownerUserId || r.ownerUserId === session?.userId),
+    [regulations, session?.userId]
+  );
 
   if (!tournament) {
     return (
@@ -74,9 +118,98 @@ export const TournamentDetailPage: React.FC = () => {
   }
 
   const isOrganizer = tournament.organizerUserId === session?.userId;
-  const isParticipant = tournament.participants.some((p) => p.userId === session?.userId);
+  const myParticipant = tournament.participants.find((p) => p.userId === session?.userId) ?? null;
+  const isParticipant = Boolean(myParticipant);
+  const myTeamSubmitted = myParticipant ? hasParticipantSubmittedTeam(myParticipant) : false;
+
+  const readyParticipants = tournament.participants.filter(hasParticipantSubmittedTeam);
+  const pendingParticipantsCount = tournament.participants.length - readyParticipants.length;
+
   const maxSlots = tournament.maxParticipants ?? 64;
   const inviteUrl = `${window.location.origin}${window.location.pathname}#/campeonatos/convite/${tournament.inviteCode}`;
+
+  const existingImportedReg = userRegulations.find(
+    (r) =>
+      r.name === tournament.regulationSnapshot.name &&
+      r.versionGroup === tournament.regulationSnapshot.versionGroup &&
+      r.battleFormat === tournament.regulationSnapshot.battleFormat &&
+      r.ruleType === tournament.regulationSnapshot.ruleType
+  );
+
+  const ensureRegulationImported = () => {
+    if (existingImportedReg) {
+      setActiveRegulationId(existingImportedReg.id);
+      return existingImportedReg;
+    }
+    const snap = tournament.regulationSnapshot;
+    const imported = addRegulation({
+      name: snap.name,
+      description: snap.description,
+      generation: snap.generation,
+      versionGroup: snap.versionGroup,
+      battleFormat: snap.battleFormat,
+      ruleType: snap.ruleType,
+      allowedPokemonIds: [...snap.allowedPokemonIds],
+      bannedPokemonIds: [...snap.bannedPokemonIds],
+    });
+    setActiveRegulationId(imported.id);
+    return imported;
+  };
+
+  const handleImportTournamentRegulation = () => {
+    ensureRegulationImported();
+    setRegImportedNotice(true);
+  };
+
+  const handleOpenTeamBuilderForTournament = () => {
+    ensureRegulationImported();
+    navigate(`/team-builder?tournamentId=${tournament.id}`);
+  };
+
+  const handleDirectJoinTournament = () => {
+    setStartError('');
+    ensureRegulationImported();
+    const res = joinTournament(tournament.inviteCode, null);
+    if (!res.ok) {
+      setStartError(res.error ?? 'Não foi possível entrar no campeonato.');
+    }
+  };
+
+  const effectiveSelectedTeamId = selectedTeamId || userTeams[0]?.id || '';
+  const candidateTeam =
+    userTeams.find((t) => t.id === effectiveSelectedTeamId) ?? userTeams[0] ?? null;
+
+  const candidateIssues = candidateTeam
+    ? validateTeamAgainstRegulation(candidateTeam, tournament.regulationSnapshot)
+    : [];
+  const candidateBlockingErrors = candidateIssues.filter((i) => i.severity === 'error');
+  const candidateHasPokemon = candidateTeam
+    ? candidateTeam.members.some((m) => m !== null)
+    : false;
+  const isCandidateTeamValid = Boolean(
+    candidateTeam && candidateHasPokemon && candidateBlockingErrors.length === 0
+  );
+
+  const handleSubmitOrSwapTeam = () => {
+    setTeamActionFeedback(null);
+    if (!candidateTeam) {
+      setTeamActionFeedback({ type: 'err', text: 'Selecione uma equipe válida.' });
+      return;
+    }
+    const res = submitParticipantTeam(tournament.id, candidateTeam);
+    if (!res.ok) {
+      setTeamActionFeedback({
+        type: 'err',
+        text: res.error ?? 'Não foi possível enviar a equipe.',
+      });
+      return;
+    }
+    setIsChangingTeam(false);
+    setTeamActionFeedback({
+      type: 'ok',
+      text: `Equipe "${candidateTeam.name}" vinculada com sucesso ao campeonato!`,
+    });
+  };
 
   const handleCopyInvite = async () => {
     try {
@@ -112,10 +245,20 @@ export const TournamentDetailPage: React.FC = () => {
     });
   };
 
-  const handleStartTournament = () => {
+  const handleStartTournament = (dropPending = false) => {
     setStartError('');
-    const res = startSwissPhase(tournament.id);
+    setPendingStartConfirmCount(null);
+    const res = startSwissPhase(tournament.id, { dropPendingParticipants: dropPending });
     if (!res.ok) {
+      if (
+        !dropPending &&
+        res.pendingCount &&
+        res.pendingCount > 0 &&
+        (res.readyCount ?? 0) >= 2
+      ) {
+        setPendingStartConfirmCount(res.pendingCount);
+        return;
+      }
       setStartError(res.error ?? 'Não foi possível iniciar o campeonato.');
       return;
     }
@@ -124,7 +267,7 @@ export const TournamentDetailPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/campeonatos"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white"
@@ -136,13 +279,14 @@ export const TournamentDetailPage: React.FC = () => {
         {tournament.status === 'inscricoes_abertas' &&
           !isParticipant &&
           tournament.participants.length < maxSlots && (
-            <Link
-              to={`/campeonatos/convite/${tournament.inviteCode}`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white"
+            <button
+              type="button"
+              onClick={handleDirectJoinTournament}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-600/20"
             >
               <UserPlus className="w-4 h-4" />
-              <span>Inscrever Minha Equipe</span>
-            </Link>
+              <span>Entrar no Campeonato</span>
+            </button>
           )}
       </div>
 
@@ -241,24 +385,192 @@ export const TournamentDetailPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Faixa da Regulação Congelada */}
-        <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-          <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />
-          <span>
-            Regulação: <strong className="text-white">{tournament.regulationSnapshot.name}</strong>
-          </span>
-          <span className="text-slate-600">•</span>
-          <span>{getVersionLabel(tournament.regulationSnapshot.versionGroup)}</span>
-          <span className="text-slate-600">•</span>
-          <span className="uppercase font-semibold text-indigo-300">
-            {tournament.regulationSnapshot.battleFormat}
-          </span>
-          <span className="text-slate-600">•</span>
-          <span className="text-slate-400">
-            {getRuleTypeLabel(tournament.regulationSnapshot.ruleType)}
-          </span>
+        {/* Faixa da Regulação Congelada + Importação Rápida */}
+        <div className="pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+            <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />
+            <span>
+              Regulação: <strong className="text-white">{tournament.regulationSnapshot.name}</strong>
+            </span>
+            <span className="text-slate-600">•</span>
+            <span>{getVersionLabel(tournament.regulationSnapshot.versionGroup)}</span>
+            <span className="text-slate-600">•</span>
+            <span className="uppercase font-semibold text-indigo-300">
+              {tournament.regulationSnapshot.battleFormat}
+            </span>
+            <span className="text-slate-600">•</span>
+            <span className="text-slate-400">
+              {getRuleTypeLabel(tournament.regulationSnapshot.ruleType)}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleImportTournamentRegulation}
+            className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-xs font-semibold text-slate-200 hover:text-white transition-colors shrink-0"
+          >
+            {regImportedNotice || existingImportedReg ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Regulação na Conta</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-3.5 h-3.5" />
+                <span>Importar Regulação</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
+
+      {/* Painel do Participante Inscrito (Envio / Troca de Equipe antes do início) */}
+      {isParticipant && tournament.status === 'inscricoes_abertas' && myParticipant && (
+        <div
+          className={`rounded-2xl border p-5 space-y-4 ${
+            myTeamSubmitted
+              ? 'bg-emerald-950/20 border-emerald-700/50'
+              : 'bg-amber-950/20 border-amber-600/60'
+          }`}
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                {myTeamSubmitted ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Sua Inscrição Está Pronta
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
+                    <Clock className="w-4 h-4" />
+                    Vaga Garantida • Equipe Pendente
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs text-slate-300">
+                {myTeamSubmitted ? (
+                  <>
+                    Equipe registrada: <strong className="text-white">{myParticipant.teamName}</strong>. Você ainda pode alterá-la antes do organizador iniciar a Fase Suíça.
+                  </>
+                ) : (
+                  <>
+                    Você já entrou no campeonato! Agora monte uma equipe na regulação{' '}
+                    <strong className="text-white">{tournament.regulationSnapshot.name}</strong> ou selecione uma equipe existente abaixo.
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleOpenTeamBuilderForTournament}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-lg shadow-indigo-600/20"
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                <span>{myTeamSubmitted ? 'Editar no Team Builder' : 'Montar Equipe no Team Builder'}</span>
+              </button>
+
+              {myTeamSubmitted && userTeams.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsChangingTeam((prev) => !prev);
+                    setTeamActionFeedback(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{isChangingTeam ? 'Cancelar Troca' : 'Trocar Equipe'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {myTeamSubmitted && !isChangingTeam && (
+            <div className="pt-2 border-t border-emerald-800/40">
+              <TeamPreviewStrip teamPreview={myParticipant.teamPreview} showPrivacyBadge />
+            </div>
+          )}
+
+          {teamActionFeedback && (
+            <div
+              className={`p-3 rounded-xl border text-xs ${
+                teamActionFeedback.type === 'ok'
+                  ? 'bg-emerald-950/60 border-emerald-700 text-emerald-200'
+                  : 'bg-rose-950/70 border-rose-800 text-rose-200'
+              }`}
+            >
+              {teamActionFeedback.text}
+            </div>
+          )}
+
+          {(!myTeamSubmitted || isChangingTeam) && (
+            <div className="pt-3 border-t border-slate-800/80 space-y-3">
+              {userTeams.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  Você ainda não possui nenhuma equipe salva. Clique em <strong>Montar Equipe no Team Builder</strong> acima para criar seu time com a regulação já importada!
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <select
+                      value={candidateTeam?.id ?? ''}
+                      onChange={(e) => {
+                        setSelectedTeamId(e.target.value);
+                        setTeamActionFeedback(null);
+                      }}
+                      className="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"
+                    >
+                      {userTeams.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} ({t.members.filter(Boolean).length}/6 Pokémon)
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={handleSubmitOrSwapTeam}
+                      disabled={!isCandidateTeamValid}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-white shrink-0"
+                    >
+                      {myTeamSubmitted ? 'Confirmar Nova Equipe' : 'Enviar Equipe Selecionada'}
+                    </button>
+                  </div>
+
+                  {candidateTeam && (
+                    <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
+                      <TeamPreviewStrip teamPreview={buildTeamPreview(candidateTeam)} compact />
+
+                      {!candidateHasPokemon ? (
+                        <p className="text-[11px] text-amber-300">
+                          Esta equipe está vazia. Adicione Pokémon no Team Builder antes de enviá-la.
+                        </p>
+                      ) : candidateBlockingErrors.length > 0 ? (
+                        <div className="text-[11px] text-rose-300 space-y-0.5">
+                          <p className="font-bold">Incompatível com a regulação do campeonato:</p>
+                          <ul className="list-disc list-inside">
+                            {candidateBlockingErrors.map((err, i) => (
+                              <li key={i}>{err.message}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-emerald-300">
+                          Equipe validada e pronta para envio!
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Navegação por Abas Internas do Campeonato */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
@@ -335,7 +647,7 @@ export const TournamentDetailPage: React.FC = () => {
               <div className="space-y-1">
                 <h3 className="text-base font-bold text-white">Link de Convite do Campeonato</h3>
                 <p className="text-xs text-slate-400">
-                  Compartilhe este link ou código para que os treinadores validem e inscrevam suas equipes ({tournament.participants.length}/{maxSlots} vagas preenchidas).
+                  Compartilhe este link ou código para que os treinadores entrem no campeonato e montem suas equipes na regulação vinculada ({tournament.participants.length}/{maxSlots} vagas preenchidas).
                 </p>
               </div>
 
@@ -444,13 +756,44 @@ export const TournamentDetailPage: React.FC = () => {
                   </div>
                 )}
 
+                {pendingStartConfirmCount !== null && (
+                  <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-600/70 space-y-3">
+                    <p className="text-xs text-amber-100">
+                      Existem <strong>{pendingStartConfirmCount} treinador(es)</strong> inscrito(s) que ainda não enviaram equipe ({readyParticipants.length} prontos). Deseja remover os inscritos pendentes e iniciar o torneio agora apenas com quem já enviou equipe?
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleStartTournament(true)}
+                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white"
+                      >
+                        Remover Pendentes e Iniciar Agora
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingStartConfirmCount(null)}
+                        className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                      >
+                        Aguardar Jogadores
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs text-slate-400">
-                    Ao iniciar com <strong>{tournament.participants.length} inscritos</strong>, o chaveamento final será ajustado automaticamente caso haja menos jogadores que o previsto.
+                    Prontos para jogar: <strong className="text-emerald-300">{readyParticipants.length}</strong> de{' '}
+                    <strong className="text-slate-200">{tournament.participants.length} inscritos</strong>
+                    {pendingParticipantsCount > 0 && (
+                      <span className="text-amber-300">
+                        {' '}• {pendingParticipantsCount} com equipe pendente
+                      </span>
+                    )}
+                    .
                   </p>
                   <button
                     type="button"
-                    onClick={handleStartTournament}
+                    onClick={() => handleStartTournament(false)}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-600/20"
                   >
                     <Play className="w-4 h-4" />
@@ -491,30 +834,49 @@ export const TournamentDetailPage: React.FC = () => {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {tournament.participants.map((participant, idx) => (
-                  <div
-                    key={participant.userId}
-                    className="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">
-                          #{idx + 1}
-                        </span>
-                        <span className="text-sm font-bold text-white">
-                          {participant.username}
-                        </span>
-                        {participant.userId === session?.userId && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-700/60">
-                            Você
+                {tournament.participants.map((participant, idx) => {
+                  const hasTeam = hasParticipantSubmittedTeam(participant);
+
+                  return (
+                    <div
+                      key={participant.userId}
+                      className="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                            #{idx + 1}
+                          </span>
+                          <span className="text-sm font-bold text-white truncate">
+                            {participant.username}
+                          </span>
+                          {participant.userId === session?.userId && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-700/60 shrink-0">
+                              Você
+                            </span>
+                          )}
+                        </div>
+
+                        {hasTeam ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 shrink-0">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Equipe Pronta
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60 shrink-0">
+                            <Clock className="w-3 h-3" />
+                            Equipe Pendente
                           </span>
                         )}
                       </div>
-                    </div>
 
-                    <TeamPreviewStrip teamPreview={participant.teamPreview} />
-                  </div>
-                ))}
+                      <TeamPreviewStrip
+                        teamPreview={participant.teamPreview}
+                        emptyLabel="Aguardando envio de equipe"
+                      />
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
