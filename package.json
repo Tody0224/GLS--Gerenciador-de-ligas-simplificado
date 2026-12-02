@@ -7,11 +7,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "start": "node server/index.js",
     "preview": "vite preview"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",
     "clsx": "^2.0.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
     "idb-keyval": "^6.2.1",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",

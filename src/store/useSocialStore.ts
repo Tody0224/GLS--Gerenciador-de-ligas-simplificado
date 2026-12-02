@@ -30,7 +30,7 @@ interface SocialState {
   messages: ChatMessage[];
   seededUserIds: string[];
   initSocialForUser: (userId: string) => void;
-  sendFriendRequest: (targetUsername: string) => SocialActionResult;
+  sendFriendRequest: (targetUsername: string) => Promise<SocialActionResult> | SocialActionResult;
   acceptFriendRequest: (friendshipId: string) => void;
   declineFriendRequest: (friendshipId: string) => void;
   cancelFriendRequest: (friendshipId: string) => void;
@@ -39,7 +39,7 @@ interface SocialState {
     recipientId: string,
     text: string,
     attachment?: ChatAttachment
-  ) => SocialActionResult;
+  ) => Promise<SocialActionResult> | SocialActionResult;
   markConversationAsRead: (friendUserId: string) => void;
   clearConversation: (friendUserId: string) => void;
 }
@@ -51,8 +51,26 @@ export const useSocialStore = create<SocialState>()(
       messages: [],
       seededUserIds: [],
 
-      initSocialForUser: (userId) => {
+      initSocialForUser: async (userId) => {
         if (!userId) return;
+        try {
+          const [fRes, mRes] = await Promise.all([
+            fetch(`/api/friendships/${userId}`),
+            fetch(`/api/messages/${userId}`),
+          ]);
+          const fData = await fRes.json();
+          const mData = await mRes.json();
+          if (fData.ok && mData.ok) {
+            set({
+              friendships: fData.friendships,
+              messages: mData.messages,
+            });
+            return;
+          }
+        } catch {
+          // fallback to local seed
+        }
+
         const { seededUserIds, friendships, messages } = get();
         if (seededUserIds.includes(userId)) return;
 
@@ -60,7 +78,6 @@ export const useSocialStore = create<SocialState>()(
         const nextFriendships = [...friendships];
         const nextMessages = [...messages];
 
-        // Seed inicial apenas para a conta demo 'treinador' para demonstração imediata
         if (userId === DEMO_USER_ID && nextFriendships.length === 0) {
           const cynthiaFriendshipId = 'seed-friend-cynthia';
           nextFriendships.push({
@@ -104,10 +121,8 @@ export const useSocialStore = create<SocialState>()(
         });
       },
 
-      sendFriendRequest: (targetUsernameInput) => {
-        const authState = useAuthStore.getState();
-        authState.syncUsersFromStorage();
-        const session = authState.session;
+      sendFriendRequest: async (targetUsernameInput) => {
+        const session = useAuthStore.getState().session;
         if (!session) {
           return { ok: false, error: 'Faça login para adicionar amigos.' };
         }
@@ -115,6 +130,27 @@ export const useSocialStore = create<SocialState>()(
         const trimmed = targetUsernameInput.trim();
         if (!trimmed) {
           return { ok: false, error: 'Digite o nome de usuário do treinador.' };
+        }
+
+        try {
+          const res = await fetch('/api/friendships/request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ requesterId: session.userId, targetUsername: trimmed }),
+          });
+          const data = await res.json();
+          if (data.ok) {
+            try {
+              const fRes = await fetch(`/api/friendships/${session.userId}`);
+              const fData = await fRes.json();
+              if (fData.ok) set({ friendships: fData.friendships });
+            } catch {}
+            return { ok: true, message: data.message || `Solicitação enviada para ${trimmed}!` };
+          } else if (data.error) {
+            return { ok: false, error: data.error };
+          }
+        } catch {
+          // fallback to local
         }
 
         const normalized = trimmed.toLowerCase();
@@ -157,7 +193,6 @@ export const useSocialStore = create<SocialState>()(
               };
             }
 
-            // O outro treinador já havia enviado solicitação -> aceita automaticamente!
             set((state) => ({
               friendships: state.friendships.map((f) =>
                 f.id === existing.id
@@ -171,7 +206,6 @@ export const useSocialStore = create<SocialState>()(
             };
           }
 
-          // Se foi recusada antes, reabre como nova solicitação pendente
           set((state) => ({
             friendships: state.friendships.map((f) =>
               f.id === existing.id
@@ -214,7 +248,20 @@ export const useSocialStore = create<SocialState>()(
         };
       },
 
-      acceptFriendRequest: (friendshipId) => {
+      acceptFriendRequest: async (friendshipId) => {
+        const session = useAuthStore.getState().session;
+        try {
+          await fetch(`/api/friendships/${friendshipId}/accept`, { method: 'POST' });
+          if (session) {
+            const fRes = await fetch(`/api/friendships/${session.userId}`);
+            const fData = await fRes.json();
+            if (fData.ok) {
+              set({ friendships: fData.friendships });
+              return;
+            }
+          }
+        } catch {}
+
         const now = new Date().toISOString();
         set((state) => ({
           friendships: state.friendships.map((f) =>
@@ -223,25 +270,64 @@ export const useSocialStore = create<SocialState>()(
         }));
       },
 
-      declineFriendRequest: (friendshipId) => {
+      declineFriendRequest: async (friendshipId) => {
+        const session = useAuthStore.getState().session;
+        try {
+          await fetch(`/api/friendships/${friendshipId}/decline`, { method: 'POST' });
+          if (session) {
+            const fRes = await fetch(`/api/friendships/${session.userId}`);
+            const fData = await fRes.json();
+            if (fData.ok) {
+              set({ friendships: fData.friendships });
+              return;
+            }
+          }
+        } catch {}
+
         set((state) => ({
           friendships: state.friendships.filter((f) => f.id !== friendshipId),
         }));
       },
 
-      cancelFriendRequest: (friendshipId) => {
+      cancelFriendRequest: async (friendshipId) => {
+        const session = useAuthStore.getState().session;
+        try {
+          await fetch(`/api/friendships/${friendshipId}/cancel`, { method: 'POST' });
+          if (session) {
+            const fRes = await fetch(`/api/friendships/${session.userId}`);
+            const fData = await fRes.json();
+            if (fData.ok) {
+              set({ friendships: fData.friendships });
+              return;
+            }
+          }
+        } catch {}
+
         set((state) => ({
           friendships: state.friendships.filter((f) => f.id !== friendshipId),
         }));
       },
 
-      removeFriend: (friendshipId) => {
+      removeFriend: async (friendshipId) => {
+        const session = useAuthStore.getState().session;
+        try {
+          await fetch(`/api/friendships/${friendshipId}`, { method: 'DELETE' });
+          if (session) {
+            const fRes = await fetch(`/api/friendships/${session.userId}`);
+            const fData = await fRes.json();
+            if (fData.ok) {
+              set({ friendships: fData.friendships });
+              return;
+            }
+          }
+        } catch {}
+
         set((state) => ({
           friendships: state.friendships.filter((f) => f.id !== friendshipId),
         }));
       },
 
-      sendMessage: (recipientId, text, attachment) => {
+      sendMessage: async (recipientId, text, attachment) => {
         const session = useAuthStore.getState().session;
         if (!session) {
           return { ok: false, error: 'Sessão expirada. Faça login novamente.' };
@@ -264,6 +350,33 @@ export const useSocialStore = create<SocialState>()(
             ok: false,
             error: 'Vocês precisam ser amigos para trocar mensagens.',
           };
+        }
+
+        try {
+          const res = await fetch('/api/messages', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              senderId: session.userId,
+              senderUsername: session.username,
+              recipientId,
+              text: trimmed,
+              attachment,
+            }),
+          });
+          const data = await res.json();
+          if (data.ok) {
+            try {
+              const mRes = await fetch(`/api/messages/${session.userId}`);
+              const mData = await mRes.json();
+              if (mData.ok) set({ messages: mData.messages });
+            } catch {}
+            return { ok: true };
+          } else if (data.error) {
+            return { ok: false, error: data.error };
+          }
+        } catch {
+          // fallback to local
         }
 
         const newMsg: ChatMessage = {

@@ -166,7 +166,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
   },
 
-  syncUsersFromStorage: () => {
+  syncUsersFromStorage: async () => {
+    try {
+      const res = await fetch('/api/users');
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.users)) {
+        set({ users: data.users });
+        return;
+      }
+    } catch {
+      // fallback
+    }
     set({ users: loadStoredUsers() });
   },
 
@@ -176,6 +186,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     if (!trimmed || !password) {
       return { ok: false, error: 'Preencha o nome de usuário e a senha.' };
+    }
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: trimmed, password }),
+      });
+      const data = await res.json();
+      if (data.ok && data.session) {
+        const session: AuthSession = {
+          userId: data.session.userId,
+          username: data.session.username,
+          loggedInAt: new Date().toISOString(),
+        };
+        persistSession(session, rememberMe);
+        set({ session });
+        void get().syncUsersFromStorage();
+        return { ok: true };
+      } else if (data.error) {
+        return { ok: false, error: data.error };
+      }
+    } catch {
+      // fallback to local
     }
 
     const users = await ensureDemoAccountsExist(get().users);
@@ -222,6 +256,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     if (password !== confirmPassword) {
       return { ok: false, error: 'A confirmação de senha não confere.' };
+    }
+
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: trimmed, password }),
+      });
+      const data = await res.json();
+      if (data.ok && data.session) {
+        const session: AuthSession = {
+          userId: data.session.userId,
+          username: data.session.username,
+          loggedInAt: new Date().toISOString(),
+        };
+        persistSession(session, rememberMe);
+        set({ session });
+        void get().syncUsersFromStorage();
+        return { ok: true };
+      } else if (data.error) {
+        return { ok: false, error: data.error };
+      }
+    } catch {
+      // fallback to local
     }
 
     const users = await ensureDemoAccountsExist(get().users);

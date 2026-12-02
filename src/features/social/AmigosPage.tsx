@@ -228,9 +228,9 @@ export const AmigosPage: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeConversationMessages.length, activeFriend?.friendUserId]);
 
-  const handleSendFriendRequestSubmit = (e: React.FormEvent) => {
+  const handleSendFriendRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = sendFriendRequest(addFriendInput);
+    const res = await sendFriendRequest(addFriendInput);
     if (res.ok) {
       setRequestFeedback({
         type: 'success',
@@ -252,12 +252,12 @@ export const AmigosPage: React.FC = () => {
     markConversationAsRead(friendUserId);
   };
 
-  const handleSendTextMessage = (e?: React.FormEvent) => {
+  const handleSendTextMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!activeFriend) return;
     if (!draftMessage.trim()) return;
 
-    const res = sendMessage(activeFriend.friendUserId, draftMessage);
+    const res = await sendMessage(activeFriend.friendUserId, draftMessage);
     if (res.ok) {
       setDraftMessage('');
     }
@@ -266,13 +266,13 @@ export const AmigosPage: React.FC = () => {
   const handleKeyDownInput = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSendTextMessage();
+      void handleSendTextMessage();
     }
   };
 
-  const handleSendAttachment = (attachment: ChatAttachment, labelText: string) => {
+  const handleSendAttachment = async (attachment: ChatAttachment, labelText: string) => {
     if (!activeFriend) return;
-    const res = sendMessage(activeFriend.friendUserId, labelText, attachment);
+    const res = await sendMessage(activeFriend.friendUserId, labelText, attachment);
     if (res.ok) {
       setIsShareMenuOpen(false);
     }
@@ -363,9 +363,9 @@ export const AmigosPage: React.FC = () => {
                         <button
                           key={u.id}
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
                             setAddFriendInput(u.username);
-                            const res = sendFriendRequest(u.username);
+                            const res = await sendFriendRequest(u.username);
                             if (res.ok) {
                               setRequestFeedback({
                                 type: 'success',
