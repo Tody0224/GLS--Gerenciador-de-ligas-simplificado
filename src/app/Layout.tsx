@@ -14,24 +14,45 @@ import { useRegulationsStore } from '../store/useRegulationsStore';
 import { useTeamsStore } from '../store/useTeamsStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useSocialStore } from '../store/useSocialStore';
+import { useTournamentsStore } from '../store/useTournamentsStore';
 import { ChangePasswordModal } from '../features/auth/ChangePasswordModal';
 
 export const Layout: React.FC = () => {
-  const { session, logout } = useAuthStore();
+  const { session, logout, syncUsersFromStorage } = useAuthStore();
   const { regulations, activeRegulationId, claimLegacyRegulations } = useRegulationsStore();
   const { claimLegacyTeams } = useTeamsStore();
   const { friendships, messages, initSocialForUser } = useSocialStore();
+  const { syncTournamentsFromServer } = useTournamentsStore();
   const navigate = useNavigate();
 
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   useEffect(() => {
-    if (session?.userId) {
-      claimLegacyRegulations(session.userId);
-      claimLegacyTeams(session.userId);
-      initSocialForUser(session.userId);
-    }
-  }, [session?.userId, claimLegacyRegulations, claimLegacyTeams, initSocialForUser]);
+    if (!session?.userId) return;
+
+    claimLegacyRegulations(session.userId);
+    claimLegacyTeams(session.userId);
+    void initSocialForUser(session.userId);
+    void syncUsersFromStorage();
+    void syncTournamentsFromServer();
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void initSocialForUser(session.userId);
+        void syncUsersFromStorage();
+        void syncTournamentsFromServer();
+      }
+    }, 5000);
+
+    return () => window.clearInterval(interval);
+  }, [
+    session?.userId,
+    claimLegacyRegulations,
+    claimLegacyTeams,
+    initSocialForUser,
+    syncUsersFromStorage,
+    syncTournamentsFromServer,
+  ]);
 
   const socialBadgeCount = useMemo(() => {
     if (!session?.userId) return 0;

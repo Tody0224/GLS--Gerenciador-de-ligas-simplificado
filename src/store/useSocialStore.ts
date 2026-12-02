@@ -29,17 +29,17 @@ interface SocialState {
   friendships: Friendship[];
   messages: ChatMessage[];
   seededUserIds: string[];
-  initSocialForUser: (userId: string) => void;
-  sendFriendRequest: (targetUsername: string) => Promise<SocialActionResult> | SocialActionResult;
-  acceptFriendRequest: (friendshipId: string) => void;
-  declineFriendRequest: (friendshipId: string) => void;
-  cancelFriendRequest: (friendshipId: string) => void;
-  removeFriend: (friendshipId: string) => void;
+  initSocialForUser: (userId: string) => Promise<void>;
+  sendFriendRequest: (targetUsername: string) => Promise<SocialActionResult>;
+  acceptFriendRequest: (friendshipId: string) => Promise<void>;
+  declineFriendRequest: (friendshipId: string) => Promise<void>;
+  cancelFriendRequest: (friendshipId: string) => Promise<void>;
+  removeFriend: (friendshipId: string) => Promise<void>;
   sendMessage: (
     recipientId: string,
     text: string,
     attachment?: ChatAttachment
-  ) => Promise<SocialActionResult> | SocialActionResult;
+  ) => Promise<SocialActionResult>;
   markConversationAsRead: (friendUserId: string) => void;
   clearConversation: (friendUserId: string) => void;
 }
@@ -55,8 +55,8 @@ export const useSocialStore = create<SocialState>()(
         if (!userId) return;
         try {
           const [fRes, mRes] = await Promise.all([
-            fetch(`/api/friendships/${userId}`),
-            fetch(`/api/messages/${userId}`),
+            fetch(`/api/friendships/${userId}`, { cache: 'no-store' }),
+            fetch(`/api/messages/${userId}`, { cache: 'no-store' }),
           ]);
           const fData = await fRes.json();
           const mData = await mRes.json();
@@ -68,7 +68,7 @@ export const useSocialStore = create<SocialState>()(
             return;
           }
         } catch {
-          // fallback to local seed
+          // fallback para seed local se offline
         }
 
         const { seededUserIds, friendships, messages } = get();
@@ -141,7 +141,7 @@ export const useSocialStore = create<SocialState>()(
           const data = await res.json();
           if (data.ok) {
             try {
-              const fRes = await fetch(`/api/friendships/${session.userId}`);
+              const fRes = await fetch(`/api/friendships/${session.userId}`, { cache: 'no-store' });
               const fData = await fRes.json();
               if (fData.ok) set({ friendships: fData.friendships });
             } catch {}
@@ -150,7 +150,7 @@ export const useSocialStore = create<SocialState>()(
             return { ok: false, error: data.error };
           }
         } catch {
-          // fallback to local
+          // fallback para modo local
         }
 
         const normalized = trimmed.toLowerCase();
@@ -253,7 +253,7 @@ export const useSocialStore = create<SocialState>()(
         try {
           await fetch(`/api/friendships/${friendshipId}/accept`, { method: 'POST' });
           if (session) {
-            const fRes = await fetch(`/api/friendships/${session.userId}`);
+            const fRes = await fetch(`/api/friendships/${session.userId}`, { cache: 'no-store' });
             const fData = await fRes.json();
             if (fData.ok) {
               set({ friendships: fData.friendships });
@@ -275,7 +275,7 @@ export const useSocialStore = create<SocialState>()(
         try {
           await fetch(`/api/friendships/${friendshipId}/decline`, { method: 'POST' });
           if (session) {
-            const fRes = await fetch(`/api/friendships/${session.userId}`);
+            const fRes = await fetch(`/api/friendships/${session.userId}`, { cache: 'no-store' });
             const fData = await fRes.json();
             if (fData.ok) {
               set({ friendships: fData.friendships });
@@ -294,7 +294,7 @@ export const useSocialStore = create<SocialState>()(
         try {
           await fetch(`/api/friendships/${friendshipId}/cancel`, { method: 'POST' });
           if (session) {
-            const fRes = await fetch(`/api/friendships/${session.userId}`);
+            const fRes = await fetch(`/api/friendships/${session.userId}`, { cache: 'no-store' });
             const fData = await fRes.json();
             if (fData.ok) {
               set({ friendships: fData.friendships });
@@ -313,7 +313,7 @@ export const useSocialStore = create<SocialState>()(
         try {
           await fetch(`/api/friendships/${friendshipId}`, { method: 'DELETE' });
           if (session) {
-            const fRes = await fetch(`/api/friendships/${session.userId}`);
+            const fRes = await fetch(`/api/friendships/${session.userId}`, { cache: 'no-store' });
             const fData = await fRes.json();
             if (fData.ok) {
               set({ friendships: fData.friendships });
@@ -367,7 +367,7 @@ export const useSocialStore = create<SocialState>()(
           const data = await res.json();
           if (data.ok) {
             try {
-              const mRes = await fetch(`/api/messages/${session.userId}`);
+              const mRes = await fetch(`/api/messages/${session.userId}`, { cache: 'no-store' });
               const mData = await mRes.json();
               if (mData.ok) set({ messages: mData.messages });
             } catch {}
@@ -376,7 +376,7 @@ export const useSocialStore = create<SocialState>()(
             return { ok: false, error: data.error };
           }
         } catch {
-          // fallback to local
+          // fallback para modo local
         }
 
         const newMsg: ChatMessage = {
@@ -421,6 +421,12 @@ export const useSocialStore = create<SocialState>()(
               : m
           ),
         }));
+
+        void fetch('/api/messages/read', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: session.userId, friendUserId }),
+        }).catch(() => {});
       },
 
       clearConversation: (friendUserId) => {
@@ -431,6 +437,10 @@ export const useSocialStore = create<SocialState>()(
         set((state) => ({
           messages: state.messages.filter((m) => m.conversationId !== convId),
         }));
+
+        void fetch(`/api/messages/${session.userId}/${friendUserId}`, {
+          method: 'DELETE',
+        }).catch(() => {});
       },
     }),
     {
@@ -445,7 +455,7 @@ if (typeof window !== 'undefined') {
     if (event.key === SOCIAL_STORAGE_KEY) {
       void useSocialStore.persist.rehydrate();
     } else if (event.key === 'poke-builder-users-v1') {
-      useAuthStore.getState().syncUsersFromStorage();
+      void useAuthStore.getState().syncUsersFromStorage();
     }
   });
 }

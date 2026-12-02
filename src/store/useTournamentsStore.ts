@@ -51,6 +51,26 @@ export function extractInviteCode(rawInput: string): string {
   return trimmed.toUpperCase();
 }
 
+async function pushTournamentToServer(tournament: Tournament): Promise<void> {
+  try {
+    await fetch(`/api/tournaments/${tournament.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tournament }),
+    });
+  } catch {
+    // fallback local
+  }
+}
+
+async function deleteTournamentFromServer(tournamentId: string): Promise<void> {
+  try {
+    await fetch(`/api/tournaments/${tournamentId}`, { method: 'DELETE' });
+  } catch {
+    // fallback local
+  }
+}
+
 interface ActionResult {
   ok: boolean;
   error?: string;
@@ -70,6 +90,7 @@ interface CreateTournamentParams {
 
 interface TournamentsState {
   tournaments: Tournament[];
+  syncTournamentsFromServer: () => Promise<void>;
   createTournament: (params: CreateTournamentParams) => Tournament;
   updateTournamentConfig: (
     tournamentId: string,
@@ -106,6 +127,25 @@ export const useTournamentsStore = create<TournamentsState>()(
   persist(
     (set, get) => ({
       tournaments: [],
+
+      syncTournamentsFromServer: async () => {
+        try {
+          const res = await fetch('/api/tournaments', { cache: 'no-store' });
+          const data = await res.json();
+          if (data.ok && Array.isArray(data.tournaments)) {
+            set((state) => {
+              const serverIds = new Set(data.tournaments.map((t: Tournament) => t.id));
+              const localOnly = state.tournaments.filter((t) => !serverIds.has(t.id));
+              for (const localT of localOnly) {
+                void pushTournamentToServer(localT);
+              }
+              return { tournaments: [...data.tournaments, ...localOnly] };
+            });
+          }
+        } catch {
+          // fallback local
+        }
+      },
 
       createTournament: ({
         name,
@@ -151,6 +191,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         set((state) => ({
           tournaments: [newTournament, ...state.tournaments],
         }));
+        void pushTournamentToServer(newTournament);
 
         return newTournament;
       },
@@ -166,12 +207,15 @@ export const useTournamentsStore = create<TournamentsState>()(
             };
           }),
         }));
+        const latest = get().tournaments.find((t) => t.id === tournamentId);
+        if (latest) void pushTournamentToServer(latest);
       },
 
       deleteTournament: (tournamentId) => {
         set((state) => ({
           tournaments: state.tournaments.filter((t) => t.id !== tournamentId),
         }));
+        void deleteTournamentFromServer(tournamentId);
       },
 
       joinTournamentWithTeam: (rawInviteCode, team) => {
@@ -258,6 +302,8 @@ export const useTournamentsStore = create<TournamentsState>()(
           ),
         }));
 
+        const latest = get().tournaments.find((t) => t.id === tournament.id);
+        if (latest) void pushTournamentToServer(latest);
         return { ok: true, tournamentId: tournament.id };
       },
 
@@ -275,6 +321,8 @@ export const useTournamentsStore = create<TournamentsState>()(
             };
           }),
         }));
+        const latest = get().tournaments.find((t) => t.id === tournamentId);
+        if (latest) void pushTournamentToServer(latest);
       },
 
       startSwissPhase: (tournamentId) => {
@@ -333,6 +381,8 @@ export const useTournamentsStore = create<TournamentsState>()(
           ),
         }));
 
+        const latest = get().tournaments.find((t) => t.id === tournament.id);
+        if (latest) void pushTournamentToServer(latest);
         return { ok: true };
       },
 
@@ -399,6 +449,8 @@ export const useTournamentsStore = create<TournamentsState>()(
           ),
         }));
 
+        const latest = get().tournaments.find((t) => t.id === tournament.id);
+        if (latest) void pushTournamentToServer(latest);
         return { ok: true };
       },
 
@@ -452,7 +504,9 @@ export const useTournamentsStore = create<TournamentsState>()(
             ),
           }));
 
-          return { ok: true };
+          const latest = get().tournaments.find((t) => t.id === tournament.id);
+        if (latest) void pushTournamentToServer(latest);
+        return { ok: true };
         }
 
         // Fase Suíça encerrada -> Gera chaveamento Top Cut dimensionado para os participantes reais
@@ -478,6 +532,8 @@ export const useTournamentsStore = create<TournamentsState>()(
           ),
         }));
 
+        const latest = get().tournaments.find((t) => t.id === tournament.id);
+        if (latest) void pushTournamentToServer(latest);
         return { ok: true };
       },
 
@@ -535,6 +591,8 @@ export const useTournamentsStore = create<TournamentsState>()(
           ),
         }));
 
+        const latest = get().tournaments.find((t) => t.id === tournament.id);
+        if (latest) void pushTournamentToServer(latest);
         return { ok: true };
       },
     }),

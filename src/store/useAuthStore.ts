@@ -135,7 +135,7 @@ interface AuthState {
   session: AuthSession | null;
   isReady: boolean;
   initAuth: () => Promise<void>;
-  syncUsersFromStorage: () => void;
+  syncUsersFromStorage: () => Promise<void>;
   login: (username: string, password: string, rememberMe?: boolean) => Promise<AuthActionResult>;
   register: (
     username: string,
@@ -164,18 +164,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       session: loadStoredSession(),
       isReady: true,
     });
+    await get().syncUsersFromStorage();
   },
 
   syncUsersFromStorage: async () => {
     try {
-      const res = await fetch('/api/users');
+      const res = await fetch('/api/users', { cache: 'no-store' });
       const data = await res.json();
       if (data.ok && Array.isArray(data.users)) {
         set({ users: data.users });
         return;
       }
     } catch {
-      // fallback
+      // fallback para armazenamento local se offline
     }
     set({ users: loadStoredUsers() });
   },
@@ -203,13 +204,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         };
         persistSession(session, rememberMe);
         set({ session });
-        void get().syncUsersFromStorage();
+        await get().syncUsersFromStorage();
         return { ok: true };
       } else if (data.error) {
         return { ok: false, error: data.error };
       }
     } catch {
-      // fallback to local
+      // fallback para modo local
     }
 
     const users = await ensureDemoAccountsExist(get().users);
@@ -273,13 +274,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         };
         persistSession(session, rememberMe);
         set({ session });
-        void get().syncUsersFromStorage();
+        await get().syncUsersFromStorage();
         return { ok: true };
       } else if (data.error) {
         return { ok: false, error: data.error };
       }
     } catch {
-      // fallback to local
+      // fallback para modo local
     }
 
     const users = await ensureDemoAccountsExist(get().users);
@@ -325,6 +326,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     if (newPassword !== confirmNewPassword) {
       return { ok: false, error: 'A confirmação da nova senha não confere.' };
+    }
+
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: session.userId,
+          currentPassword,
+          newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        return { ok: true };
+      } else if (data.error) {
+        return { ok: false, error: data.error };
+      }
+    } catch {
+      // fallback para modo local
     }
 
     const users = get().users;

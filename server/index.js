@@ -1,127 +1,216 @@
-const express = require('express');
-const cors = require('cors');
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
+import express from 'express';
+import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
-const app = express();
-const PORT = process.env.PORT || 3001;
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-app.use(cors());
-app.use(express.json());
+const PORT = Number(process.env.PORT) || 3000;
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const DIST_DIR = path.join(__dirname, '..', 'dist');
 
-const DATA_FILE = path.join(__dirname, 'data.json');
+const DEMO_USER_ID = 'demo-trainer-001';
+const DEMO_USERNAME = 'treinador';
+const DEMO_PASSWORD = '1234';
+const DEMO_RIVAL_CYNTHIA_ID = 'demo-trainer-cynthia';
+const DEMO_RIVAL_RED_ID = 'demo-trainer-red';
 
-function loadData() {
-  try {
-    if (fs.existsSync(DATA_FILE)) {
-      const raw = fs.readFileSync(DATA_FILE, 'utf8');
-      const data = JSON.parse(raw);
-      return {
-        users: Array.isArray(data.users) ? data.users : [],
-        friendships: Array.isArray(data.friendships) ? data.friendships : [],
-        messages: Array.isArray(data.messages) ? data.messages : [],
-      };
-    }
-  } catch (err) {
-    console.error('Error loading data.json:', err);
-  }
-  return { users: [], friendships: [], messages: [] };
-}
-
-function saveData(data) {
-  try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Error saving data.json:', err);
+function ensureDataDir() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
   }
 }
 
-// Ensure seed accounts exist
-function ensureSeedData() {
-  const data = loadData();
-  const seedAccounts = [
-    { id: 'demo-trainer-001', username: 'treinador', password: '123' },
-    { id: 'demo-trainer-cynthia', username: 'cynthia', password: '123' },
-    { id: 'demo-trainer-red', username: 'red', password: '123' },
+function hashPasswordServer(password, salt) {
+  return crypto
+    .createHash('sha256')
+    .update(`${salt}:${password}`, 'utf8')
+    .digest('hex');
+}
+
+function generateSaltServer() {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+function buildConversationId(userAId, userBId) {
+  return [userAId, userBId].sort().join('__');
+}
+
+function createInitialDatabase() {
+  const now = new Date().toISOString();
+  const seeds = [
+    { id: DEMO_USER_ID, username: DEMO_USERNAME, password: DEMO_PASSWORD },
+    { id: DEMO_RIVAL_CYNTHIA_ID, username: 'cynthia', password: DEMO_PASSWORD },
+    { id: DEMO_RIVAL_RED_ID, username: 'red', password: DEMO_PASSWORD },
   ];
 
-  let changed = false;
-  for (const seed of seedAccounts) {
-    const normalized = seed.username.toLowerCase();
-    const exists = data.users.some(
-      (u) => u.normalizedUsername === normalized || u.id === seed.id
-    );
-    if (!exists) {
-      const salt = crypto.randomBytes(16).toString('hex');
-      const passwordHash = crypto
-        .pbkdf2Sync(seed.password, salt, 1000, 64, 'sha512')
-        .toString('hex');
-      data.users.push({
-        id: seed.id,
-        username: seed.username,
-        normalizedUsername: normalized,
-        passwordHash,
-        salt,
-        createdAt: new Date().toISOString(),
-      });
-      changed = true;
-    }
-  }
+  const users = seeds.map((s) => {
+    const salt = generateSaltServer();
+    return {
+      id: s.id,
+      username: s.username,
+      normalizedUsername: s.username.toLowerCase(),
+      passwordHash: hashPasswordServer(s.password, salt),
+      salt,
+      createdAt: now,
+    };
+  });
 
-  // Seed default friendship/messages for demo
-  if (data.friendships.length === 0 && data.users.some((u) => u.id === 'demo-trainer-001')) {
-    const now = new Date().toISOString();
-    data.friendships.push({
+  const friendships = [
+    {
       id: 'seed-friend-cynthia',
-      requesterId: 'demo-trainer-cynthia',
+      requesterId: DEMO_RIVAL_CYNTHIA_ID,
       requesterUsername: 'cynthia',
-      addresseeId: 'demo-trainer-001',
-      addresseeUsername: 'treinador',
+      addresseeId: DEMO_USER_ID,
+      addresseeUsername: DEMO_USERNAME,
       status: 'accepted',
       createdAt: now,
       updatedAt: now,
-    });
-    data.messages.push({
+    },
+    {
+      id: 'seed-friend-red',
+      requesterId: DEMO_RIVAL_RED_ID,
+      requesterUsername: 'red',
+      addresseeId: DEMO_USER_ID,
+      addresseeUsername: DEMO_USERNAME,
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
+  const messages = [
+    {
       id: 'seed-msg-1',
-      conversationId: ['demo-trainer-001', 'demo-trainer-cynthia'].sort().join('__'),
-      senderId: 'demo-trainer-cynthia',
+      conversationId: buildConversationId(DEMO_USER_ID, DEMO_RIVAL_CYNTHIA_ID),
+      senderId: DEMO_RIVAL_CYNTHIA_ID,
       senderUsername: 'cynthia',
-      recipientId: 'demo-trainer-001',
-      text: 'Olá! Bem-vindo ao chat de treinadores na nuvem (Render)!',
+      recipientId: DEMO_USER_ID,
+      text: 'Olá! Bem-vindo ao chat de treinadores. Você pode me enviar mensagens, compartilhar regulações ou convites de campeonato por aqui!',
       createdAt: now,
       readAt: null,
-    });
-    changed = true;
+    },
+  ];
+
+  return {
+    users,
+    friendships,
+    messages,
+    tournaments: [],
+  };
+}
+
+function loadDatabase() {
+  ensureDataDir();
+  if (!fs.existsSync(DB_FILE)) {
+    const initial = createInitialDatabase();
+    saveDatabase(initial);
+    return initial;
   }
 
-  if (changed) {
-    saveData(data);
+  try {
+    const raw = fs.readFileSync(DB_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      friendships: Array.isArray(parsed.friendships) ? parsed.friendships : [],
+      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      tournaments: Array.isArray(parsed.tournaments) ? parsed.tournaments : [],
+    };
+  } catch (err) {
+    console.error('Erro ao ler db.json, recriando banco inicial:', err);
+    const initial = createInitialDatabase();
+    saveDatabase(initial);
+    return initial;
   }
 }
 
-ensureSeedData();
+function saveDatabase(db) {
+  ensureDataDir();
+  const tempFile = `${DB_FILE}.tmp`;
+  fs.writeFileSync(tempFile, JSON.stringify(db, null, 2), 'utf8');
+  fs.renameSync(tempFile, DB_FILE);
+}
 
-// --- Auth Routes ---
+function toPublicUser(u) {
+  return {
+    id: u.id,
+    username: u.username,
+    normalizedUsername: u.normalizedUsername || u.username.toLowerCase(),
+    passwordHash: '',
+    salt: '',
+    createdAt: u.createdAt,
+  };
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+
+// ==========================================
+// HEALTH CHECK
+// ==========================================
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, status: 'online', timestamp: new Date().toISOString() });
+});
+
+// ==========================================
+// USUÁRIOS & AUTENTICAÇÃO
+// ==========================================
+app.get('/api/users', (_req, res) => {
+  const db = loadDatabase();
+  const publicUsers = db.users
+    .map(toPublicUser)
+    .sort((a, b) => a.username.localeCompare(b.username));
+  res.json({ ok: true, users: publicUsers });
+});
+
 app.post('/api/auth/register', (req, res) => {
-  const { username, password } = req.body;
-  if (!username || !password) {
-    return res.status(400).json({ ok: false, error: 'Nome de usuário e senha são obrigatórios.' });
-  }
-
-  const trimmed = username.trim();
+  const { username, password } = req.body ?? {};
+  const trimmed = typeof username === 'string' ? username.trim() : '';
   const normalized = trimmed.toLowerCase();
-  const data = loadData();
 
-  const existing = data.users.find((u) => u.normalizedUsername === normalized);
-  if (existing) {
-    return res.status(400).json({ ok: false, error: 'Este nome de usuário já está em uso.' });
+  if (trimmed.length < 3) {
+    return res.status(400).json({
+      ok: false,
+      error: 'O nome de usuário deve ter pelo menos 3 caracteres.',
+    });
   }
 
-  const salt = crypto.randomBytes(16).toString('hex');
-  const passwordHash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+  if (!/^[a-zA-Z0-9_.-]+$/.test(trimmed)) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Use apenas letras, números, ponto, hífen ou underline no nome de usuário.',
+    });
+  }
+
+  if (typeof password !== 'string' || password.length < 4) {
+    return res.status(400).json({
+      ok: false,
+      error: 'A senha deve ter pelo menos 4 caracteres.',
+    });
+  }
+
+  const db = loadDatabase();
+  const exists = db.users.some(
+    (u) => (u.normalizedUsername || u.username.toLowerCase()) === normalized
+  );
+
+  if (exists) {
+    return res.status(409).json({
+      ok: false,
+      error: 'Este nome de usuário já está em uso.',
+    });
+  }
+
+  const salt = generateSaltServer();
+  const passwordHash = hashPasswordServer(password, salt);
   const newUser = {
-    id: 'user-' + crypto.randomUUID().slice(0, 8),
+    id: crypto.randomUUID(),
     username: trimmed,
     normalizedUsername: normalized,
     passwordHash,
@@ -129,95 +218,153 @@ app.post('/api/auth/register', (req, res) => {
     createdAt: new Date().toISOString(),
   };
 
-  data.users.push(newUser);
-  saveData(data);
+  db.users.unshift(newUser);
+  saveDatabase(db);
 
-  res.json({
+  return res.status(201).json({
     ok: true,
     session: {
       userId: newUser.id,
       username: newUser.username,
-      token: crypto.randomUUID(),
     },
+    user: toPublicUser(newUser),
   });
 });
 
 app.post('/api/auth/login', (req, res) => {
-  const { username, password } = req.body;
-  if (!username || !password) {
-    return res.status(400).json({ ok: false, error: 'Preencha usuário e senha.' });
+  const { username, password } = req.body ?? {};
+  const trimmed = typeof username === 'string' ? username.trim() : '';
+  const normalized = trimmed.toLowerCase();
+
+  if (!trimmed || typeof password !== 'string' || !password) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Preencha o nome de usuário e a senha.',
+    });
   }
 
-  const normalized = username.trim().toLowerCase();
-  const data = loadData();
-  const user = data.users.find((u) => u.normalizedUsername === normalized);
+  const db = loadDatabase();
+  const user = db.users.find(
+    (u) => (u.normalizedUsername || u.username.toLowerCase()) === normalized
+  );
 
   if (!user) {
-    return res.status(400).json({ ok: false, error: 'Usuário não encontrado.' });
+    return res.status(404).json({
+      ok: false,
+      error: 'Usuário não encontrado. Verifique o nome ou crie uma conta.',
+    });
   }
 
-  const hash = crypto.pbkdf2Sync(password, user.salt, 1000, 64, 'sha512').toString('hex');
-  if (hash !== user.passwordHash) {
-    return res.status(400).json({ ok: false, error: 'Senha incorreta.' });
+  const computedHash = hashPasswordServer(password, user.salt);
+  const isValid =
+    computedHash === user.passwordHash ||
+    (user.passwordHash === 'seed-hash-1234' && password === '1234');
+
+  if (!isValid) {
+    return res.status(401).json({
+      ok: false,
+      error: 'Senha incorreta. Tente novamente.',
+    });
   }
 
-  res.json({
+  return res.json({
     ok: true,
     session: {
       userId: user.id,
       username: user.username,
-      token: crypto.randomUUID(),
     },
   });
 });
 
-app.get('/api/users', (req, res) => {
-  const data = loadData();
-  const safeUsers = data.users.map((u) => ({
-    id: u.id,
-    username: u.username,
-    normalizedUsername: u.normalizedUsername,
-    createdAt: u.createdAt,
-  }));
-  res.json({ ok: true, users: safeUsers });
-});
+app.post('/api/auth/change-password', (req, res) => {
+  const { userId, currentPassword, newPassword } = req.body ?? {};
 
-// --- Friendships Routes ---
-app.get('/api/friendships/:userId', (req, res) => {
-  const { userId } = req.params;
-  const data = loadData();
-  const userFriendships = data.friendships.filter(
-    (f) => f.requesterId === userId || f.addresseeId === userId
-  );
-  res.json({ ok: true, friendships: userFriendships });
-});
-
-app.post('/api/friendships/request', (req, res) => {
-  const { requesterId, targetUsername } = req.body;
-  if (!requesterId || !targetUsername) {
-    return res.status(400).json({ ok: false, error: 'Dados incompletos.' });
+  if (!userId || typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+    return res.status(400).json({ ok: false, error: 'Dados incompletos para alterar senha.' });
   }
 
-  const data = loadData();
-  const requester = data.users.find((u) => u.id === requesterId);
-  if (!requester) {
-    return res.status(400).json({ ok: false, error: 'Usuário solicitante não encontrado.' });
-  }
-
-  const normalizedTarget = targetUsername.trim().toLowerCase();
-  if (normalizedTarget === requester.normalizedUsername) {
-    return res.status(400).json({ ok: false, error: 'Você não pode adicionar a si mesmo.' });
-  }
-
-  const targetUser = data.users.find((u) => u.normalizedUsername === normalizedTarget);
-  if (!targetUser) {
+  if (newPassword.length < 4) {
     return res.status(400).json({
       ok: false,
-      error: `Treinador "${targetUsername}" não encontrado. Confira se ele já criou uma conta.`,
+      error: 'A nova senha deve ter pelo menos 4 caracteres.',
     });
   }
 
-  const existing = data.friendships.find(
+  const db = loadDatabase();
+  const userIndex = db.users.findIndex((u) => u.id === userId);
+  if (userIndex === -1) {
+    return res.status(404).json({ ok: false, error: 'Conta de usuário não encontrada.' });
+  }
+
+  const user = db.users[userIndex];
+  const currentHash = hashPasswordServer(currentPassword, user.salt);
+  const isCurrentValid =
+    currentHash === user.passwordHash ||
+    (user.passwordHash === 'seed-hash-1234' && currentPassword === '1234');
+
+  if (!isCurrentValid) {
+    return res.status(401).json({ ok: false, error: 'A senha atual está incorreta.' });
+  }
+
+  const newSalt = generateSaltServer();
+  const newHash = hashPasswordServer(newPassword, newSalt);
+  db.users[userIndex] = {
+    ...user,
+    salt: newSalt,
+    passwordHash: newHash,
+  };
+  saveDatabase(db);
+
+  return res.json({ ok: true });
+});
+
+// ==========================================
+// AMIZADES & SOLICITAÇÕES
+// ==========================================
+app.get('/api/friendships/:userId', (req, res) => {
+  const { userId } = req.params;
+  const db = loadDatabase();
+  const friendships = db.friendships.filter(
+    (f) => f.requesterId === userId || f.addresseeId === userId
+  );
+  res.json({ ok: true, friendships });
+});
+
+app.post('/api/friendships/request', (req, res) => {
+  const { requesterId, targetUsername } = req.body ?? {};
+  const trimmed = typeof targetUsername === 'string' ? targetUsername.trim() : '';
+
+  if (!requesterId) {
+    return res.status(401).json({ ok: false, error: 'Faça login para adicionar amigos.' });
+  }
+
+  if (!trimmed) {
+    return res.status(400).json({ ok: false, error: 'Digite o nome de usuário do treinador.' });
+  }
+
+  const db = loadDatabase();
+  const requester = db.users.find((u) => u.id === requesterId);
+  if (!requester) {
+    return res.status(404).json({ ok: false, error: 'Sua sessão é inválida. Faça login novamente.' });
+  }
+
+  const normalizedTarget = trimmed.toLowerCase();
+  if (normalizedTarget === (requester.normalizedUsername || requester.username.toLowerCase())) {
+    return res.status(400).json({ ok: false, error: 'Você não pode adicionar a si mesmo.' });
+  }
+
+  const targetUser = db.users.find(
+    (u) => (u.normalizedUsername || u.username.toLowerCase()) === normalizedTarget
+  );
+
+  if (!targetUser) {
+    return res.status(404).json({
+      ok: false,
+      error: `Treinador "${trimmed}" não encontrado. Confira se ele já criou uma conta.`,
+    });
+  }
+
+  const existingIndex = db.friendships.findIndex(
     (f) =>
       (f.requesterId === requester.id && f.addresseeId === targetUser.id) ||
       (f.requesterId === targetUser.id && f.addresseeId === requester.id)
@@ -225,24 +372,54 @@ app.post('/api/friendships/request', (req, res) => {
 
   const now = new Date().toISOString();
 
-  if (existing) {
+  if (existingIndex !== -1) {
+    const existing = db.friendships[existingIndex];
+
     if (existing.status === 'accepted') {
-      return res.status(400).json({ ok: false, error: `Você e ${targetUser.username} já são amigos!` });
+      return res.status(400).json({
+        ok: false,
+        error: `Você e ${targetUser.username} já são amigos!`,
+      });
     }
+
     if (existing.status === 'pending') {
       if (existing.requesterId === requester.id) {
-        return res.status(400).json({ ok: false, error: 'Pedido de amizade já enviado.' });
-      } else {
-        existing.status = 'accepted';
-        existing.updatedAt = now;
-        saveData(data);
-        return res.json({ ok: true, friendship: existing });
+        return res.status(400).json({
+          ok: false,
+          error: `Você já enviou uma solicitação pendente para ${targetUser.username}.`,
+        });
       }
+
+      db.friendships[existingIndex] = {
+        ...existing,
+        status: 'accepted',
+        updatedAt: now,
+      };
+      saveDatabase(db);
+      return res.json({
+        ok: true,
+        message: `Solicitação de ${targetUser.username} aceita! Vocês agora são amigos.`,
+      });
     }
+
+    db.friendships[existingIndex] = {
+      ...existing,
+      requesterId: requester.id,
+      requesterUsername: requester.username,
+      addresseeId: targetUser.id,
+      addresseeUsername: targetUser.username,
+      status: 'pending',
+      updatedAt: now,
+    };
+    saveDatabase(db);
+    return res.json({
+      ok: true,
+      message: `Solicitação de amizade enviada para ${targetUser.username}!`,
+    });
   }
 
   const newFriendship = {
-    id: 'friend-' + crypto.randomUUID().slice(0, 8),
+    id: crypto.randomUUID(),
     requesterId: requester.id,
     requesterUsername: requester.username,
     addresseeId: targetUser.id,
@@ -252,94 +429,207 @@ app.post('/api/friendships/request', (req, res) => {
     updatedAt: now,
   };
 
-  data.friendships.push(newFriendship);
-  saveData(data);
-  res.json({ ok: true, friendship: newFriendship });
+  db.friendships.unshift(newFriendship);
+  saveDatabase(db);
+
+  return res.status(201).json({
+    ok: true,
+    message: `Solicitação de amizade enviada para ${targetUser.username}!`,
+  });
 });
 
 app.post('/api/friendships/:id/accept', (req, res) => {
   const { id } = req.params;
-  const data = loadData();
-  const friendship = data.friendships.find((f) => f.id === id);
-  if (!friendship) {
-    return res.status(404).json({ ok: false, error: 'Amizade não encontrada.' });
+  const db = loadDatabase();
+  const idx = db.friendships.findIndex((f) => f.id === id);
+  if (idx === -1) {
+    return res.status(404).json({ ok: false, error: 'Solicitação não encontrada.' });
   }
-  friendship.status = 'accepted';
-  friendship.updatedAt = new Date().toISOString();
-  saveData(data);
-  res.json({ ok: true, friendship });
+
+  db.friendships[idx] = {
+    ...db.friendships[idx],
+    status: 'accepted',
+    updatedAt: new Date().toISOString(),
+  };
+  saveDatabase(db);
+  return res.json({ ok: true });
 });
 
 app.post('/api/friendships/:id/decline', (req, res) => {
   const { id } = req.params;
-  const data = loadData();
-  data.friendships = data.friendships.filter((f) => f.id !== id);
-  saveData(data);
-  res.json({ ok: true });
+  const db = loadDatabase();
+  db.friendships = db.friendships.filter((f) => f.id !== id);
+  saveDatabase(db);
+  return res.json({ ok: true });
 });
 
 app.post('/api/friendships/:id/cancel', (req, res) => {
   const { id } = req.params;
-  const data = loadData();
-  data.friendships = data.friendships.filter((f) => f.id !== id);
-  saveData(data);
-  res.json({ ok: true });
+  const db = loadDatabase();
+  db.friendships = db.friendships.filter((f) => f.id !== id);
+  saveDatabase(db);
+  return res.json({ ok: true });
 });
 
 app.delete('/api/friendships/:id', (req, res) => {
   const { id } = req.params;
-  const data = loadData();
-  data.friendships = data.friendships.filter((f) => f.id !== id);
-  saveData(data);
-  res.json({ ok: true });
+  const db = loadDatabase();
+  db.friendships = db.friendships.filter((f) => f.id !== id);
+  saveDatabase(db);
+  return res.json({ ok: true });
 });
 
-// --- Messages Routes ---
+// ==========================================
+// MENSAGENS & CHAT
+// ==========================================
 app.get('/api/messages/:userId', (req, res) => {
   const { userId } = req.params;
-  const data = loadData();
-  const userMessages = data.messages.filter(
-    (m) => m.senderId === userId || m.recipientId === userId
-  );
-  res.json({ ok: true, messages: userMessages });
+  const db = loadDatabase();
+  const messages = db.messages
+    .filter((m) => m.senderId === userId || m.recipientId === userId)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  res.json({ ok: true, messages });
 });
 
 app.post('/api/messages', (req, res) => {
-  const { senderId, senderUsername, recipientId, text, attachment } = req.body;
-  if (!senderId || !recipientId || !text) {
-    return res.status(400).json({ ok: false, error: 'Mensagem inválida.' });
+  const { senderId, senderUsername, recipientId, text, attachment } = req.body ?? {};
+  const trimmed = typeof text === 'string' ? text.trim() : '';
+
+  if (!senderId || !recipientId) {
+    return res.status(400).json({ ok: false, error: 'Remetente ou destinatário inválido.' });
   }
 
-  const data = loadData();
-  const conversationId = [senderId, recipientId].sort().join('__');
-  const now = new Date().toISOString();
+  if (!trimmed && !attachment) {
+    return res.status(400).json({ ok: false, error: 'Digite uma mensagem antes de enviar.' });
+  }
 
-  const newMessage = {
-    id: 'msg-' + crypto.randomUUID().slice(0, 8),
-    conversationId,
+  const db = loadDatabase();
+  const isFriend = db.friendships.some(
+    (f) =>
+      f.status === 'accepted' &&
+      ((f.requesterId === senderId && f.addresseeId === recipientId) ||
+        (f.requesterId === recipientId && f.addresseeId === senderId))
+  );
+
+  if (!isFriend) {
+    return res.status(403).json({
+      ok: false,
+      error: 'Vocês precisam ser amigos para trocar mensagens.',
+    });
+  }
+
+  const sender = db.users.find((u) => u.id === senderId);
+  const newMsg = {
+    id: crypto.randomUUID(),
+    conversationId: buildConversationId(senderId, recipientId),
     senderId,
-    senderUsername: senderUsername || 'Treinador',
+    senderUsername: sender?.username || senderUsername || 'Treinador',
     recipientId,
-    text,
-    attachment: attachment || null,
-    createdAt: now,
+    text: trimmed,
+    ...(attachment ? { attachment } : {}),
+    createdAt: new Date().toISOString(),
     readAt: null,
   };
 
-  data.messages.push(newMessage);
-  saveData(data);
-  res.json({ ok: true, message: newMessage });
+  db.messages.push(newMsg);
+  saveDatabase(db);
+
+  return res.status(201).json({ ok: true, message: newMsg });
 });
 
-// Serve frontend static files in production
-const frontendDist = path.join(__dirname, '../dist');
-if (fs.existsSync(frontendDist)) {
-  app.use(express.static(frontendDist));
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(frontendDist, 'index.html'));
+app.post('/api/messages/read', (req, res) => {
+  const { userId, friendUserId } = req.body ?? {};
+  if (!userId || !friendUserId) {
+    return res.status(400).json({ ok: false, error: 'Parâmetros inválidos.' });
+  }
+
+  const convId = buildConversationId(userId, friendUserId);
+  const db = loadDatabase();
+  const now = new Date().toISOString();
+  let changed = false;
+
+  db.messages = db.messages.map((m) => {
+    if (m.conversationId === convId && m.recipientId === userId && !m.readAt) {
+      changed = true;
+      return { ...m, readAt: now };
+    }
+    return m;
   });
+
+  if (changed) {
+    saveDatabase(db);
+  }
+
+  return res.json({ ok: true });
+});
+
+app.delete('/api/messages/:userId/:friendUserId', (req, res) => {
+  const { userId, friendUserId } = req.params;
+  const convId = buildConversationId(userId, friendUserId);
+  const db = loadDatabase();
+  db.messages = db.messages.filter((m) => m.conversationId !== convId);
+  saveDatabase(db);
+  return res.json({ ok: true });
+});
+
+// ==========================================
+// CAMPEONATOS (SINCRONIZAÇÃO DE CONVITES E PARTIDAS)
+// ==========================================
+app.get('/api/tournaments', (_req, res) => {
+  const db = loadDatabase();
+  res.json({ ok: true, tournaments: db.tournaments });
+});
+
+app.put('/api/tournaments/:id', (req, res) => {
+  const { id } = req.params;
+  const { tournament } = req.body ?? {};
+  if (!tournament || tournament.id !== id) {
+    return res.status(400).json({ ok: false, error: 'Dados do campeonato inválidos.' });
+  }
+
+  const db = loadDatabase();
+  const idx = db.tournaments.findIndex((t) => t.id === id);
+  if (idx === -1) {
+    db.tournaments.unshift(tournament);
+  } else {
+    db.tournaments[idx] = tournament;
+  }
+  saveDatabase(db);
+  return res.json({ ok: true, tournament });
+});
+
+app.delete('/api/tournaments/:id', (req, res) => {
+  const { id } = req.params;
+  const db = loadDatabase();
+  db.tournaments = db.tournaments.filter((t) => t.id !== id);
+  saveDatabase(db);
+  return res.json({ ok: true });
+});
+
+// ==========================================
+// SERVIR FRONT-END BUILDADO (VITE DIST)
+// ==========================================
+if (fs.existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR));
 }
 
-app.listen(PORT, () => {
-  console.log(`GLS Backend server running on port ${PORT}`);
+app.get('*', (req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ ok: false, error: 'Rota de API não encontrada.' });
+  }
+
+  const indexPath = path.join(DIST_DIR, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    return res.sendFile(indexPath);
+  }
+
+  return res.status(503).send(
+    'Build do front-end não encontrado. Execute "npm run build" antes de iniciar o servidor.'
+  );
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+  ensureDataDir();
+  loadDatabase();
+  console.log(`GLS Server rodando na porta ${PORT}`);
 });
