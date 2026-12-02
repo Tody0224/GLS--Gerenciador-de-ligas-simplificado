@@ -17,6 +17,7 @@ import {
 } from '../../../services/pokeapi/endpoints';
 import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
 import { useRegulationsStore } from '../../../store/useRegulationsStore';
+import { PokemonDetailModal } from '../../../components/pokemon/PokemonDetailModal';
 
 interface RegulationPokemonManagerProps {
   regulation: Regulation;
@@ -33,6 +34,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
   const [selectedType, setSelectedType] = useState('');
   const [statusFilter, setStatusFilter] = useState<CatalogFilter>('all');
   const [visibleLimit, setVisibleLimit] = useState(36);
+  const [detailPokemonId, setDetailPokemonId] = useState<number | null>(null);
 
   const isOnlySelectedMode = regulation.ruleType === 'only_selected';
   const activeIdList = isOnlySelectedMode
@@ -127,7 +129,9 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
             {markedPokemonList.map((poke) => (
               <div
                 key={poke.id}
-                className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border ${
+                onClick={() => setDetailPokemonId(poke.id)}
+                title="Clique para ver os status base"
+                className={`cursor-pointer hover:border-indigo-500/70 flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors ${
                   isOnlySelectedMode
                     ? 'bg-emerald-950/30 border-emerald-800/50'
                     : 'bg-rose-950/30 border-rose-800/50'
@@ -144,7 +148,10 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                 </div>
                 <button
                   type="button"
-                  onClick={() => togglePokemonInRegulation(regulation.id, poke.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    togglePokemonInRegulation(regulation.id, poke.id);
+                  }}
                   title="Remover da lista"
                   className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
                 >
@@ -243,7 +250,11 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                         : 'bg-rose-950/20 border-rose-800/60'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div
+                      onClick={() => setDetailPokemonId(pokemon.id)}
+                      title="Clique para ver os status base"
+                      className="flex items-center gap-3 cursor-pointer group"
+                    >
                       <img
                         src={pokemon.spriteUrl}
                         alt={pokemon.name}
@@ -265,7 +276,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                             </span>
                           )}
                         </div>
-                        <p className="text-sm font-semibold capitalize text-white truncate">
+                        <p className="text-sm font-semibold capitalize text-white group-hover:text-indigo-300 transition-colors truncate">
                           {pokemon.name.replace(/-/g, ' ')}
                         </p>
                       </div>
@@ -317,6 +328,11 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
           </>
         )}
       </div>
+
+      <PokemonDetailModal
+        pokemonId={detailPokemonId}
+        onClose={() => setDetailPokemonId(null)}
+      />
     </div>
   );
 };

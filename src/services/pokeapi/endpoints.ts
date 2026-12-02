@@ -127,16 +127,18 @@ export async function fetchAllMovesIndex(): Promise<NamedResourceItem[]> {
 }
 
 export async function fetchHoldableItemsIndex(): Promise<NamedResourceItem[]> {
-  const [holdable, holdableActive] = await Promise.all([
-    fetchPokeApi<RawItemAttributeResponse>('/item-attribute/holdable'),
-    fetchPokeApi<RawItemAttributeResponse>('/item-attribute/holdable-active'),
+  const [allItems, holdable, holdableActive] = await Promise.all([
+    fetchPokeApi<RawNamedListResponse>('/item?limit=2000'),
+    fetchPokeApi<RawItemAttributeResponse>('/item-attribute/holdable').catch(() => ({ items: [] })),
+    fetchPokeApi<RawItemAttributeResponse>('/item-attribute/holdable-active').catch(() => ({ items: [] })),
   ]);
 
   const map = new Map<string, NamedResourceItem>();
-  for (const item of [...holdable.items, ...holdableActive.items]) {
-    if (!map.has(item.name)) {
+  for (const item of [...allItems.results, ...holdable.items, ...holdableActive.items]) {
+    const id = extractIdFromUrl(item.url);
+    if (id < 10000 && !map.has(item.name)) {
       map.set(item.name, {
-        id: extractIdFromUrl(item.url),
+        id,
         name: item.name,
       });
     }

@@ -33,6 +33,7 @@ import {
   getItemSpriteUrl,
 } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
+import { StatBar } from '../../../components/pokemon/StatBar';
 import { MoveSelectorModal } from './MoveSelectorModal';
 import { ItemSelectorModal } from './ItemSelectorModal';
 
@@ -404,6 +405,19 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 {abilityDetail.description}
               </p>
             )}
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Estatísticas Base (BST:{' '}
+              {Object.values(detail.baseStats).reduce((a, b) => a + b, 0)})
+            </p>
+            <StatBar label="HP" value={detail.baseStats.hp} />
+            <StatBar label="Atk" value={detail.baseStats.attack} />
+            <StatBar label="Def" value={detail.baseStats.defense} />
+            <StatBar label="SpA" value={detail.baseStats.specialAttack} />
+            <StatBar label="SpD" value={detail.baseStats.specialDefense} />
+            <StatBar label="Spe" value={detail.baseStats.speed} />
           </div>
 
           <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">

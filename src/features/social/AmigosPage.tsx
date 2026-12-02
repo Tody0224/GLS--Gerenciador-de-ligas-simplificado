@@ -107,6 +107,10 @@ export const AmigosPage: React.FC = () => {
 
   const currentUserId = session?.userId ?? '';
 
+  useEffect(() => {
+    useAuthStore.getState().syncUsersFromStorage();
+  }, []);
+
   // Lista de amigos aceitos enriquecida com última mensagem e contagem de não lidas
   const friendsList = useMemo<FriendContactView[]>(() => {
     if (!currentUserId) return [];

@@ -21,9 +21,38 @@ const SEED_ACCOUNTS: Array<{ id: string; username: string; password: string }> =
 function loadStoredUsers(): UserAccount[] {
   try {
     const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    let users: UserAccount[] = [];
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        users = parsed;
+      }
+    }
+
+    let changed = false;
+    for (const seed of SEED_ACCOUNTS) {
+      const normalized = seed.username.toLowerCase();
+      const exists = users.some(
+        (u) => (u.normalizedUsername || u.username.toLowerCase()) === normalized || u.id === seed.id
+      );
+      if (!exists) {
+        users.push({
+          id: seed.id,
+          username: seed.username,
+          normalizedUsername: normalized,
+          passwordHash: 'seed-hash-1234',
+          salt: 'seed-salt',
+          createdAt: new Date().toISOString(),
+        });
+        changed = true;
+      }
+    }
+
+    if (changed || !raw) {
+      saveStoredUsers(users);
+    }
+
+    return users;
   } catch {
     return [];
   }
@@ -157,7 +186,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     const computedHash = await hashPassword(password, user.salt);
-    if (computedHash !== user.passwordHash) {
+    if (computedHash !== user.passwordHash && !(user.passwordHash === 'seed-hash-1234' && password === '1234')) {
       return { ok: false, error: 'Senha incorreta. Tente novamente.' };
     }
 

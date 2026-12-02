@@ -106,6 +106,7 @@ export const useSocialStore = create<SocialState>()(
 
       sendFriendRequest: (targetUsernameInput) => {
         const authState = useAuthStore.getState();
+        authState.syncUsersFromStorage();
         const session = authState.session;
         if (!session) {
           return { ok: false, error: 'Faça login para adicionar amigos.' };
@@ -121,8 +122,9 @@ export const useSocialStore = create<SocialState>()(
           return { ok: false, error: 'Você não pode adicionar a si mesmo.' };
         }
 
-        const targetUser = authState.users.find(
-          (u) => u.normalizedUsername === normalized
+        const currentUsers = useAuthStore.getState().users;
+        const targetUser = currentUsers.find(
+          (u) => (u.normalizedUsername || u.username.toLowerCase()) === normalized
         );
         if (!targetUser) {
           return {

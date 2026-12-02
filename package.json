@@ -1,8 +1,8 @@
 {
-  "name": "pokemon-competitive-builder",
+  "name": "gls-gerenciador-de-ligas-simplificado",
   "private": true,
   "version": "0.9.0",
-  "description": "Pokémon Competitive Rules, Team Builder, Tournaments & Friends/Chat",
+  "description": "GLS -- Gerenciador de Ligas Simplificado",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -29,5 +29,8 @@
     "tailwindcss": "^3.4.16",
     "typescript": "^5.6.3",
     "vite": "^6.0.3"
+  },
+  "overrides": {
+    "rollup": "npm:@rollup/wasm-node"
   }
 }
