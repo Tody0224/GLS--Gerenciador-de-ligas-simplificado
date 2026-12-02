@@ -14,17 +14,14 @@ Aplicação web full-stack para criação e gerenciamento de regulações compet
    npm run build
    npm start
    ```
-   O sistema ficará disponível em `http://localhost:3000`.
+   O sistema ficará disponível em `http://localhost:3000` (usando `server/data/db.json` localmente ou `DATABASE_URL` se configurada).
 
-   *(Para desenvolvimento com hot-reload, rode `npm start` em um terminal e `npm run dev` em outro.)*
+## Banco de dados online gratuito e sem expiração (Neon + Render)
 
-## Como publicar no Render
-
-Configure o serviço no Render como **Web Service** (não Static Site):
-
-- **Runtime:** `Node`
-- **Build Command:** `npm install && npm run build`
-- **Start Command:** `npm start`
+1. Crie uma conta gratuita em **https://neon.tech** (plano Free não expira).
+2. Crie um projeto e copie a **Connection String** (`postgresql://...`).
+3. No painel do seu **Web Service** no **Render**, vá em **Environment**, adicione a variável `DATABASE_URL` colando a URL copiada e salve.
+4. Acesse `https://seu-site.onrender.com/api/health` e confirme `"storage": "postgres"`.
 
 ## Acesso Rápido
 
