@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Search,
@@ -35,6 +35,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
   const [statusFilter, setStatusFilter] = useState<CatalogFilter>('all');
   const [visibleLimit, setVisibleLimit] = useState(36);
   const [detailPokemonId, setDetailPokemonId] = useState<number | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const isOnlySelectedMode = regulation.ruleType === 'only_selected';
   const activeIdList = isOnlySelectedMode
@@ -42,7 +43,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
     : regulation.bannedPokemonIds;
 
   const { data: allPokemon = [], isLoading: isLoadingIndex } = useQuery({
-    queryKey: ['pokemon-index'],
+    queryKey: ['pokemon-index', 'catalog-v2'],
     queryFn: fetchAllPokemonIndex,
   });
 
@@ -75,6 +76,34 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
   }, [allPokemon, searchTerm, typeIdSet, statusFilter, regulation]);
 
   const displayedCatalog = filteredCatalog.slice(0, visibleLimit);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (
+      !sentinel ||
+      isLoadingIndex ||
+      isLoadingType ||
+      displayedCatalog.length >= filteredCatalog.length
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisibleLimit((prev) => prev + 36);
+        }
+      },
+      { rootMargin: '400px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    displayedCatalog.length,
+    filteredCatalog.length,
+    isLoadingIndex,
+    isLoadingType,
+  ]);
 
   const markedPokemonList = useMemo(
     () =>
@@ -315,7 +344,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
             </div>
 
             {displayedCatalog.length < filteredCatalog.length && (
-              <div className="flex justify-center pt-2">
+              <div ref={loadMoreRef} className="flex justify-center pt-2">
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((prev) => prev + 36)}

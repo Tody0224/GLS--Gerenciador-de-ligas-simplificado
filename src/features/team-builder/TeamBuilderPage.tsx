@@ -16,6 +16,8 @@ import {
   X,
   Trophy,
   Send,
+  Gauge,
+  ArrowUpDown,
 } from 'lucide-react';
 import { useTeamsStore } from '../../store/useTeamsStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
@@ -31,6 +33,7 @@ import {
   fetchPokemonIdsByAbility,
   fetchPokemonIdsByMove,
   fetchPokemonIdsByType,
+  getOfficialSpriteUrl,
 } from '../../services/pokeapi/endpoints';
 import { PokemonDetail } from '../../domain/models/pokemon';
 import {
@@ -38,9 +41,19 @@ import {
   isPokemonAllowedInRegulation,
 } from '../../domain/validators/regulationValidator';
 import { validateTeamAgainstRegulation } from '../../domain/validators/teamValidator';
+import {
+  calculateEffectiveBattleSpeed,
+  getBaseSpeedTier,
+  getSpeedTierInfo,
+  SPEED_TIER_ORDER,
+  SpeedTierId,
+} from '../../domain/calculators/speedTier';
 import { TeamPokemonTabs } from './components/TeamPokemonTabs';
 import { PokemonCompetitiveEditor } from './components/PokemonCompetitiveEditor';
 import { AllowedPokemonResultCard } from './components/AllowedPokemonResultCard';
+import { SpeedComparisonView } from './components/SpeedComparisonView';
+
+type CatalogSortMode = 'pokedex' | 'speed-desc' | 'speed-asc' | 'bst-desc';
 
 export const TeamBuilderPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
@@ -65,8 +78,10 @@ export const TeamBuilderPage: React.FC = () => {
   const { tournaments, submitParticipantTeam } = useTournamentsStore();
 
   const [selectedSlot, setSelectedSlot] = useState<number>(0);
+  const [activeViewTab, setActiveViewTab] = useState<'builder' | 'speed'>('builder');
   const [tournamentSubmitError, setTournamentSubmitError] = useState('');
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [primaryType, setPrimaryType] = useState('');
@@ -74,6 +89,12 @@ export const TeamBuilderPage: React.FC = () => {
   const [abilityFilter, setAbilityFilter] = useState('');
   const [moveInput, setMoveInput] = useState('');
   const [selectedMoveFilters, setSelectedMoveFilters] = useState<string[]>([]);
+
+  const [sortBy, setSortBy] = useState<CatalogSortMode>('pokedex');
+  const [speedTierFilter, setSpeedTierFilter] = useState<SpeedTierId | 'all'>('all');
+  const [minBaseSpeed, setMinBaseSpeed] = useState<string>('');
+  const [maxBaseSpeed, setMaxBaseSpeed] = useState<string>('');
+
   const [visibleLimit, setVisibleLimit] = useState(18);
 
   const userTeams = useMemo(
@@ -145,7 +166,7 @@ export const TeamBuilderPage: React.FC = () => {
     null;
 
   const { data: allPokemon = [], isLoading: isLoadingPokemon } = useQuery({
-    queryKey: ['pokemon-index'],
+    queryKey: ['pokemon-index', 'catalog-v2'],
     queryFn: fetchAllPokemonIndex,
   });
 
@@ -221,6 +242,36 @@ export const TeamBuilderPage: React.FC = () => {
     return map;
   }, [memberDetailQueries]);
 
+  const teamSpeedOrder = useMemo(() => {
+    if (!activeTeam) return [];
+    const generation = currentRegulation?.generation ?? 9;
+
+    return activeTeam.members
+      .map((member, slotIndex) => {
+        if (!member) return null;
+        const detail = pokemonDetailsById[member.pokemonId];
+        if (!detail) return null;
+        const speedInfo = calculateEffectiveBattleSpeed({
+          baseSpeed: detail.baseStats.speed,
+          ev: member.evs.speed,
+          iv: member.ivs.speed,
+          nature: member.nature,
+          level: member.level,
+          heldItem: member.heldItem,
+          pokemonId: member.pokemonId,
+          generation,
+        });
+        return {
+          slotIndex,
+          member,
+          detail,
+          speedInfo,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+      .sort((a, b) => b.speedInfo.effectiveSpeed - a.speedInfo.effectiveSpeed);
+  }, [activeTeam, pokemonDetailsById, currentRegulation?.generation]);
+
   const isLoadingMoves = moveQueries.some((q) => q.isLoading);
 
   const handleAddMoveFilter = (rawMoveValue: string) => {
@@ -242,6 +293,26 @@ export const TeamBuilderPage: React.FC = () => {
     setSelectedMoveFilters((prev) => prev.filter((m) => m !== moveName));
   };
 
+  const parsedMinSpeed = useMemo(() => {
+    const trimmed = minBaseSpeed.trim();
+    if (!trimmed) return null;
+    const val = Number(trimmed);
+    return Number.isFinite(val) ? val : null;
+  }, [minBaseSpeed]);
+
+  const parsedMaxSpeed = useMemo(() => {
+    const trimmed = maxBaseSpeed.trim();
+    if (!trimmed) return null;
+    const val = Number(trimmed);
+    return Number.isFinite(val) ? val : null;
+  }, [maxBaseSpeed]);
+
+  const needsCatalogStats =
+    sortBy !== 'pokedex' ||
+    speedTierFilter !== 'all' ||
+    parsedMinSpeed !== null ||
+    parsedMaxSpeed !== null;
+
   useEffect(() => {
     setVisibleLimit(18);
   }, [
@@ -251,6 +322,10 @@ export const TeamBuilderPage: React.FC = () => {
     secondaryType,
     normalizedAbility,
     selectedMoveFilters,
+    sortBy,
+    speedTierFilter,
+    parsedMinSpeed,
+    parsedMaxSpeed,
   ]);
 
   const allowedInRegulation = useMemo(() => {
@@ -258,7 +333,7 @@ export const TeamBuilderPage: React.FC = () => {
     return allPokemon.filter((p) => isPokemonAllowedInRegulation(p.id, currentRegulation));
   }, [allPokemon, currentRegulation]);
 
-  const filteredAllowedPokemon = useMemo(() => {
+  const baseFilteredPokemon = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     const activeMoveSets = moveQueries
       .map((q) => q.data)
@@ -285,7 +360,113 @@ export const TeamBuilderPage: React.FC = () => {
     searchTerm,
   ]);
 
+  const catalogDetailQueries = useQueries({
+    queries: needsCatalogStats
+      ? baseFilteredPokemon.map((p) => ({
+          queryKey: ['pokemon-detail', p.id],
+          queryFn: () => fetchPokemonDetail(p.id),
+          staleTime: 1000 * 60 * 30,
+        }))
+      : [],
+  });
+
+  const catalogDetailsMap = useMemo(() => {
+    const map = new Map<number, PokemonDetail>();
+    if (!needsCatalogStats) return map;
+    catalogDetailQueries.forEach((q) => {
+      if (q.data) {
+        map.set(q.data.id, q.data);
+      }
+    });
+    return map;
+  }, [needsCatalogStats, catalogDetailQueries]);
+
+  const isLoadingCatalogStats =
+    needsCatalogStats && catalogDetailQueries.some((q) => q.isLoading);
+
+  const filteredAllowedPokemon = useMemo(() => {
+    let list = baseFilteredPokemon;
+
+    if (
+      speedTierFilter !== 'all' ||
+      parsedMinSpeed !== null ||
+      parsedMaxSpeed !== null
+    ) {
+      list = list.filter((p) => {
+        const detail = catalogDetailsMap.get(p.id);
+        if (!detail) return false;
+        const baseSpe = detail.baseStats.speed;
+        if (speedTierFilter !== 'all' && getBaseSpeedTier(baseSpe).id !== speedTierFilter) {
+          return false;
+        }
+        if (parsedMinSpeed !== null && baseSpe < parsedMinSpeed) return false;
+        if (parsedMaxSpeed !== null && baseSpe > parsedMaxSpeed) return false;
+        return true;
+      });
+    }
+
+    if (sortBy === 'pokedex') {
+      return list;
+    }
+
+    return [...list].sort((a, b) => {
+      const detA = catalogDetailsMap.get(a.id);
+      const detB = catalogDetailsMap.get(b.id);
+      if (!detA && !detB) return a.id - b.id;
+      if (!detA) return 1;
+      if (!detB) return -1;
+
+      if (sortBy === 'speed-desc') {
+        const diff = detB.baseStats.speed - detA.baseStats.speed;
+        return diff !== 0 ? diff : a.id - b.id;
+      }
+      if (sortBy === 'speed-asc') {
+        const diff = detA.baseStats.speed - detB.baseStats.speed;
+        return diff !== 0 ? diff : a.id - b.id;
+      }
+      const bstA = Object.values(detA.baseStats).reduce((s, v) => s + v, 0);
+      const bstB = Object.values(detB.baseStats).reduce((s, v) => s + v, 0);
+      const diff = bstB - bstA;
+      return diff !== 0 ? diff : a.id - b.id;
+    });
+  }, [
+    baseFilteredPokemon,
+    catalogDetailsMap,
+    speedTierFilter,
+    parsedMinSpeed,
+    parsedMaxSpeed,
+    sortBy,
+  ]);
+
   const displayedPokemon = filteredAllowedPokemon.slice(0, visibleLimit);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (
+      !sentinel ||
+      isLoadingPokemon ||
+      isLoadingCatalogStats ||
+      displayedPokemon.length >= filteredAllowedPokemon.length
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisibleLimit((prev) => prev + 18);
+        }
+      },
+      { rootMargin: '400px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    displayedPokemon.length,
+    filteredAllowedPokemon.length,
+    isLoadingCatalogStats,
+    isLoadingPokemon,
+  ]);
 
   const validationIssues = useMemo(() => {
     if (!activeTeam) return [];
@@ -327,6 +508,10 @@ export const TeamBuilderPage: React.FC = () => {
     setAbilityFilter('');
     setMoveInput('');
     setSelectedMoveFilters([]);
+    setSortBy('pokedex');
+    setSpeedTierFilter('all');
+    setMinBaseSpeed('');
+    setMaxBaseSpeed('');
   };
 
   const isFiltering =
@@ -334,14 +519,19 @@ export const TeamBuilderPage: React.FC = () => {
     isLoadingType1 ||
     isLoadingType2 ||
     isLoadingAbility ||
-    isLoadingMoves;
+    isLoadingMoves ||
+    isLoadingCatalogStats;
 
   const hasActiveFilters = Boolean(
     searchTerm ||
       primaryType ||
       secondaryType ||
       abilityFilter ||
-      selectedMoveFilters.length > 0
+      selectedMoveFilters.length > 0 ||
+      sortBy !== 'pokedex' ||
+      speedTierFilter !== 'all' ||
+      minBaseSpeed.trim() !== '' ||
+      maxBaseSpeed.trim() !== ''
   );
 
   if (!activeTeam) {
@@ -596,6 +786,45 @@ export const TeamBuilderPage: React.FC = () => {
         </div>
       )}
 
+      {/* Abas: Montar Equipe vs Comparação de Speed */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveViewTab('builder')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            activeViewTab === 'builder'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
+              : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Montar Equipe (6 Slots)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveViewTab('speed')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            activeViewTab === 'speed'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
+              : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white'
+          }`}
+        >
+          <Gauge className="w-4 h-4" />
+          <span>Comparação de Speed</span>
+        </button>
+      </div>
+
+      {activeViewTab === 'speed' ? (
+        <SpeedComparisonView
+          teams={userTeams}
+          activeTeam={activeTeam}
+          onSelectTeam={setActiveTeamId}
+          regulations={userRegulations}
+          activeRegulation={currentRegulation}
+        />
+      ) : (
+        <>
       <div className="space-y-0">
         <TeamPokemonTabs
           members={activeTeam.members}
@@ -640,7 +869,8 @@ export const TeamBuilderPage: React.FC = () => {
               Pokémon Permitidos na Regulação
             </h3>
             <p className="text-xs text-slate-400">
-              Combine filtros de tipos, habilidade e <strong>múltiplos golpes</strong> simultaneamente.
+              Combine filtros de tipos, habilidade, <strong>múltiplos golpes</strong> e{' '}
+              <strong>Speed Tier / faixa de Speed</strong>, e ordene por velocidade ou BST.
             </p>
           </div>
 
@@ -656,6 +886,7 @@ export const TeamBuilderPage: React.FC = () => {
           )}
         </div>
 
+        {/* Linha 1 de Filtros: Nome, Tipo 1, Tipo 2, Habilidade, Golpes */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -754,6 +985,78 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Linha 2 de Filtros: Ordenador de Speed/BST, Seletor de Speed Tier e Faixa de Speed Base */}
+        <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          <div className="space-y-1">
+            <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <ArrowUpDown className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Ordenar Catálogo</span>
+            </label>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as CatalogSortMode)}
+              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+            >
+              <option value="pokedex">Pokédex (#)</option>
+              <option value="speed-desc">Speed: Maior → Menor</option>
+              <option value="speed-asc">Speed: Menor → Maior</option>
+              <option value="bst-desc">BST: Maior → Menor</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <Gauge className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Filtrar por Speed Tier</span>
+            </label>
+            <select
+              value={speedTierFilter}
+              onChange={(e) => setSpeedTierFilter(e.target.value as SpeedTierId | 'all')}
+              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+            >
+              <option value="all">Todos os Speed Tiers</option>
+              {SPEED_TIER_ORDER.map((tierId) => {
+                const info = getSpeedTierInfo(tierId);
+                return (
+                  <option key={tierId} value={tierId}>
+                    {info.label}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Speed Base Mínima
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={255}
+              value={minBaseSpeed}
+              onChange={(e) => setMinBaseSpeed(e.target.value)}
+              placeholder="Ex: 100"
+              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Speed Base Máxima
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={255}
+              value={maxBaseSpeed}
+              onChange={(e) => setMaxBaseSpeed(e.target.value)}
+              placeholder="Ex: 55 (Trick Room)"
+              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+        </div>
+
         {selectedMoveFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <span className="inline-flex items-center gap-1 text-xs text-slate-400">
@@ -784,6 +1087,8 @@ export const TeamBuilderPage: React.FC = () => {
               ? `Verificando Pokémon que aprendem os golpes selecionados em ${getVersionLabel(
                   currentRegulation.versionGroup
                 )}...`
+              : isLoadingCatalogStats
+              ? 'Carregando estatísticas de Speed dos Pokémon permitidos para ordenar/filtrar...'
               : 'Filtrando Pokémon permitidos na PokéAPI...'}
           </div>
         ) : filteredAllowedPokemon.length === 0 ? (
@@ -792,7 +1097,7 @@ export const TeamBuilderPage: React.FC = () => {
               Nenhum Pokémon permitido encontrado com esses filtros.
             </p>
             <p className="text-xs text-slate-500">
-              Tente remover algum golpe ou filtro, ou libere mais espécies na aba Regulações.
+              Tente remover algum golpe, ajustar a faixa de Speed ou liberar mais espécies na aba Regulações.
             </p>
           </div>
         ) : (
@@ -868,7 +1173,7 @@ export const TeamBuilderPage: React.FC = () => {
             </div>
 
             {displayedPokemon.length < filteredAllowedPokemon.length && (
-              <div className="flex justify-center pt-2">
+              <div ref={loadMoreRef} className="flex justify-center pt-2">
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((prev) => prev + 18)}
@@ -881,6 +1186,8 @@ export const TeamBuilderPage: React.FC = () => {
           </>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };

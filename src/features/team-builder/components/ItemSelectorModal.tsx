@@ -6,6 +6,11 @@ import {
   fetchItemDetail,
   getItemSpriteUrl,
 } from '../../../services/pokeapi/endpoints';
+import {
+  COMPETITIVE_ITEM_CATEGORY_LABELS,
+  CompetitiveItemCategory,
+  getCompetitiveItemCategory,
+} from '../../../domain/constants/competitiveItems';
 
 interface ItemSelectorModalProps {
   isOpen: boolean;
@@ -14,6 +19,15 @@ interface ItemSelectorModalProps {
   onSelectItem: (itemName: string | null) => void;
 }
 
+const CATEGORY_ORDER: CompetitiveItemCategory[] = [
+  'all',
+  'offensive',
+  'defensive',
+  'weather_setup',
+  'berries',
+  'species_mega',
+];
+
 export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
   isOpen,
   currentItem,
@@ -21,19 +35,21 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
   onSelectItem,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<CompetitiveItemCategory>('all');
   const [previewItemName, setPreviewItemName] = useState<string | null>(null);
-  const [visibleLimit, setVisibleLimit] = useState(40);
+  const [visibleLimit, setVisibleLimit] = useState(48);
 
   useEffect(() => {
     if (isOpen) {
       setSearchTerm('');
+      setSelectedCategory('all');
       setPreviewItemName(currentItem);
-      setVisibleLimit(40);
+      setVisibleLimit(48);
     }
   }, [isOpen, currentItem]);
 
   const { data: holdableItems = [], isLoading } = useQuery({
-    queryKey: ['holdable-items-index'],
+    queryKey: ['competitive-items-index'],
     queryFn: fetchHoldableItemsIndex,
     enabled: isOpen,
   });
@@ -46,13 +62,20 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
 
   const filteredItems = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    if (!query) return holdableItems;
-    return holdableItems.filter(
-      (item) =>
+    return holdableItems.filter((item) => {
+      if (
+        selectedCategory !== 'all' &&
+        getCompetitiveItemCategory(item.name) !== selectedCategory
+      ) {
+        return false;
+      }
+      if (!query) return true;
+      return (
         item.name.toLowerCase().includes(query) ||
         item.name.replace(/-/g, ' ').toLowerCase().includes(query)
-    );
-  }, [holdableItems, searchTerm]);
+      );
+    });
+  }, [holdableItems, searchTerm, selectedCategory]);
 
   if (!isOpen) return null;
 
@@ -72,10 +95,10 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
             <Backpack className="w-5 h-5 text-indigo-400" />
             <div>
               <h3 className="text-base sm:text-lg font-bold text-white">
-                Selecionar Item Segurado (Held Item)
+                Selecionar Item Competitivo (Held Item)
               </h3>
               <p className="text-xs text-slate-400">
-                Itens equipáveis obtidos diretamente da PokéAPI ({holdableItems.length} itens)
+                Apenas itens competitivos válidos em batalha ({holdableItems.length} itens filtrados)
               </p>
             </div>
           </div>
@@ -88,33 +111,58 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
           </button>
         </div>
 
-        <div className="p-4 bg-slate-950/60 border-b border-slate-800 flex flex-col sm:flex-row gap-2.5 shrink-0">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setVisibleLimit(40);
-              }}
-              placeholder="Pesquisar item (ex: leftovers, choice-scarf, focus-sash)..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
+        <div className="p-4 bg-slate-950/60 border-b border-slate-800 space-y-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setVisibleLimit(48);
+                }}
+                placeholder="Pesquisar item competitivo (ex: leftovers, choice-scarf, focus-sash, booster-energy)..."
+                className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            {currentItem && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectItem(null);
+                  onClose();
+                }}
+                className="px-3.5 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-800 text-xs font-medium text-rose-200"
+              >
+                Remover Item Atual
+              </button>
+            )}
           </div>
 
-          {currentItem && (
-            <button
-              type="button"
-              onClick={() => {
-                onSelectItem(null);
-                onClose();
-              }}
-              className="px-3.5 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-800 text-xs font-medium text-rose-200"
-            >
-              Remover Item Atual
-            </button>
-          )}
+          <div className="flex flex-wrap gap-1.5">
+            {CATEGORY_ORDER.map((cat) => {
+              const active = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    setVisibleLimit(48);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                    active
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                  }`}
+                >
+                  {COMPETITIVE_ITEM_CATEGORY_LABELS[cat]}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {previewItemName && (
@@ -140,11 +188,11 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4">
           {isLoading ? (
             <div className="py-12 text-center text-sm text-slate-400">
-              Carregando catálogo de itens seguráveis...
+              Carregando catálogo de itens competitivos...
             </div>
           ) : filteredItems.length === 0 ? (
             <div className="py-12 text-center text-sm text-slate-400">
-              Nenhum item encontrado com esse nome.
+              Nenhum item competitivo encontrado com esse filtro.
             </div>
           ) : (
             <>
@@ -184,10 +232,10 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
                 <div className="flex justify-center pt-4">
                   <button
                     type="button"
-                    onClick={() => setVisibleLimit((prev) => prev + 40)}
+                    onClick={() => setVisibleLimit((prev) => prev + 48)}
                     className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white"
                   >
-                    Carregar mais itens
+                    Carregar mais itens ({filteredItems.length - displayedItems.length} restantes)
                   </button>
                 </div>
               )}

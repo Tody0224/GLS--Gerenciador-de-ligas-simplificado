@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
   Search,
@@ -52,6 +52,7 @@ export const PokedexPage: React.FC = () => {
   );
   const [selectedPokemonId, setSelectedPokemonId] = useState<number | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(48);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (activeRegulation?.versionGroup) {
@@ -64,7 +65,7 @@ export const PokedexPage: React.FC = () => {
     isLoading: isLoadingIndex,
     isError: isIndexError,
   } = useQuery({
-    queryKey: ['pokemon-index'],
+    queryKey: ['pokemon-index', 'catalog-v2'],
     queryFn: fetchAllPokemonIndex,
   });
 
@@ -191,6 +192,28 @@ export const PokedexPage: React.FC = () => {
     isLoadingType2 ||
     isLoadingAbility ||
     isLoadingMoves;
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (
+      !sentinel ||
+      isFiltering ||
+      displayedPokemon.length >= filteredPokemon.length
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisibleLimit((prev) => prev + 48);
+        }
+      },
+      { rootMargin: '400px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [displayedPokemon.length, filteredPokemon.length, isFiltering]);
 
   const hasActiveFilters = Boolean(
     searchTerm ||
@@ -425,7 +448,7 @@ export const PokedexPage: React.FC = () => {
           </div>
 
           {displayedPokemon.length < filteredPokemon.length && (
-            <div className="flex justify-center pt-4">
+            <div ref={loadMoreRef} className="flex justify-center pt-4">
               <button
                 onClick={() => setVisibleLimit((prev) => prev + 48)}
                 className="px-5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-medium text-white transition-colors"

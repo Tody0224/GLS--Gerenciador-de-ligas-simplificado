@@ -4,6 +4,7 @@ import { Layout } from './Layout';
 import { PokedexPage } from '../features/pokedex/PokedexPage';
 import { RegulationsPage } from '../features/regulations/RegulationsPage';
 import { TeamBuilderPage } from '../features/team-builder/TeamBuilderPage';
+import { SpeedTiersPage } from '../features/speed-tiers/SpeedTiersPage';
 import { TournamentsPage } from '../features/tournaments/TournamentsPage';
 import { TournamentInvitePage } from '../features/tournaments/TournamentInvitePage';
 import { TournamentDetailPage } from '../features/tournaments/TournamentDetailPage';
@@ -34,6 +35,7 @@ export const AppRouter: React.FC = () => {
           <Route path="/regulacoes" element={<RegulationsPage />} />
           <Route path="/pokedex" element={<PokedexPage />} />
           <Route path="/team-builder" element={<TeamBuilderPage />} />
+          <Route path="/speed-tiers" element={<SpeedTiersPage />} />
           <Route path="/campeonatos" element={<TournamentsPage />} />
           <Route path="/campeonatos/convite/:inviteCode" element={<TournamentInvitePage />} />
           <Route path="/campeonatos/:tournamentId" element={<TournamentDetailPage />} />

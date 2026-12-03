@@ -9,6 +9,7 @@ import {
   UserCircle2,
   LogOut,
   KeyRound,
+  Gauge,
 } from 'lucide-react';
 import { useRegulationsStore } from '../store/useRegulationsStore';
 import { useTeamsStore } from '../store/useTeamsStore';
@@ -109,6 +110,10 @@ export const Layout: React.FC = () => {
             <NavLink to="/team-builder" className={linkClass}>
               <Users className="w-4 h-4 shrink-0" />
               <span>Team Builder</span>
+            </NavLink>
+            <NavLink to="/speed-tiers" className={linkClass}>
+              <Gauge className="w-4 h-4 shrink-0" />
+              <span>Speed Tiers</span>
             </NavLink>
             <NavLink to="/campeonatos" className={linkClass}>
               <Trophy className="w-4 h-4 shrink-0" />

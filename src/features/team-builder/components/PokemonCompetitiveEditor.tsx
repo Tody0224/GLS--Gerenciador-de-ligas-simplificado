@@ -11,6 +11,7 @@ import {
   BarChart3,
   RotateCcw,
   RefreshCw,
+  Gauge,
 } from 'lucide-react';
 import { TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
@@ -24,6 +25,7 @@ import {
   MAX_SINGLE_STAT_EV,
   MAX_TOTAL_EVS,
 } from '../../../domain/calculators/statCalculator';
+import { calculateEffectiveBattleSpeed } from '../../../domain/calculators/speedTier';
 import { calculateDefensiveMatchups } from '../../../domain/calculators/typeChart';
 import {
   fetchAbilityDetail,
@@ -173,6 +175,29 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
     });
   }, [detail, member.pokemonId, member.evs, member.ivs, member.nature, member.level, generation]);
 
+  const speedAnalysis = useMemo(() => {
+    if (!detail) return null;
+    return calculateEffectiveBattleSpeed({
+      baseSpeed: detail.baseStats.speed,
+      ev: member.evs.speed,
+      iv: member.ivs.speed,
+      nature: member.nature,
+      level: member.level,
+      heldItem: member.heldItem,
+      pokemonId: member.pokemonId,
+      generation,
+    });
+  }, [
+    detail,
+    member.evs.speed,
+    member.ivs.speed,
+    member.nature,
+    member.level,
+    member.heldItem,
+    member.pokemonId,
+    generation,
+  ]);
+
   const defensiveMatchups = useMemo(() => {
     if (!detail) return null;
     return calculateDefensiveMatchups(detail.types);
@@ -221,7 +246,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
     });
   };
 
-  if (isLoading || !detail || !finalStats) {
+  if (isLoading || !detail || !finalStats || !speedAnalysis) {
     return (
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-10 text-center text-sm text-slate-400">
         Carregando dados competitivos do Pokémon selecionado...
@@ -249,6 +274,13 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               {detail.types.map((t) => (
                 <TypeBadge key={t} type={t} size="sm" />
               ))}
+              <span
+                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${speedAnalysis.tier.badgeClasses}`}
+                title={speedAnalysis.tier.description}
+              >
+                <Gauge className="w-3 h-3" />
+                <span>Speed Tier {speedAnalysis.tier.shortLabel}</span>
+              </span>
             </div>
             <h3 className="text-xl font-bold text-white capitalize">
               {member.nickname?.trim()
@@ -317,7 +349,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300">
                 <Backpack className="w-4 h-4 text-indigo-400" />
-                <span>Item Segurado</span>
+                <span>Item Competitivo</span>
               </span>
               <button
                 type="button"
@@ -486,6 +518,35 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 >
                   IVs Máx ({maxIv})
                 </button>
+              </div>
+            </div>
+
+            {/* Painel de Análise de Speed Tier & Velocidade Efetiva */}
+            <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-lg bg-indigo-950/70 border border-indigo-700/50 text-indigo-300 shrink-0">
+                  <Gauge className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-white">
+                      Speed Efetiva: <span className="font-mono text-indigo-300">{speedAnalysis.effectiveSpeed}</span>
+                    </span>
+                    {speedAnalysis.itemModifierLabel && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-indigo-950 text-indigo-200 border border-indigo-700/60">
+                        {speedAnalysis.itemModifierLabel} • Bruta: {speedAnalysis.rawSpeed}
+                      </span>
+                    )}
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${speedAnalysis.tier.badgeClasses}`}
+                    >
+                      {speedAnalysis.tier.label}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {speedAnalysis.benchmarkText}
+                  </p>
+                </div>
               </div>
             </div>
 

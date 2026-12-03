@@ -6,6 +6,10 @@ import {
   resolveLatestMainlineVersionGroup,
 } from '../../domain/constants/versionGroups';
 import {
+  COMPETITIVE_ITEM_SLUGS,
+  isCompetitiveItem,
+} from '../../domain/constants/competitiveItems';
+import {
   AbilityDetail,
   ItemDetail,
   MoveDetail,
@@ -94,16 +98,33 @@ export function getItemSpriteUrl(itemName: string): string {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${itemName}.png`;
 }
 
+const EXCLUDED_POKEMON_FORM_NAMES = new Set([
+  'koraidon-limited-build',
+  'koraidon-sprinting-build',
+  'koraidon-swimming-build',
+  'koraidon-gliding-build',
+  'miraidon-low-power-mode',
+  'miraidon-drive-mode',
+  'miraidon-aquatic-mode',
+  'miraidon-glide-mode',
+]);
+
 export async function fetchAllPokemonIndex(): Promise<PokemonIndexItem[]> {
   const raw = await fetchPokeApi<RawNamedListResponse>('/pokemon?limit=1500');
-  return raw.results.map((item) => {
-    const id = extractIdFromUrl(item.url);
-    return {
-      id,
-      name: item.name,
-      spriteUrl: getOfficialSpriteUrl(id),
-    };
-  });
+  return raw.results
+    .map((item) => {
+      const id = extractIdFromUrl(item.url);
+      return {
+        id,
+        name: item.name,
+        spriteUrl: getOfficialSpriteUrl(id),
+      };
+    })
+    .filter(
+      (pokemon) =>
+        !pokemon.name.startsWith('pikachu-') &&
+        !EXCLUDED_POKEMON_FORM_NAMES.has(pokemon.name)
+    );
 }
 
 export async function fetchAllAbilitiesIndex(): Promise<NamedResourceItem[]> {
@@ -128,19 +149,27 @@ export async function fetchAllMovesIndex(): Promise<NamedResourceItem[]> {
 
 export async function fetchHoldableItemsIndex(): Promise<NamedResourceItem[]> {
   const [allItems, holdable, holdableActive] = await Promise.all([
-    fetchPokeApi<RawNamedListResponse>('/item?limit=2000'),
+    fetchPokeApi<RawNamedListResponse>('/item?limit=2500'),
     fetchPokeApi<RawItemAttributeResponse>('/item-attribute/holdable').catch(() => ({ items: [] })),
     fetchPokeApi<RawItemAttributeResponse>('/item-attribute/holdable-active').catch(() => ({ items: [] })),
   ]);
 
   const map = new Map<string, NamedResourceItem>();
   for (const item of [...allItems.results, ...holdable.items, ...holdableActive.items]) {
+    if (!isCompetitiveItem(item.name)) continue;
     const id = extractIdFromUrl(item.url);
     if (id < 10000 && !map.has(item.name)) {
       map.set(item.name, {
         id,
         name: item.name,
       });
+    }
+  }
+
+  let fallbackId = 9000;
+  for (const slug of COMPETITIVE_ITEM_SLUGS) {
+    if (!map.has(slug)) {
+      map.set(slug, { id: fallbackId++, name: slug });
     }
   }
 
@@ -322,4 +351,29 @@ export async function fetchPokemonDetail(idOrName: number | string): Promise<Pok
       }))
     ),
   };
+}
+
+export async function fetchPokemonDetailsBatched(
+  ids: number[],
+  onProgress?: (loaded: number, total: number) => void,
+  signal?: AbortSignal
+): Promise<PokemonDetail[]> {
+  const uniqueIds = Array.from(new Set(ids)).filter((id) => Number.isFinite(id) && id > 0);
+  const total = uniqueIds.length;
+  const results: PokemonDetail[] = [];
+  const batchSize = 32;
+
+  for (let i = 0; i < total; i += batchSize) {
+    if (signal?.aborted) break;
+    const batch = uniqueIds.slice(i, i + batchSize);
+    const settled = await Promise.allSettled(batch.map((id) => fetchPokemonDetail(id)));
+    for (const item of settled) {
+      if (item.status === 'fulfilled') {
+        results.push(item.value);
+      }
+    }
+    onProgress?.(Math.min(i + batch.length, total), total);
+  }
+
+  return results;
 }

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus, CheckCircle2, RefreshCw } from 'lucide-react';
 import { PokemonDetail, PokemonIndexItem } from '../../../domain/models/pokemon';
 import { fetchPokemonDetail } from '../../../services/pokeapi/endpoints';
+import { getBaseSpeedTier } from '../../../domain/calculators/speedTier';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
 
 interface AllowedPokemonResultCardProps {
@@ -27,6 +28,8 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
     ? Object.values(detail.baseStats).reduce((acc, v) => acc + v, 0)
     : null;
 
+  const speedTier = detail ? getBaseSpeedTier(detail.baseStats.speed) : null;
+
   return (
     <div className="rounded-xl bg-slate-950/90 border border-slate-800 hover:border-indigo-500/70 p-4 flex flex-col justify-between gap-3 transition-all">
       <div className="flex items-start gap-3">
@@ -41,10 +44,20 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
             <span className="text-[11px] font-mono text-slate-500">
               #{String(pokemon.id).padStart(4, '0')}
             </span>
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
-              <CheckCircle2 className="w-3 h-3" />
-              Permitido
-            </span>
+            <div className="flex items-center gap-1">
+              {speedTier && (
+                <span
+                  title={speedTier.label}
+                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${speedTier.badgeClasses}`}
+                >
+                  {speedTier.shortLabel}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
+                <CheckCircle2 className="w-3 h-3" />
+                Permitido
+              </span>
+            </div>
           </div>
 
           <h4 className="text-sm font-bold text-white capitalize truncate">
@@ -118,9 +131,11 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
                 {detail.baseStats.specialDefense}
               </p>
             </div>
-            <div>
-              <p className="text-[9px] text-slate-500">SPE</p>
-              <p className="text-xs font-mono font-bold text-slate-200">{detail.baseStats.speed}</p>
+            <div className="rounded bg-indigo-950/60 border border-indigo-800/50">
+              <p className="text-[9px] text-indigo-300 font-semibold">SPE</p>
+              <p className="text-xs font-mono font-extrabold text-indigo-200">
+                {detail.baseStats.speed}
+              </p>
             </div>
           </div>
         )}
