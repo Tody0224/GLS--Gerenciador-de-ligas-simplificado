@@ -3,6 +3,8 @@ import { Trophy, Crown, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import { Tournament, TournamentMatch } from '../../../domain/models/tournament';
 import { computeSwissStandings } from '../../../domain/calculators/swissEngine';
 import { TeamPreviewStrip } from './TeamPreviewStrip';
+import { MatchPokemonLineupSelector } from './MatchPokemonLineupSelector';
+import { MatchRevealedAuctionLineups } from './MatchRevealedAuctionLineups';
 
 interface TopCutBracketViewProps {
   tournament: Tournament;
@@ -13,6 +15,11 @@ interface TopCutBracketViewProps {
     scoreA: number,
     scoreB: number
   ) => { ok: boolean; error?: string };
+  onSubmitLineup: (
+    matchId: string,
+    selectedPokemonIds: number[],
+    activePokemonIds: number[]
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
@@ -20,6 +27,7 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
   currentUserId,
   isOrganizer,
   onSubmitTopCutResult,
+  onSubmitLineup,
 }) => {
   const [error, setError] = useState('');
 
@@ -138,11 +146,20 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
                   const seedB = match.playerBId ? seedMap.get(match.playerBId) : undefined;
 
                   const isReady = Boolean(playerA && playerB);
+                  const auctionLineupsComplete =
+                    tournament.format !== 'pokemon_auction' ||
+                    Boolean(
+                      match.playerAId &&
+                        match.playerBId &&
+                        match.pokemonAuctionLineups?.[match.playerAId] &&
+                        match.pokemonAuctionLineups?.[match.playerBId]
+                    );
                   const canReport =
                     isReady &&
                     (isOrganizer ||
                       currentUserId === match.playerAId ||
-                      currentUserId === match.playerBId);
+                      currentUserId === match.playerBId) &&
+                    auctionLineupsComplete;
 
                   return (
                     <div
@@ -225,6 +242,28 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
                         </div>
                         {playerB && <TeamPreviewStrip teamPreview={playerB.teamPreview} compact />}
                       </div>
+
+                      {tournament.format === 'pokemon_auction' && isReady && (
+                        <>
+                          <MatchPokemonLineupSelector
+                            tournament={tournament}
+                            match={match}
+                            userId={currentUserId}
+                            onSave={onSubmitLineup}
+                          />
+                          <MatchRevealedAuctionLineups
+                            tournament={tournament}
+                            match={match}
+                            playerA={playerA}
+                            playerB={playerB}
+                          />
+                          {!auctionLineupsComplete && isOrganizer && (
+                            <p className="text-[11px] text-amber-300">
+                              Os dois participantes devem salvar a seleção de 6 Pokémon e dos 4 que entram em campo antes do resultado.
+                            </p>
+                          )}
+                        </>
+                      )}
 
                       {/* Controles de Placar Eliminatório (sem empate) */}
                       {canReport && (

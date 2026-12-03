@@ -21,6 +21,7 @@ import {
   Clock,
   RefreshCw,
   Dices,
+  Gavel,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
@@ -44,8 +45,9 @@ import { TeamPreviewStrip } from './components/TeamPreviewStrip';
 import { SwissStandingsAndRounds } from './components/SwissStandingsAndRounds';
 import { TopCutBracketView } from './components/TopCutBracketView';
 import { SnakeDraftPanel } from './components/SnakeDraftPanel';
+import { PokemonAuctionPanel } from './components/PokemonAuctionPanel';
 
-type DetailTab = 'draft' | 'swiss' | 'top_cut' | 'participants';
+type DetailTab = 'draft' | 'auction' | 'swiss' | 'top_cut' | 'participants';
 
 export const TournamentDetailPage: React.FC = () => {
   const { tournamentId = '' } = useParams<{ tournamentId: string }>();
@@ -62,6 +64,11 @@ export const TournamentDetailPage: React.FC = () => {
     submitParticipantTeam,
     startSnakeDraft,
     submitSnakeDraftPick,
+    startPokemonAuction,
+    nominateAuctionPokemon,
+    submitAuctionBid,
+    resolveAuctionLot,
+    submitMatchPokemonLineup,
     leaveTournament,
     startSwissPhase,
     submitSwissMatchResult,
@@ -95,6 +102,7 @@ export const TournamentDetailPage: React.FC = () => {
   const [isChangingTeam, setIsChangingTeam] = useState(false);
   const [regImportedNotice, setRegImportedNotice] = useState(false);
   const isSnakeDraft = tournament?.format === 'snake_draft';
+  const isPokemonAuction = tournament?.format === 'pokemon_auction';
   const isDraftComplete = tournament?.draft?.status === 'completed';
 
   useEffect(() => {
@@ -102,6 +110,15 @@ export const TournamentDetailPage: React.FC = () => {
       setActiveTab('draft');
     }
   }, [tournament?.id, tournament?.format, tournament?.draft?.status]);
+
+  useEffect(() => {
+    if (
+      tournament?.format === 'pokemon_auction' &&
+      tournament.pokemonAuction?.status !== 'not_started'
+    ) {
+      setActiveTab('auction');
+    }
+  }, [tournament?.id, tournament?.format, tournament?.pokemonAuction?.status]);
 
   const userTeams = useMemo(
     () => teams.filter((t) => !t.ownerUserId || t.ownerUserId === session?.userId),
@@ -132,12 +149,29 @@ export const TournamentDetailPage: React.FC = () => {
   const isOrganizer = tournament.organizerUserId === session?.userId;
   const myParticipant = tournament.participants.find((p) => p.userId === session?.userId) ?? null;
   const isParticipant = Boolean(myParticipant);
-  const myTeamSubmitted = myParticipant ? hasParticipantSubmittedTeam(myParticipant) : false;
+  const hasAuctionRoster = (participant: (typeof tournament.participants)[number]) =>
+    tournament.pokemonAuction?.status === 'completed' &&
+    (tournament.pokemonAuction.rosters[participant.userId]?.length ?? 0) ===
+      tournament.pokemonAuction.rosterSize;
+  const myTeamSubmitted = myParticipant
+    ? isPokemonAuction
+      ? hasAuctionRoster(myParticipant)
+      : hasParticipantSubmittedTeam(myParticipant)
+    : false;
 
-  const readyParticipants = tournament.participants.filter(hasParticipantSubmittedTeam);
+  const readyParticipants = isPokemonAuction
+    ? tournament.participants.filter(hasAuctionRoster)
+    : tournament.participants.filter(hasParticipantSubmittedTeam);
   const pendingParticipantsCount = tournament.participants.length - readyParticipants.length;
 
   const maxSlots = tournament.maxParticipants ?? 64;
+  const canEditTournamentConfig =
+    tournament.status === 'inscricoes_abertas' &&
+    (isSnakeDraft
+      ? tournament.draft?.status === 'not_started'
+      : isPokemonAuction
+      ? tournament.pokemonAuction?.status === 'not_started'
+      : true);
   const inviteUrl = `${window.location.origin}${window.location.pathname}#/campeonatos/convite/${tournament.inviteCode}`;
 
   const existingImportedReg = userRegulations.find(
@@ -300,6 +334,12 @@ export const TournamentDetailPage: React.FC = () => {
     return result;
   };
 
+  const handleStartPokemonAuction = async (eligiblePokemonIds: number[]) => {
+    const result = await startPokemonAuction(tournament.id, eligiblePokemonIds);
+    if (result.ok) setActiveTab('auction');
+    return result;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -313,6 +353,7 @@ export const TournamentDetailPage: React.FC = () => {
 
         {tournament.status === 'inscricoes_abertas' &&
           (!isSnakeDraft || tournament.draft?.status === 'not_started') &&
+          (!isPokemonAuction || tournament.pokemonAuction?.status === 'not_started') &&
           !isParticipant &&
           tournament.participants.length < maxSlots && (
             <button
@@ -332,8 +373,7 @@ export const TournamentDetailPage: React.FC = () => {
           <div className="flex items-start gap-4">
             <div className="shrink-0">
               {isOrganizer &&
-                tournament.status === 'inscricoes_abertas' &&
-                (!isSnakeDraft || tournament.draft?.status === 'not_started') && (
+                canEditTournamentConfig && (
                 <input
                   ref={logoInputRef}
                   type="file"
@@ -346,21 +386,18 @@ export const TournamentDetailPage: React.FC = () => {
                 <div
                   onClick={() =>
                     isOrganizer &&
-                    tournament.status === 'inscricoes_abertas' &&
-                    (!isSnakeDraft || tournament.draft?.status === 'not_started') &&
+                    canEditTournamentConfig &&
                     logoInputRef.current?.click()
                   }
                   title={
                     isOrganizer &&
-                    tournament.status === 'inscricoes_abertas' &&
-                    (!isSnakeDraft || tournament.draft?.status === 'not_started')
+                    canEditTournamentConfig
                       ? 'Clique para alterar o logo do campeonato'
                       : tournament.name
                   }
                   className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-950 border border-slate-700 overflow-hidden ${
                     isOrganizer &&
-                    tournament.status === 'inscricoes_abertas' &&
-                    (!isSnakeDraft || tournament.draft?.status === 'not_started')
+                    canEditTournamentConfig
                       ? 'cursor-pointer hover:border-indigo-500'
                       : ''
                   }`}
@@ -375,23 +412,18 @@ export const TournamentDetailPage: React.FC = () => {
                 <button
                   type="button"
                   disabled={
-                    !isOrganizer ||
-                    tournament.status !== 'inscricoes_abertas' ||
-                    Boolean(isSnakeDraft && tournament.draft?.status !== 'not_started')
+                    !isOrganizer || !canEditTournamentConfig
                   }
                   onClick={() => logoInputRef.current?.click()}
                   title={
-                    isOrganizer &&
-                    tournament.status === 'inscricoes_abertas' &&
-                    (!isSnakeDraft || tournament.draft?.status === 'not_started')
+                    isOrganizer && canEditTournamentConfig
                       ? 'Adicionar logo do campeonato'
                       : 'Logo do campeonato'
                   }
                   className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-indigo-600/15 border border-dashed border-indigo-500/40 flex flex-col items-center justify-center gap-1 text-indigo-300 disabled:cursor-default hover:border-indigo-400"
                 >
                   {isOrganizer &&
-                  tournament.status === 'inscricoes_abertas' &&
-                  (!isSnakeDraft || tournament.draft?.status === 'not_started') ? (
+                  canEditTournamentConfig ? (
                     <>
                       <ImagePlus className="w-5 h-5" />
                       <span className="text-[10px] font-semibold">Logo</span>
@@ -427,7 +459,11 @@ export const TournamentDetailPage: React.FC = () => {
               {tournament.seriesFormat}
             </span>
             <span className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-indigo-300">
-              {isSnakeDraft ? 'Draft Snake simultâneo' : 'Formato tradicional'}
+              {isSnakeDraft
+                ? 'Draft Snake simultâneo'
+                : isPokemonAuction
+                ? 'Leilão Pokémon'
+                : 'Formato tradicional'}
             </span>
             <span className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-indigo-300">
               Fase Suíça ({tournament.totalSwissRounds} rodadas) + Eliminatórias Finais ({tournament.topCutSize})
@@ -479,7 +515,10 @@ export const TournamentDetailPage: React.FC = () => {
       </div>
 
       {/* Painel do Participante Inscrito (Envio / Troca de Equipe antes do início) */}
-      {isParticipant && tournament.status === 'inscricoes_abertas' && myParticipant && (
+      {isParticipant &&
+        !isPokemonAuction &&
+        tournament.status === 'inscricoes_abertas' &&
+        myParticipant && (
         <div
           className={`rounded-2xl border p-5 space-y-4 ${
             myTeamSubmitted
@@ -667,6 +706,20 @@ export const TournamentDetailPage: React.FC = () => {
             <span>Draft Snake</span>
           </button>
         )}
+        {isPokemonAuction && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('auction')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+              activeTab === 'auction'
+                ? 'bg-amber-600 text-white shadow'
+                : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            <Gavel className="w-4 h-4" />
+            <span>Leilão Pokémon</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setActiveTab('swiss')}
@@ -720,6 +773,19 @@ export const TournamentDetailPage: React.FC = () => {
           }
         />
       )}
+      {isPokemonAuction && activeTab === 'auction' && (
+        <PokemonAuctionPanel
+          tournament={tournament}
+          currentUserId={session?.userId ?? ''}
+          isOrganizer={isOrganizer}
+          onStartAuction={handleStartPokemonAuction}
+          onNominate={(pokemonId, openingBid) =>
+            nominateAuctionPokemon(tournament.id, pokemonId, openingBid)
+          }
+          onBid={(amount) => submitAuctionBid(tournament.id, amount)}
+          onResolve={() => resolveAuctionLot(tournament.id)}
+        />
+      )}
 
       {activeTab === 'swiss' && (
         <SwissStandingsAndRounds
@@ -731,6 +797,14 @@ export const TournamentDetailPage: React.FC = () => {
           }
           onAdvanceRoundOrTopCut={() => advanceSwissOrStartTopCut(tournament.id)}
           onGoToTopCutTab={() => setActiveTab('top_cut')}
+          onSubmitLineup={(matchId, selectedPokemonIds, activePokemonIds) =>
+            submitMatchPokemonLineup(
+              tournament.id,
+              matchId,
+              selectedPokemonIds,
+              activePokemonIds
+            )
+          }
         />
       )}
 
@@ -741,6 +815,14 @@ export const TournamentDetailPage: React.FC = () => {
           isOrganizer={isOrganizer}
           onSubmitTopCutResult={(matchId, scoreA, scoreB) =>
             submitTopCutMatchResult(tournament.id, matchId, scoreA, scoreB)
+          }
+          onSubmitLineup={(matchId, selectedPokemonIds, activePokemonIds) =>
+            submitMatchPokemonLineup(
+              tournament.id,
+              matchId,
+              selectedPokemonIds,
+              activePokemonIds
+            )
           }
         />
       )}
@@ -782,9 +864,11 @@ export const TournamentDetailPage: React.FC = () => {
 
             {isOrganizer &&
               tournament.status === 'inscricoes_abertas' &&
-              (!isSnakeDraft || tournament.draft?.status !== 'in_progress') && (
+              (!isSnakeDraft || tournament.draft?.status !== 'in_progress') &&
+              (!isPokemonAuction || tournament.pokemonAuction?.status !== 'in_progress') && (
                 <div className="pt-4 border-t border-slate-800 space-y-4">
-                  {(!isSnakeDraft || tournament.draft?.status === 'not_started') && (
+                  {(!isSnakeDraft || tournament.draft?.status === 'not_started') &&
+                    (!isPokemonAuction || tournament.pokemonAuction?.status === 'not_started') && (
                     <>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div>
@@ -866,6 +950,12 @@ export const TournamentDetailPage: React.FC = () => {
                           aba correspondente.
                         </p>
                       )}
+                      {isPokemonAuction && (
+                        <p className="text-xs text-slate-400">
+                          As inscrições ficam abertas até o organizador iniciar o leilão. Depois,
+                          cada participante indica um Pokémon por vez.
+                        </p>
+                      )}
                     </>
                   )}
 
@@ -903,7 +993,8 @@ export const TournamentDetailPage: React.FC = () => {
                     </div>
                   )}
 
-                  {(!isSnakeDraft || isDraftComplete) && (
+                  {(!isSnakeDraft || isDraftComplete) &&
+                    (!isPokemonAuction || tournament.pokemonAuction?.status === 'completed') && (
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="text-xs text-slate-400">
                         Prontos para jogar:{' '}
@@ -933,7 +1024,8 @@ export const TournamentDetailPage: React.FC = () => {
 
             {isParticipant &&
               tournament.status === 'inscricoes_abertas' &&
-              (!isSnakeDraft || tournament.draft?.status === 'not_started') && (
+              (!isSnakeDraft || tournament.draft?.status === 'not_started') &&
+              (!isPokemonAuction || tournament.pokemonAuction?.status === 'not_started') && (
               <div className="pt-3 border-t border-slate-800 flex justify-end">
                 <button
                   type="button"

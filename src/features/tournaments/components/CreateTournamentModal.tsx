@@ -17,6 +17,12 @@ import {
   TournamentFormat,
 } from '../../../domain/models/tournament';
 import {
+  POKEMON_AUCTION_DEFAULT_BUDGET,
+  POKEMON_AUCTION_DEFAULT_DURATION_SECONDS,
+  POKEMON_AUCTION_DEFAULT_INCREMENT,
+  POKEMON_AUCTION_ROSTER_SIZE,
+} from '../../../domain/calculators/pokemonAuction';
+import {
   suggestSwissRounds,
   suggestTopCutSize,
 } from '../../../domain/calculators/swissEngine';
@@ -30,6 +36,11 @@ export interface CreateTournamentFormValues {
   maxParticipants: number;
   regulation: Regulation;
   format: TournamentFormat;
+  pokemonAuctionSettings?: {
+    initialBudget: number;
+    minBidIncrement: number;
+    durationSeconds: number;
+  };
   seriesFormat: SeriesFormat;
   topCutSize: TopCutSize;
   totalSwissRounds: number;
@@ -58,6 +69,11 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
   const [maxParticipants, setMaxParticipants] = useState<number>(8);
   const [regulationId, setRegulationId] = useState('');
   const [format, setFormat] = useState<TournamentFormat>('standard');
+  const [initialBudget, setInitialBudget] = useState(POKEMON_AUCTION_DEFAULT_BUDGET);
+  const [minBidIncrement, setMinBidIncrement] = useState(POKEMON_AUCTION_DEFAULT_INCREMENT);
+  const [auctionDurationSeconds, setAuctionDurationSeconds] = useState(
+    POKEMON_AUCTION_DEFAULT_DURATION_SECONDS
+  );
   const [seriesFormat, setSeriesFormat] = useState<SeriesFormat>('MD3');
   const [topCutSize, setTopCutSize] = useState<TopCutSize>(4);
   const [totalSwissRounds, setTotalSwissRounds] = useState<number>(3);
@@ -77,6 +93,9 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
         '';
       setRegulationId(initialReg);
       setFormat('standard');
+      setInitialBudget(POKEMON_AUCTION_DEFAULT_BUDGET);
+      setMinBidIncrement(POKEMON_AUCTION_DEFAULT_INCREMENT);
+      setAuctionDurationSeconds(POKEMON_AUCTION_DEFAULT_DURATION_SECONDS);
       setSeriesFormat('MD3');
       setTopCutSize(suggestTopCutSize(8));
       setTotalSwissRounds(suggestSwissRounds(8));
@@ -127,6 +146,21 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
       setError('O número de rodadas suíças deve estar entre 1 e 10.');
       return;
     }
+    if (
+      format === 'pokemon_auction' &&
+      (!Number.isInteger(initialBudget) ||
+        initialBudget < POKEMON_AUCTION_ROSTER_SIZE ||
+        !Number.isInteger(minBidIncrement) ||
+        minBidIncrement < 1 ||
+        !Number.isInteger(auctionDurationSeconds) ||
+        auctionDurationSeconds < 10 ||
+        auctionDurationSeconds > 3600)
+    ) {
+      setError(
+        'Defina saldo mínimo de 10 créditos, incremento positivo e duração entre 10 e 3600 segundos.'
+      );
+      return;
+    }
 
     onSubmit({
       name: name.trim(),
@@ -135,6 +169,14 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
       maxParticipants,
       regulation: selectedRegulation,
       format,
+      pokemonAuctionSettings:
+        format === 'pokemon_auction'
+          ? {
+              initialBudget,
+              minBidIncrement,
+              durationSeconds: auctionDurationSeconds,
+            }
+          : undefined,
       seriesFormat,
       topCutSize,
       totalSwissRounds,
@@ -263,10 +305,11 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               Estilo do Campeonato
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {([
                 ['standard', 'Tradicional', 'Inscrição e envio de equipe antes das partidas.'],
                 ['snake_draft', 'Draft Snake simultâneo', 'Cada participante envia um pick por rodada.'],
+                ['pokemon_auction', 'Leilão Pokémon', 'Cada participante indica um Pokémon e disputa os lotes por lances.'],
               ] as const).map(([value, title, description]) => (
                 <button
                   key={value}
@@ -285,6 +328,49 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
               ))}
             </div>
           </div>
+
+          {format === 'pokemon_auction' && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-amber-700/40 bg-amber-950/15 p-4">
+              <label className="space-y-1.5">
+                <span className="block text-xs font-semibold text-slate-300">Saldo por participante</span>
+                <input
+                  type="number"
+                  min={POKEMON_AUCTION_ROSTER_SIZE}
+                  step={1}
+                  value={initialBudget}
+                  onChange={(event) => setInitialBudget(Number(event.target.value))}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </label>
+              <label className="space-y-1.5">
+                <span className="block text-xs font-semibold text-slate-300">Incremento mínimo</span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={minBidIncrement}
+                  onChange={(event) => setMinBidIncrement(Number(event.target.value))}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </label>
+              <label className="space-y-1.5">
+                <span className="block text-xs font-semibold text-slate-300">Duração (segundos)</span>
+                <input
+                  type="number"
+                  min={10}
+                  max={3600}
+                  step={1}
+                  value={auctionDurationSeconds}
+                  onChange={(event) => setAuctionDurationSeconds(Number(event.target.value))}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </label>
+              <p className="sm:col-span-3 text-[11px] text-slate-400">
+                Cada indicação começa com o lance do participante que a propôs. Cada treinador
+                recebe {initialBudget} créditos e precisa completar um elenco de 10 Pokémon.
+              </p>
+            </div>
+          )}
 
           {/* Regulação Vinculada */}
           <div>

@@ -1111,16 +1111,89 @@ function isPokemonAllowedInTournamentRegulation(pokemonId, regulation) {
     !regulation.bannedPokemonIds.includes(pokemonId);
 }
 
-function toPublicTournament(tournament) {
-  if (tournament.format !== 'snake_draft' || !tournament.draft) {
-    return tournament;
+function toPublicTournament(tournament, viewerUserId = null) {
+  let publicTournament = tournament;
+
+  if (publicTournament.format === 'snake_draft' && publicTournament.draft) {
+    publicTournament = {
+      ...publicTournament,
+      draft: {
+        ...publicTournament.draft,
+        currentRoundSubmissions: {},
+      },
+    };
   }
+
+  if (
+    publicTournament.format === 'pokemon_auction' &&
+    Array.isArray(publicTournament.matches)
+  ) {
+    publicTournament = {
+      ...publicTournament,
+      matches: publicTournament.matches.map((match) => {
+        if (match.isCompleted || !match.pokemonAuctionLineups) {
+          return match;
+        }
+        const redactedLineups = {};
+        for (const [uid, lineup] of Object.entries(match.pokemonAuctionLineups)) {
+          if (viewerUserId && uid === viewerUserId) {
+            redactedLineups[uid] = lineup;
+          } else {
+            redactedLineups[uid] = {
+              selectedPokemonIds: [],
+              activePokemonIds: [],
+              submitted: true,
+            };
+          }
+        }
+        return {
+          ...match,
+          pokemonAuctionLineups: redactedLineups,
+        };
+      }),
+    };
+  }
+
+  return publicTournament;
+}
+
+function mergePreservedAuctionLineups(incomingTournament, existingTournament) {
+  if (
+    !existingTournament ||
+    existingTournament.format !== 'pokemon_auction' ||
+    !Array.isArray(existingTournament.matches) ||
+    !Array.isArray(incomingTournament.matches)
+  ) {
+    return incomingTournament;
+  }
+
+  const existingMatchesById = new Map(
+    existingTournament.matches.map((match) => [match.id, match])
+  );
+
   return {
-    ...tournament,
-    draft: {
-      ...tournament.draft,
-      currentRoundSubmissions: {},
-    },
+    ...incomingTournament,
+    matches: incomingTournament.matches.map((match) => {
+      const existingMatch = existingMatchesById.get(match.id);
+      if (!existingMatch?.pokemonAuctionLineups) {
+        return match;
+      }
+      const mergedLineups = { ...(match.pokemonAuctionLineups ?? {}) };
+      for (const [uid, existingLineup] of Object.entries(existingMatch.pokemonAuctionLineups)) {
+        const incomingLineup = mergedLineups[uid];
+        if (
+          !incomingLineup ||
+          !Array.isArray(incomingLineup.selectedPokemonIds) ||
+          incomingLineup.selectedPokemonIds.length === 0
+        ) {
+          mergedLineups[uid] = existingLineup;
+        }
+      }
+      return {
+        ...match,
+        pokemonAuctionLineups: mergedLineups,
+      };
+    }),
   };
 }
 
@@ -1322,6 +1395,302 @@ function resolveTournamentDraftPick(tournament, userId, pokemonId) {
   return { ok: true, tournament };
 }
 
+function startTournamentPokemonAuction(tournament, organizerUserId, eligiblePokemonIds) {
+  const auction = tournament.pokemonAuction;
+  if (tournament.format !== 'pokemon_auction' || !auction) {
+    return { ok: false, status: 400, error: 'Este campeonato não usa a modalidade Leilão.' };
+  }
+  if (tournament.organizerUserId !== organizerUserId) {
+    return { ok: false, status: 403, error: 'Somente o organizador pode iniciar o leilão.' };
+  }
+  if (tournament.status !== 'inscricoes_abertas' || auction.status !== 'not_started') {
+    return { ok: false, status: 409, error: 'O leilão já foi iniciado ou as inscrições foram encerradas.' };
+  }
+  if (!Array.isArray(tournament.participants) || tournament.participants.length < 2) {
+    return { ok: false, status: 400, error: 'São necessários pelo menos 2 participantes para iniciar o leilão.' };
+  }
+  if (
+    !Number.isInteger(auction.initialBudget) ||
+    auction.initialBudget < auction.rosterSize ||
+    !Number.isInteger(auction.minBidIncrement) ||
+    auction.minBidIncrement < 1 ||
+    !Number.isInteger(auction.durationSeconds) ||
+    auction.durationSeconds < 10 ||
+    auction.durationSeconds > 3600
+  ) {
+    return { ok: false, status: 400, error: 'As configurações de saldo, incremento ou duração são inválidas.' };
+  }
+  if (
+    !Array.isArray(eligiblePokemonIds) ||
+    eligiblePokemonIds.some(
+      (pokemonId) =>
+        !Number.isInteger(pokemonId) ||
+        pokemonId < 1 ||
+        !isPokemonAllowedInTournamentRegulation(pokemonId, tournament.regulationSnapshot)
+    )
+  ) {
+    return { ok: false, status: 400, error: 'A lista de Pokémon contém escolhas inválidas para a regulação.' };
+  }
+
+  const eligibleIds = [...new Set(eligiblePokemonIds)];
+  if (eligibleIds.length < tournament.participants.length * auction.rosterSize) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'A regulação não possui Pokémon suficientes para todos os elencos.',
+    };
+  }
+
+  const participantOrder = tournament.participants.map((participant) => participant.userId);
+  for (let index = participantOrder.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [participantOrder[index], participantOrder[randomIndex]] = [
+      participantOrder[randomIndex],
+      participantOrder[index],
+    ];
+  }
+
+  tournament.pokemonAuction = {
+    ...auction,
+    status: 'in_progress',
+    currentRound: 1,
+    participantOrder,
+    nominatedUserIds: [],
+    currentNominatorUserId: participantOrder[0],
+    eligiblePokemonIds: eligibleIds,
+    rosters: Object.fromEntries(participantOrder.map((userId) => [userId, []])),
+    balances: Object.fromEntries(
+      participantOrder.map((userId) => [userId, auction.initialBudget])
+    ),
+    lots: [],
+    activeLotId: null,
+  };
+  tournament.updatedAt = new Date().toISOString();
+  return { ok: true, tournament };
+}
+
+function isAuctionBidAffordable(auction, userId, amount) {
+  const balance = auction.balances[userId] ?? 0;
+  const ownedCount = auction.rosters[userId]?.length ?? 0;
+  const slotsAfterWin = auction.rosterSize - ownedCount - 1;
+  return slotsAfterWin >= 0 && amount + slotsAfterWin <= balance;
+}
+
+function nominateTournamentAuctionPokemon(tournament, userId, pokemonId, openingBid) {
+  const auction = tournament.pokemonAuction;
+  if (tournament.format !== 'pokemon_auction' || !auction) {
+    return { ok: false, status: 400, error: 'Este campeonato não usa a modalidade Leilão.' };
+  }
+  if (auction.status !== 'in_progress') {
+    return { ok: false, status: 409, error: 'O leilão não está em andamento.' };
+  }
+  if (auction.activeLotId) {
+    return { ok: false, status: 409, error: 'Aguarde o leilão atual terminar antes de indicar outro Pokémon.' };
+  }
+  if (auction.currentNominatorUserId !== userId) {
+    return { ok: false, status: 403, error: 'Ainda não é sua vez de indicar um Pokémon.' };
+  }
+  if (
+    !auction.eligiblePokemonIds.includes(pokemonId) ||
+    !isPokemonAllowedInTournamentRegulation(pokemonId, tournament.regulationSnapshot)
+  ) {
+    return { ok: false, status: 400, error: 'Este Pokémon não está disponível na regulação.' };
+  }
+  if (auction.lots.some((lot) => lot.pokemonId === pokemonId)) {
+    return { ok: false, status: 409, error: 'Este Pokémon já foi indicado neste leilão.' };
+  }
+  if (!Number.isInteger(openingBid) || openingBid < 1) {
+    return { ok: false, status: 400, error: 'O lance inicial deve ser um inteiro positivo.' };
+  }
+  if (!isAuctionBidAffordable(auction, userId, openingBid)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Seu saldo precisa cobrir o lance e reservar ao menos 1 crédito por vaga restante.',
+    };
+  }
+
+  const now = new Date();
+  const openedAt = now.toISOString();
+  const lot = {
+    id: crypto.randomUUID(),
+    round: auction.currentRound,
+    pokemonId,
+    nominatorUserId: userId,
+    openingBid,
+    highestBid: openingBid,
+    highestBidderUserId: userId,
+    openedAt,
+    closesAt: new Date(now.getTime() + auction.durationSeconds * 1000).toISOString(),
+    bids: [{ userId, amount: openingBid, createdAt: openedAt }],
+    status: 'open',
+  };
+  auction.lots.push(lot);
+  auction.activeLotId = lot.id;
+  tournament.updatedAt = openedAt;
+  return { ok: true, tournament };
+}
+
+function submitTournamentAuctionBid(tournament, userId, amount) {
+  const auction = tournament.pokemonAuction;
+  if (tournament.format !== 'pokemon_auction' || !auction) {
+    return { ok: false, status: 400, error: 'Este campeonato não usa a modalidade Leilão.' };
+  }
+  if (auction.status !== 'in_progress') {
+    return { ok: false, status: 409, error: 'O leilão não está em andamento.' };
+  }
+  const lot = auction.lots.find((item) => item.id === auction.activeLotId);
+  if (!lot || lot.status !== 'open') {
+    return { ok: false, status: 409, error: 'Não há um Pokémon em leilão neste momento.' };
+  }
+  if (Date.now() >= Date.parse(lot.closesAt)) {
+    return { ok: false, status: 409, error: 'O prazo deste leilão terminou; atualize o estado do lote.' };
+  }
+  if (!auction.participantOrder.includes(userId)) {
+    return { ok: false, status: 403, error: 'Você não está inscrito neste leilão.' };
+  }
+  if ((auction.rosters[userId]?.length ?? 0) >= auction.rosterSize) {
+    return { ok: false, status: 409, error: 'Seu elenco já está completo.' };
+  }
+  if (lot.highestBidderUserId === userId) {
+    return { ok: false, status: 409, error: 'Você já possui o maior lance neste Pokémon.' };
+  }
+  if (!Number.isInteger(amount) || amount < lot.highestBid + auction.minBidIncrement) {
+    return {
+      ok: false,
+      status: 400,
+      error: `O lance deve ser de pelo menos ${lot.highestBid + auction.minBidIncrement} créditos.`,
+    };
+  }
+  if (!isAuctionBidAffordable(auction, userId, amount)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Seu saldo não cobre esse lance e a reserva mínima para completar o elenco.',
+    };
+  }
+  if (!isPokemonAllowedInTournamentRegulation(lot.pokemonId, tournament.regulationSnapshot)) {
+    return { ok: false, status: 400, error: 'Este Pokémon não está disponível na regulação.' };
+  }
+
+  const now = new Date();
+  lot.highestBid = amount;
+  lot.highestBidderUserId = userId;
+  lot.closesAt = new Date(now.getTime() + auction.durationSeconds * 1000).toISOString();
+  lot.bids.push({ userId, amount, createdAt: now.toISOString() });
+  tournament.updatedAt = now.toISOString();
+  return { ok: true, tournament };
+}
+
+function advanceAuctionNominator(auction, previousNominatorUserId) {
+  const activeUsers = auction.participantOrder.filter(
+    (userId) => (auction.rosters[userId]?.length ?? 0) < auction.rosterSize
+  );
+  if (activeUsers.length === 0) {
+    auction.status = 'completed';
+    auction.currentNominatorUserId = null;
+    return;
+  }
+
+  let candidates = activeUsers.filter((userId) => !auction.nominatedUserIds.includes(userId));
+  if (candidates.length === 0) {
+    auction.currentRound += 1;
+    auction.nominatedUserIds = [];
+    candidates = activeUsers;
+  }
+
+  const previousIndex = auction.participantOrder.indexOf(previousNominatorUserId);
+  candidates.sort((a, b) => {
+    const aDistance =
+      (auction.participantOrder.indexOf(a) - previousIndex + auction.participantOrder.length) %
+      auction.participantOrder.length;
+    const bDistance =
+      (auction.participantOrder.indexOf(b) - previousIndex + auction.participantOrder.length) %
+      auction.participantOrder.length;
+    return aDistance - bDistance;
+  });
+  auction.currentNominatorUserId = candidates[0];
+}
+
+function resolveTournamentAuctionLot(tournament) {
+  const auction = tournament.pokemonAuction;
+  if (tournament.format !== 'pokemon_auction' || !auction) {
+    return { ok: false, status: 400, error: 'Este campeonato não usa a modalidade Leilão.' };
+  }
+  if (auction.status !== 'in_progress') {
+    return { ok: false, status: 409, error: 'O leilão não está em andamento.' };
+  }
+  const lot = auction.lots.find((item) => item.id === auction.activeLotId);
+  if (!lot || lot.status !== 'open') {
+    return { ok: true, tournament };
+  }
+  if (Date.now() < Date.parse(lot.closesAt)) {
+    return { ok: false, status: 409, error: 'O prazo do leilão ainda não terminou.' };
+  }
+
+  const winnerUserId = lot.highestBidderUserId;
+  auction.rosters[winnerUserId] = [...(auction.rosters[winnerUserId] ?? []), lot.pokemonId];
+  auction.balances[winnerUserId] = (auction.balances[winnerUserId] ?? 0) - lot.highestBid;
+  lot.status = 'sold';
+  lot.winnerUserId = winnerUserId;
+  lot.finalPrice = lot.highestBid;
+  auction.activeLotId = null;
+  if (!auction.nominatedUserIds.includes(lot.nominatorUserId)) {
+    auction.nominatedUserIds.push(lot.nominatorUserId);
+  }
+  advanceAuctionNominator(auction, lot.nominatorUserId);
+  tournament.updatedAt = new Date().toISOString();
+  return { ok: true, tournament };
+}
+
+function submitTournamentAuctionLineup(tournament, userId, matchId, selectedPokemonIds, activePokemonIds) {
+  if (tournament.format !== 'pokemon_auction' || !tournament.pokemonAuction) {
+    return { ok: false, status: 400, error: 'Este campeonato não usa a modalidade Leilão.' };
+  }
+  if (!Array.isArray(selectedPokemonIds) || !Array.isArray(activePokemonIds)) {
+    return { ok: false, status: 400, error: 'A seleção da partida está inválida.' };
+  }
+  const match = tournament.matches.find((item) => item.id === matchId);
+  if (
+    !match ||
+    (match.playerAId !== userId && match.playerBId !== userId) ||
+    match.isBye ||
+    match.isCompleted
+  ) {
+    return { ok: false, status: 403, error: 'Você não pode alterar a seleção desta partida.' };
+  }
+  const roster = tournament.pokemonAuction.rosters[userId] ?? [];
+  if (
+    roster.length !== tournament.pokemonAuction.rosterSize ||
+    new Set(selectedPokemonIds).size !== tournament.pokemonAuction.selectionCount ||
+    selectedPokemonIds.length !== tournament.pokemonAuction.selectionCount ||
+    selectedPokemonIds.some((pokemonId) => !roster.includes(pokemonId))
+  ) {
+    return { ok: false, status: 400, error: 'Selecione 6 Pokémon únicos do seu elenco de 10.' };
+  }
+  if (
+    new Set(activePokemonIds).size !== tournament.pokemonAuction.fieldCount ||
+    activePokemonIds.length !== tournament.pokemonAuction.fieldCount ||
+    activePokemonIds.some((pokemonId) => !selectedPokemonIds.includes(pokemonId))
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Escolha 4 Pokémon únicos entre os 6 selecionados para a partida.',
+    };
+  }
+
+  match.pokemonAuctionLineups = {
+    ...match.pokemonAuctionLineups,
+    [userId]: {
+      selectedPokemonIds: [...selectedPokemonIds],
+      activePokemonIds: [...activePokemonIds],
+    },
+  };
+  tournament.updatedAt = new Date().toISOString();
+  return { ok: true, tournament };
+}
+
 async function updateTournamentAtomically(tournamentId, update) {
   if (pool) {
     const client = await pool.connect();
@@ -1372,19 +1741,28 @@ async function updateTournamentAtomically(tournamentId, update) {
   return result;
 }
 
-app.get('/api/tournaments', async (_req, res) => {
+app.get('/api/tournaments', async (req, res) => {
   try {
+    const viewerUserId =
+      typeof req.query?.viewerUserId === 'string' && req.query.viewerUserId
+        ? req.query.viewerUserId
+        : null;
     if (pool) {
       const { rows } = await pool.query(
         'SELECT data FROM gls_tournaments ORDER BY updated_at DESC'
       );
-      return res.json({ ok: true, tournaments: rows.map((r) => toPublicTournament(r.data)) });
+      return res.json({
+        ok: true,
+        tournaments: rows.map((r) => toPublicTournament(r.data, viewerUserId)),
+      });
     }
 
     const db = loadLocalDatabase();
     return res.json({
       ok: true,
-      tournaments: db.tournaments.map((tournament) => toPublicTournament(tournament)),
+      tournaments: db.tournaments.map((tournament) =>
+        toPublicTournament(tournament, viewerUserId)
+      ),
     });
   } catch (err) {
     console.error('Erro em GET /api/tournaments:', err);
@@ -1440,6 +1818,136 @@ app.post('/api/tournaments/:id/start-draft', async (req, res) => {
   }
 });
 
+app.post('/api/tournaments/:id/start-auction', async (req, res) => {
+  const { id } = req.params;
+  const { organizerUserId, eligiblePokemonIds } = req.body ?? {};
+  if (typeof organizerUserId !== 'string' || !organizerUserId) {
+    return res.status(400).json({ ok: false, error: 'Organizador inválido.' });
+  }
+
+  try {
+    const result = await updateTournamentAtomically(id, (tournament) =>
+      startTournamentPokemonAuction(tournament, organizerUserId, eligiblePokemonIds)
+    );
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({
+        ok: false,
+        error: result.error ?? 'Não foi possível iniciar o leilão.',
+      });
+    }
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament) });
+  } catch (err) {
+    console.error('Erro em POST /api/tournaments/:id/start-auction:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao iniciar o leilão.' });
+  }
+});
+
+app.post('/api/tournaments/:id/auction-nomination', async (req, res) => {
+  const { id } = req.params;
+  const { userId, pokemonId, openingBid } = req.body ?? {};
+  if (
+    typeof userId !== 'string' ||
+    !userId ||
+    !Number.isInteger(pokemonId) ||
+    !Number.isInteger(openingBid)
+  ) {
+    return res.status(400).json({ ok: false, error: 'Dados da indicação inválidos.' });
+  }
+
+  try {
+    const result = await updateTournamentAtomically(id, (tournament) =>
+      nominateTournamentAuctionPokemon(tournament, userId, pokemonId, openingBid)
+    );
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({
+        ok: false,
+        error: result.error ?? 'Não foi possível registrar a indicação.',
+      });
+    }
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament) });
+  } catch (err) {
+    console.error('Erro em POST /api/tournaments/:id/auction-nomination:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao registrar a indicação.' });
+  }
+});
+
+app.post('/api/tournaments/:id/auction-bid', async (req, res) => {
+  const { id } = req.params;
+  const { userId, amount } = req.body ?? {};
+  if (typeof userId !== 'string' || !userId || !Number.isInteger(amount)) {
+    return res.status(400).json({ ok: false, error: 'Dados do lance inválidos.' });
+  }
+
+  try {
+    const result = await updateTournamentAtomically(id, (tournament) =>
+      submitTournamentAuctionBid(tournament, userId, amount)
+    );
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({
+        ok: false,
+        error: result.error ?? 'Não foi possível registrar o lance.',
+      });
+    }
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament) });
+  } catch (err) {
+    console.error('Erro em POST /api/tournaments/:id/auction-bid:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao registrar o lance.' });
+  }
+});
+
+app.post('/api/tournaments/:id/resolve-auction', async (req, res) => {
+  try {
+    const result = await updateTournamentAtomically(req.params.id, (tournament) =>
+      resolveTournamentAuctionLot(tournament)
+    );
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({
+        ok: false,
+        error: result.error ?? 'Não foi possível encerrar o lote.',
+      });
+    }
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament) });
+  } catch (err) {
+    console.error('Erro em POST /api/tournaments/:id/resolve-auction:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao encerrar o lote.' });
+  }
+});
+
+app.post('/api/tournaments/:id/auction-lineup', async (req, res) => {
+  const { id } = req.params;
+  const { userId, matchId, selectedPokemonIds, activePokemonIds } = req.body ?? {};
+  if (
+    typeof userId !== 'string' ||
+    !userId ||
+    typeof matchId !== 'string' ||
+    !matchId
+  ) {
+    return res.status(400).json({ ok: false, error: 'Dados da seleção inválidos.' });
+  }
+
+  try {
+    const result = await updateTournamentAtomically(id, (tournament) =>
+      submitTournamentAuctionLineup(
+        tournament,
+        userId,
+        matchId,
+        selectedPokemonIds,
+        activePokemonIds
+      )
+    );
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({
+        ok: false,
+        error: result.error ?? 'Não foi possível salvar a seleção da partida.',
+      });
+    }
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament, userId) });
+  } catch (err) {
+    console.error('Erro em POST /api/tournaments/:id/auction-lineup:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao salvar a seleção da partida.' });
+  }
+});
+
 app.put('/api/tournaments/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -1461,16 +1969,22 @@ app.put('/api/tournaments/:id', async (req, res) => {
         );
         if (
           rows.length &&
-          rows[0].data.format === 'snake_draft' &&
-          rows[0].data.draft?.status === 'in_progress'
+          ((rows[0].data.format === 'snake_draft' &&
+            rows[0].data.draft?.status === 'in_progress') ||
+            (rows[0].data.format === 'pokemon_auction' &&
+              rows[0].data.pokemonAuction?.status === 'in_progress'))
         ) {
           savedTournament = rows[0].data;
         } else {
+          savedTournament = mergePreservedAuctionLineups(
+            tournament,
+            rows.length ? rows[0].data : null
+          );
           await client.query(
             `INSERT INTO gls_tournaments (id, data, updated_at)
              VALUES ($1, $2::jsonb, NOW())
              ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-            [id, JSON.stringify(tournament)]
+            [id, JSON.stringify(savedTournament)]
           );
         }
         await client.query('COMMIT');
@@ -1491,8 +2005,10 @@ app.put('/api/tournaments/:id', async (req, res) => {
     const idx = db.tournaments.findIndex((t) => t.id === id);
     if (
       idx !== -1 &&
-      db.tournaments[idx].format === 'snake_draft' &&
-      db.tournaments[idx].draft?.status === 'in_progress'
+      ((db.tournaments[idx].format === 'snake_draft' &&
+        db.tournaments[idx].draft?.status === 'in_progress') ||
+        (db.tournaments[idx].format === 'pokemon_auction' &&
+          db.tournaments[idx].pokemonAuction?.status === 'in_progress'))
     ) {
       return res.json({
         ok: true,
@@ -1501,10 +2017,13 @@ app.put('/api/tournaments/:id', async (req, res) => {
     } else if (idx === -1) {
       db.tournaments.unshift(tournament);
     } else {
-      db.tournaments[idx] = tournament;
+      db.tournaments[idx] = mergePreservedAuctionLineups(tournament, db.tournaments[idx]);
     }
     saveLocalDatabase(db);
-    return res.json({ ok: true, tournament: toPublicTournament(tournament) });
+    return res.json({
+      ok: true,
+      tournament: toPublicTournament(idx === -1 ? tournament : db.tournaments[idx]),
+    });
   } catch (err) {
     console.error('Erro em PUT /api/tournaments:', err);
     return res.status(500).json({ ok: false, error: 'Erro ao salvar campeonato.' });

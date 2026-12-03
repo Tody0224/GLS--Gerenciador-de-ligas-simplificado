@@ -6,8 +6,9 @@ Aplicação web full-stack para criação e gerenciamento de regulações compet
 
 - **Tradicional:** participantes entram, enviam uma equipe válida e disputam as fases Suíça e Top Cut.
 - **Draft Snake simultâneo:** após as inscrições, cada participante envia um Pokémon sem ver os picks ainda pendentes dos demais. Cada treinador conquista seis Pokémon únicos. Se houver disputa pelo mesmo Pokémon, a prioridade segue a ordem Snake da rodada; quem perder escolhe novamente. A prioridade inicial é sorteada e inverte a cada rodada.
+- **Leilão de Pokémon (`pokemon_auction`):** cada treinador recebe um orçamento inicial em créditos para disputar lotes em tempo real até montar um elenco exclusivo de **10 Pokémon** (mantendo reserva mínima de 1 crédito por vaga restante). Em cada partida do Suíço e do Top Cut, os jogadores escolhem secretamente **6 Pokémon** do elenco e definem **4 ativos em campo**, revelados após a conclusão do confronto.
 
-Depois do draft, cada participante monta e envia uma equipe com exatamente os seis Pokémon que conquistou. O organizador só pode iniciar a fase Suíça quando o draft terminar e houver equipes prontas suficientes.
+Depois do draft ou do leilão, o organizador inicia a fase Suíça assim que todos os elencos/equipes estiverem concluídos.
 
 ## Como rodar localmente
 

@@ -11,8 +11,56 @@ export type SeriesFormat = 'MD1' | 'MD3';
 export type TopCutSize = 2 | 4 | 8 | 16;
 export type TournamentPhase = 'swiss' | 'top_cut';
 export type ParticipantTeamStatus = 'pending' | 'submitted';
-export type TournamentFormat = 'standard' | 'snake_draft';
+export type TournamentFormat = 'standard' | 'snake_draft' | 'pokemon_auction';
 export type SnakeDraftStatus = 'not_started' | 'in_progress' | 'completed';
+export type PokemonAuctionStatus = 'not_started' | 'in_progress' | 'completed';
+
+export interface PokemonAuctionBid {
+  userId: string;
+  amount: number;
+  createdAt: string;
+}
+
+export interface PokemonAuctionLot {
+  id: string;
+  round: number;
+  pokemonId: number;
+  nominatorUserId: string;
+  openingBid: number;
+  highestBid: number;
+  highestBidderUserId: string;
+  openedAt: string;
+  closesAt: string;
+  bids: PokemonAuctionBid[];
+  status: 'open' | 'sold';
+  winnerUserId?: string;
+  finalPrice?: number;
+}
+
+export interface PokemonAuctionState {
+  status: PokemonAuctionStatus;
+  rosterSize: number;
+  selectionCount: number;
+  fieldCount: number;
+  initialBudget: number;
+  minBidIncrement: number;
+  durationSeconds: number;
+  currentRound: number;
+  participantOrder: string[];
+  nominatedUserIds: string[];
+  currentNominatorUserId: string | null;
+  eligiblePokemonIds: number[];
+  rosters: Record<string, number[]>;
+  balances: Record<string, number>;
+  lots: PokemonAuctionLot[];
+  activeLotId: string | null;
+}
+
+export interface MatchPokemonLineup {
+  selectedPokemonIds: number[];
+  activePokemonIds: number[];
+  submitted?: boolean;
+}
 
 export interface SnakeDraftState {
   status: SnakeDraftStatus;
@@ -83,6 +131,8 @@ export interface TournamentMatch {
   /** Vínculo para avanço automático no Top Cut */
   nextMatchId?: string | null;
   nextMatchSlot?: 'A' | 'B' | null;
+  /** Seleções específicas do formato Leilão, por participante. */
+  pokemonAuctionLineups?: Record<string, MatchPokemonLineup>;
 }
 
 export interface Tournament {
@@ -92,6 +142,7 @@ export interface Tournament {
   /** Torneios antigos sem formato são interpretados como standard. */
   format?: TournamentFormat;
   draft?: SnakeDraftState;
+  pokemonAuction?: PokemonAuctionState;
   /** Imagem (Data URL comprimida ou URL externa) usada como logo do campeonato */
   logoUrl?: string | null;
   /** Quantidade máxima de pessoas/vagas escolhida pelo organizador */

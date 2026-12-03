@@ -12,6 +12,14 @@ import {
 } from '../domain/models/tournament';
 import { SNAKE_DRAFT_PICK_COUNT } from '../domain/calculators/snakeDraft';
 import {
+  createPokemonAuctionState,
+  nominatePokemon as nominateAuctionPokemon,
+  placePokemonAuctionBid as placeAuctionBid,
+  resolvePokemonAuctionLot as resolveAuctionLot,
+  startPokemonAuction as initializePokemonAuction,
+  validateMatchPokemonLineup,
+} from '../domain/calculators/pokemonAuction';
+import {
   buildTeamPreview,
   cloneRegulationSnapshot,
   cloneTeamSnapshot,
@@ -73,6 +81,29 @@ async function deleteTournamentFromServer(tournamentId: string): Promise<void> {
   }
 }
 
+async function postTournamentAction(
+  url: string,
+  body: Record<string, unknown>
+): Promise<{ ok: boolean; error?: string; tournament?: Tournament }> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = (await response.json()) as {
+    ok?: boolean;
+    error?: string;
+    tournament?: Tournament;
+  };
+  if (!response.ok || !data.ok || !data.tournament) {
+    return {
+      ok: false,
+      error: data.error ?? `Não foi possível concluir a operação (HTTP ${response.status}).`,
+    };
+  }
+  return { ok: true, tournament: data.tournament };
+}
+
 const tournamentSyncVersions = new Map<string, number>();
 const tournamentSyncWorkers = new Map<string, Promise<void>>();
 
@@ -94,6 +125,11 @@ interface CreateTournamentParams {
   seriesFormat: SeriesFormat;
   topCutSize?: TopCutSize;
   totalSwissRounds?: number;
+  pokemonAuctionSettings?: {
+    initialBudget: number;
+    minBidIncrement: number;
+    durationSeconds: number;
+  };
 }
 
 interface TournamentsState {
@@ -110,6 +146,23 @@ interface TournamentsState {
   submitSnakeDraftPick: (
     tournamentId: string,
     pokemonId: number
+  ) => Promise<ActionResult>;
+  startPokemonAuction: (
+    tournamentId: string,
+    eligiblePokemonIds: number[]
+  ) => Promise<ActionResult>;
+  nominateAuctionPokemon: (
+    tournamentId: string,
+    pokemonId: number,
+    openingBid: number
+  ) => Promise<ActionResult>;
+  submitAuctionBid: (tournamentId: string, amount: number) => Promise<ActionResult>;
+  resolveAuctionLot: (tournamentId: string) => Promise<ActionResult>;
+  submitMatchPokemonLineup: (
+    tournamentId: string,
+    matchId: string,
+    selectedPokemonIds: number[],
+    activePokemonIds: number[]
   ) => Promise<ActionResult>;
   updateTournamentRegulation: (regulation: Regulation) => void;
   createTournament: (params: CreateTournamentParams) => Tournament;
@@ -162,7 +215,11 @@ export const useTournamentsStore = create<TournamentsState>()(
         if (get().isSyncing) return;
         set({ isSyncing: true });
         try {
-          const res = await fetch('/api/tournaments', { cache: 'no-store' });
+          const viewerUserId = useAuthStore.getState().session?.userId;
+          const query = viewerUserId
+            ? `?viewerUserId=${encodeURIComponent(viewerUserId)}`
+            : '';
+          const res = await fetch(`/api/tournaments${query}`, { cache: 'no-store' });
           if (!res.ok) {
             throw new Error(`HTTP ${res.status}`);
           }
@@ -261,6 +318,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         seriesFormat,
         topCutSize,
         totalSwissRounds,
+        pokemonAuctionSettings,
       }) => {
         const session = useAuthStore.getState().session;
         const existingCodes = new Set(get().tournaments.map((t) => t.inviteCode.toUpperCase()));
@@ -289,6 +347,14 @@ export const useTournamentsStore = create<TournamentsState>()(
                   currentRoundSubmittedUserIds: [],
                   currentRoundSubmissions: {},
                 }
+              : undefined,
+          pokemonAuction:
+            format === 'pokemon_auction'
+              ? createPokemonAuctionState(
+                  pokemonAuctionSettings?.initialBudget,
+                  pokemonAuctionSettings?.minBidIncrement,
+                  pokemonAuctionSettings?.durationSeconds
+                )
               : undefined,
           logoUrl: logoUrl ?? null,
           maxParticipants: safeMaxPlayers,
@@ -391,6 +457,12 @@ export const useTournamentsStore = create<TournamentsState>()(
             error: 'Neste campeonato, a equipe é montada após a conclusão do draft.',
           };
         }
+        if (tournament.format === 'pokemon_auction' && optionalTeam) {
+          return {
+            ok: false,
+            error: 'Neste campeonato, o elenco é conquistado durante os leilões.',
+          };
+        }
 
         let hasValidTeam = false;
         if (optionalTeam) {
@@ -482,6 +554,12 @@ export const useTournamentsStore = create<TournamentsState>()(
             error: 'A equipe só pode ser enviada após a conclusão do draft.',
           };
         }
+        if (tournament.format === 'pokemon_auction') {
+          return {
+            ok: false,
+            error: 'O elenco deste campeonato é formado pelos Pokémon arrematados no leilão.',
+          };
+        }
 
         const participantExists = tournament.participants.some(
           (p) => p.userId === session.userId
@@ -566,7 +644,9 @@ export const useTournamentsStore = create<TournamentsState>()(
             if (
               t.id !== tournamentId ||
               t.status !== 'inscricoes_abertas' ||
-              (t.format === 'snake_draft' && t.draft?.status !== 'not_started')
+              (t.format === 'snake_draft' && t.draft?.status !== 'not_started') ||
+              (t.format === 'pokemon_auction' &&
+                t.pokemonAuction?.status !== 'not_started')
             ) {
               return t;
             }
@@ -600,8 +680,24 @@ export const useTournamentsStore = create<TournamentsState>()(
             error: 'Conclua o draft antes de iniciar a fase suíça.',
           };
         }
+        if (
+          tournament.format === 'pokemon_auction' &&
+          tournament.pokemonAuction?.status !== 'completed'
+        ) {
+          return {
+            ok: false,
+            error: 'Conclua todos os lotes e complete os elencos antes da fase suíça.',
+          };
+        }
 
-        const readyParticipants = tournament.participants.filter(hasParticipantSubmittedTeam);
+        const readyParticipants =
+          tournament.format === 'pokemon_auction'
+            ? tournament.participants.filter(
+                (participant) =>
+                  (tournament.pokemonAuction?.rosters[participant.userId]?.length ?? 0) ===
+                  tournament.pokemonAuction?.rosterSize
+              )
+            : tournament.participants.filter(hasParticipantSubmittedTeam);
         const pendingCount = tournament.participants.length - readyParticipants.length;
 
         if (readyParticipants.length < 2) {
@@ -788,6 +884,186 @@ export const useTournamentsStore = create<TournamentsState>()(
             error:
               'Não foi possível enviar seu pick. Verifique a conexão e tente novamente.',
           };
+        }
+      },
+
+      startPokemonAuction: async (tournamentId, eligiblePokemonIds) => {
+        const session = useAuthStore.getState().session;
+        const tournament = get().tournaments.find((item) => item.id === tournamentId);
+        if (!tournament || tournament.format !== 'pokemon_auction' || !tournament.pokemonAuction) {
+          return { ok: false, error: 'Campeonato de Leilão não encontrado.' };
+        }
+        if (!session || session.userId !== tournament.organizerUserId) {
+          return { ok: false, error: 'Somente o organizador pode iniciar o leilão.' };
+        }
+        if (tournament.status !== 'inscricoes_abertas') {
+          return { ok: false, error: 'As inscrições já foram encerradas.' };
+        }
+        const eligiblePokemon = Array.from(
+          new Set(
+            eligiblePokemonIds.filter((pokemonId) =>
+              isPokemonAllowedInRegulation(pokemonId, tournament.regulationSnapshot)
+            )
+          )
+        );
+        const validation = initializePokemonAuction(
+          tournament.pokemonAuction,
+          tournament.participants.map((participant) => participant.userId),
+          eligiblePokemon
+        );
+        if (!validation.ok) return validation;
+
+        try {
+          const result = await postTournamentAction(
+            `/api/tournaments/${tournamentId}/start-auction`,
+            {
+              organizerUserId: session.userId,
+              eligiblePokemonIds: eligiblePokemon,
+            }
+          );
+          if (!result.ok || !result.tournament) return result;
+          set((state) => ({
+            tournaments: state.tournaments.map((item) =>
+              item.id === tournamentId ? result.tournament! : item
+            ),
+          }));
+          return { ok: true, tournamentId };
+        } catch {
+          return {
+            ok: false,
+            error: 'Não foi possível iniciar o leilão. Verifique a conexão e tente novamente.',
+          };
+        }
+      },
+
+      nominateAuctionPokemon: async (tournamentId, pokemonId, openingBid) => {
+        const session = useAuthStore.getState().session;
+        const tournament = get().tournaments.find((item) => item.id === tournamentId);
+        const auction = tournament?.pokemonAuction;
+        if (!session || !tournament || tournament.format !== 'pokemon_auction' || !auction) {
+          return { ok: false, error: 'Participe do campeonato para indicar um Pokémon.' };
+        }
+        const validation = nominateAuctionPokemon(
+          auction,
+          tournament.regulationSnapshot,
+          session.userId,
+          pokemonId,
+          openingBid
+        );
+        if (!validation.ok) return validation;
+
+        try {
+          const result = await postTournamentAction(
+            `/api/tournaments/${tournamentId}/auction-nomination`,
+            { userId: session.userId, pokemonId, openingBid }
+          );
+          if (!result.ok || !result.tournament) return result;
+          set((state) => ({
+            tournaments: state.tournaments.map((item) =>
+              item.id === tournamentId ? result.tournament! : item
+            ),
+          }));
+          return { ok: true, tournamentId };
+        } catch {
+          return { ok: false, error: 'Não foi possível registrar a indicação. Tente novamente.' };
+        }
+      },
+
+      submitAuctionBid: async (tournamentId, amount) => {
+        const session = useAuthStore.getState().session;
+        const tournament = get().tournaments.find((item) => item.id === tournamentId);
+        const auction = tournament?.pokemonAuction;
+        if (!session || !tournament || tournament.format !== 'pokemon_auction' || !auction) {
+          return { ok: false, error: 'Entre na sua conta para dar um lance.' };
+        }
+        const validation = placeAuctionBid(
+          auction,
+          tournament.regulationSnapshot,
+          session.userId,
+          amount
+        );
+        if (!validation.ok) return validation;
+
+        try {
+          const result = await postTournamentAction(
+            `/api/tournaments/${tournamentId}/auction-bid`,
+            { userId: session.userId, amount }
+          );
+          if (!result.ok || !result.tournament) return result;
+          set((state) => ({
+            tournaments: state.tournaments.map((item) =>
+              item.id === tournamentId ? result.tournament! : item
+            ),
+          }));
+          return { ok: true, tournamentId };
+        } catch {
+          return { ok: false, error: 'Não foi possível registrar o lance. Tente novamente.' };
+        }
+      },
+
+      resolveAuctionLot: async (tournamentId) => {
+        try {
+          const result = await postTournamentAction(
+            `/api/tournaments/${tournamentId}/resolve-auction`,
+            {}
+          );
+          if (!result.ok || !result.tournament) return result;
+          set((state) => ({
+            tournaments: state.tournaments.map((item) =>
+              item.id === tournamentId ? result.tournament! : item
+            ),
+          }));
+          return { ok: true, tournamentId };
+        } catch {
+          return { ok: false, error: 'Não foi possível sincronizar o encerramento do lote.' };
+        }
+      },
+
+      submitMatchPokemonLineup: async (
+        tournamentId,
+        matchId,
+        selectedPokemonIds,
+        activePokemonIds
+      ) => {
+        const session = useAuthStore.getState().session;
+        const tournament = get().tournaments.find((item) => item.id === tournamentId);
+        const match = tournament?.matches.find((item) => item.id === matchId);
+        const auction = tournament?.pokemonAuction;
+        if (!session || !tournament || tournament.format !== 'pokemon_auction' || !auction) {
+          return { ok: false, error: 'Este campeonato não usa a modalidade Leilão.' };
+        }
+        if (
+          !match ||
+          (match.playerAId !== session.userId && match.playerBId !== session.userId)
+        ) {
+          return { ok: false, error: 'Você não está inscrito nesta partida.' };
+        }
+        const lineupResult = validateMatchPokemonLineup(
+          auction.rosters[session.userId] ?? [],
+          selectedPokemonIds,
+          activePokemonIds
+        );
+        if (!lineupResult.ok) return lineupResult;
+
+        try {
+          const result = await postTournamentAction(
+            `/api/tournaments/${tournamentId}/auction-lineup`,
+            {
+              userId: session.userId,
+              matchId,
+              selectedPokemonIds: lineupResult.lineup.selectedPokemonIds,
+              activePokemonIds: lineupResult.lineup.activePokemonIds,
+            }
+          );
+          if (!result.ok || !result.tournament) return result;
+          set((state) => ({
+            tournaments: state.tournaments.map((item) =>
+              item.id === tournamentId ? result.tournament! : item
+            ),
+          }));
+          return { ok: true, tournamentId };
+        } catch {
+          return { ok: false, error: 'Não foi possível salvar a seleção da partida.' };
         }
       },
 

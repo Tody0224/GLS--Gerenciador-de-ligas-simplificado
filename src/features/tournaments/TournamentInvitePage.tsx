@@ -106,10 +106,23 @@ export const TournamentInvitePage: React.FC = () => {
     ? hasParticipantSubmittedTeam(existingParticipant)
     : false;
   const isSnakeDraft = tournament.format === 'snake_draft';
+  const isPokemonAuction = tournament.format === 'pokemon_auction';
   const isDraftComplete = tournament.draft?.status === 'completed';
+  const auctionRosterComplete =
+    isPokemonAuction &&
+    tournament.pokemonAuction?.status === 'completed' &&
+    (tournament.pokemonAuction.rosters[session?.userId ?? '']?.length ?? 0) ===
+      tournament.pokemonAuction.rosterSize;
+  const hasTournamentEntryReady = isPokemonAuction
+    ? auctionRosterComplete
+    : hasSubmittedTeam;
   const registrationsOpen =
     tournament.status === 'inscricoes_abertas' &&
-    (!isSnakeDraft || tournament.draft?.status === 'not_started');
+    (isSnakeDraft
+      ? tournament.draft?.status === 'not_started'
+      : isPokemonAuction
+      ? tournament.pokemonAuction?.status === 'not_started'
+      : true);
 
   const effectiveSelectedTeamId = selectedTeamId || userTeams[0]?.id || '';
   const selectedTeam =
@@ -236,7 +249,11 @@ export const TournamentInvitePage: React.FC = () => {
               Suíço + Top {tournament.topCutSize}
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-slate-800 font-semibold text-indigo-300">
-              {isSnakeDraft ? 'Draft Snake simultâneo' : 'Tradicional'}
+              {isSnakeDraft
+                ? 'Draft Snake simultâneo'
+                : isPokemonAuction
+                ? 'Leilão Pokémon'
+                : 'Tradicional'}
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 font-semibold text-indigo-300">
               <Users className="w-3.5 h-3.5" />
@@ -307,8 +324,12 @@ export const TournamentInvitePage: React.FC = () => {
                 <div>
                   <p className="font-bold text-white">Você já está inscrito neste campeonato!</p>
                   <p className="text-emerald-200/80">
-                    {hasSubmittedTeam
-                      ? `Equipe inscrita: ${existingParticipant?.teamName || 'Confirmada'}`
+                    {hasTournamentEntryReady
+                      ? isPokemonAuction
+                        ? 'Elenco de leilão completo: 10 Pokémon.'
+                        : `Equipe inscrita: ${existingParticipant?.teamName || 'Confirmada'}`
+                      : isPokemonAuction
+                      ? 'Sua vaga está garantida. Participe do leilão para conquistar seu elenco de 10 Pokémon.'
                       : isSnakeDraft && !isDraftComplete
                       ? 'Sua vaga está garantida. Aguarde o draft para montar sua equipe com os Pokémon escolhidos.'
                       : 'Sua vaga está garantida. Falta apenas montar e enviar sua equipe antes do início das rodadas.'}
@@ -317,8 +338,9 @@ export const TournamentInvitePage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {!hasSubmittedTeam &&
+                {!hasTournamentEntryReady &&
                   registrationsOpen &&
+                  !isPokemonAuction &&
                   (!isSnakeDraft || isDraftComplete) && (
                   <Link
                     to={`/team-builder?tournamentId=${tournament.id}`}
@@ -343,6 +365,8 @@ export const TournamentInvitePage: React.FC = () => {
             <span>
               {isSnakeDraft && tournament.draft?.status === 'in_progress'
                 ? 'O Draft Snake já começou e as inscrições foram encerradas.'
+                : isPokemonAuction && tournament.pokemonAuction?.status === 'in_progress'
+                ? 'O leilão já começou; acompanhe os lotes no painel do campeonato.'
                 : 'As inscrições para este torneio já foram encerradas, mas você pode acompanhar os resultados.'}
             </span>
             <Link
@@ -364,11 +388,13 @@ export const TournamentInvitePage: React.FC = () => {
             <div className="rounded-xl bg-indigo-950/25 border border-indigo-500/40 p-4 space-y-3">
               <div className="space-y-1">
                 <h3 className="text-sm font-bold text-white">
-                  1. Garanta sua vaga {isSnakeDraft ? 'no draft' : 'no campeonato'} agora
+                  1. Garanta sua vaga {isSnakeDraft ? 'no draft' : isPokemonAuction ? 'no leilão' : 'no campeonato'} agora
                 </h3>
                 <p className="text-xs text-slate-300">
                   {isSnakeDraft
                     ? 'Você não precisa ter uma equipe pronta para entrar. Quando o organizador iniciar, todos farão picks simultâneos; depois você montará uma equipe com seus seis Pokémon.'
+                    : isPokemonAuction
+                    ? 'Você não precisa ter equipe pronta. Cada participante indicará Pokémon por vez e poderá disputar os lotes com seu saldo; o elenco terá 10 Pokémon.'
                     : 'Você não precisa ter uma equipe pronta para entrar. Ao confirmar sua entrada, sua vaga é reservada e a regulação do torneio já fica disponível na sua conta para você montar seu time com calma.'}
                 </p>
               </div>
@@ -382,13 +408,15 @@ export const TournamentInvitePage: React.FC = () => {
                 <span>
                   {isSnakeDraft
                     ? 'Entrar no campeonato e participar do Draft Snake'
+                    : isPokemonAuction
+                    ? 'Entrar no campeonato e participar do leilão'
                     : 'Entrar no Campeonato (Enviar Equipe Depois)'}
                 </span>
               </button>
             </div>
 
             {/* Opção Secundária: Já tenho equipe pronta e quero enviar agora */}
-            {!isSnakeDraft && userTeams.length > 0 && (
+            {!isSnakeDraft && !isPokemonAuction && userTeams.length > 0 && (
               <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>

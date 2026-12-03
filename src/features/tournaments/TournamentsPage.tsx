@@ -113,7 +113,20 @@ export const TournamentsPage: React.FC = () => {
 
   const renderTournamentCard = (tournament: Tournament, isOwner: boolean) => {
     const statusInfo =
-      tournament.format === 'snake_draft' && tournament.draft?.status === 'in_progress'
+      tournament.format === 'pokemon_auction' &&
+      tournament.pokemonAuction?.status === 'in_progress'
+        ? {
+            label: 'Leilão em andamento',
+            className: 'bg-amber-950/80 text-amber-300 border-amber-700/60',
+          }
+        : tournament.format === 'pokemon_auction' &&
+          tournament.pokemonAuction?.status === 'completed' &&
+          tournament.status === 'inscricoes_abertas'
+        ? {
+            label: 'Elencos prontos',
+            className: 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60',
+          }
+        : tournament.format === 'snake_draft' && tournament.draft?.status === 'in_progress'
         ? {
             label: 'Draft em andamento',
             className: 'bg-indigo-950/80 text-indigo-300 border-indigo-700/60',
@@ -128,14 +141,21 @@ export const TournamentsPage: React.FC = () => {
         : getStatusBadge(tournament.status);
     const registrationsOpen =
       tournament.status === 'inscricoes_abertas' &&
-      (tournament.format !== 'snake_draft' ||
-        tournament.draft?.status === 'not_started');
+      (tournament.format === 'snake_draft'
+        ? tournament.draft?.status === 'not_started'
+        : tournament.format === 'pokemon_auction'
+        ? tournament.pokemonAuction?.status === 'not_started'
+        : true);
     const myEntry = tournament.participants.find((p) => p.userId === session?.userId);
     const isAlreadyRegistered = Boolean(myEntry);
     const isTeamPending =
       myEntry &&
       tournament.status === 'inscricoes_abertas' &&
-      !hasParticipantSubmittedTeam(myEntry);
+      (tournament.format === 'pokemon_auction'
+        ? tournament.pokemonAuction?.status !== 'completed' ||
+          (tournament.pokemonAuction.rosters[myEntry.userId]?.length ?? 0) !==
+            tournament.pokemonAuction.rosterSize
+        : !hasParticipantSubmittedTeam(myEntry));
     const maxSlots = tournament.maxParticipants ?? 64;
 
     return (
@@ -175,7 +195,10 @@ export const TournamentsPage: React.FC = () => {
               {isTeamPending && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60">
                   <Clock className="w-2.5 h-2.5" />
-                  {tournament.format === 'snake_draft' &&
+                  {tournament.format === 'pokemon_auction' &&
+                  tournament.pokemonAuction?.status !== 'completed'
+                    ? 'Aguardando leilão'
+                    : tournament.format === 'snake_draft' &&
                   tournament.draft?.status !== 'completed'
                     ? 'Aguardando draft'
                     : 'Equipe pendente'}
@@ -204,7 +227,11 @@ export const TournamentsPage: React.FC = () => {
               <span className="font-semibold text-slate-300">{tournament.seriesFormat}</span>
               <span>•</span>
               <span className="font-semibold text-indigo-300">
-                {tournament.format === 'snake_draft' ? 'Draft Snake' : 'Tradicional'}
+                {tournament.format === 'snake_draft'
+                  ? 'Draft Snake'
+                  : tournament.format === 'pokemon_auction'
+                  ? 'Leilão'
+                  : 'Tradicional'}
               </span>
               <span>•</span>
               <span className="font-semibold text-amber-300">

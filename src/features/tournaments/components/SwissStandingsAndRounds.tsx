@@ -11,6 +11,8 @@ import {
 import { Tournament, TournamentMatch } from '../../../domain/models/tournament';
 import { computeSwissStandings } from '../../../domain/calculators/swissEngine';
 import { TeamPreviewStrip } from './TeamPreviewStrip';
+import { MatchPokemonLineupSelector } from './MatchPokemonLineupSelector';
+import { MatchRevealedAuctionLineups } from './MatchRevealedAuctionLineups';
 
 interface SwissStandingsAndRoundsProps {
   tournament: Tournament;
@@ -23,6 +25,11 @@ interface SwissStandingsAndRoundsProps {
   ) => { ok: boolean; error?: string };
   onAdvanceRoundOrTopCut: () => { ok: boolean; error?: string };
   onGoToTopCutTab: () => void;
+  onSubmitLineup: (
+    matchId: string,
+    selectedPokemonIds: number[],
+    activePokemonIds: number[]
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = ({
@@ -32,6 +39,7 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
   onSubmitMatchResult,
   onAdvanceRoundOrTopCut,
   onGoToTopCutTab,
+  onSubmitLineup,
 }) => {
   const [selectedRound, setSelectedRound] = useState<number>(
     Math.max(1, tournament.currentSwissRound)
@@ -203,13 +211,23 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
             const playerA = match.playerAId ? participantMap.get(match.playerAId) : null;
             const playerB = match.playerBId ? participantMap.get(match.playerBId) : null;
 
+            const auctionLineupsComplete =
+              tournament.format !== 'pokemon_auction' ||
+              match.isBye ||
+              Boolean(
+                match.playerAId &&
+                  match.playerBId &&
+                  match.pokemonAuctionLineups?.[match.playerAId] &&
+                  match.pokemonAuctionLineups?.[match.playerBId]
+              );
             const canReport =
               !match.isBye &&
               tournament.status === 'suico_em_andamento' &&
               selectedRound === tournament.currentSwissRound &&
               (isOrganizer ||
                 currentUserId === match.playerAId ||
-                currentUserId === match.playerBId);
+                currentUserId === match.playerBId) &&
+              auctionLineupsComplete;
 
             const isEditing = editingMatchId === match.id;
 
@@ -306,6 +324,28 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
                   <div className="text-center text-[11px] font-semibold text-amber-300">
                     Empate registrado (+1 pt para cada jogador)
                   </div>
+                )}
+
+                {tournament.format === 'pokemon_auction' && !match.isBye && (
+                  <>
+                    <MatchPokemonLineupSelector
+                      tournament={tournament}
+                      match={match}
+                      userId={currentUserId}
+                      onSave={onSubmitLineup}
+                    />
+                    <MatchRevealedAuctionLineups
+                      tournament={tournament}
+                      match={match}
+                      playerA={playerA}
+                      playerB={playerB}
+                    />
+                    {!auctionLineupsComplete && isOrganizer && (
+                      <p className="text-[11px] text-amber-300">
+                        Os dois participantes devem salvar a seleção de 6 Pokémon e dos 4 que entram em campo antes do placar.
+                      </p>
+                    )}
+                  </>
                 )}
 
                 {/* Lançamento Rápido de Placar */}
