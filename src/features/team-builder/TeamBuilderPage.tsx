@@ -992,6 +992,22 @@ export const TeamBuilderPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Barra fixa dos 6 slots visível em todas as sub-abas do Team Builder */}
+      <div className="shrink-0">
+        <TeamPokemonTabs
+          members={activeTeam.members}
+          activeSlot={selectedSlot}
+          regulation={currentRegulation}
+          onSelectSlot={(idx) => {
+            setSelectedSlot(idx);
+            if (!activeTeam.members[idx] && activeViewTab !== 'builder') {
+              setActiveViewTab('builder');
+            }
+          }}
+          onRemoveSlot={(idx) => setTeamSlotMember(activeTeam.id, idx, null)}
+        />
+      </div>
+
       {activeViewTab === 'speed' ? (
         <div className="flex-1 min-h-0 overflow-y-auto pr-1">
           <SpeedComparisonView
@@ -1020,13 +1036,6 @@ export const TeamBuilderPage: React.FC = () => {
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
       <div className="space-y-0">
-        <TeamPokemonTabs
-          members={activeTeam.members}
-          activeSlot={selectedSlot}
-          regulation={currentRegulation}
-          onSelectSlot={(idx) => setSelectedSlot(idx)}
-          onRemoveSlot={(idx) => setTeamSlotMember(activeTeam.id, idx, null)}
-        />
 
         {selectedMember ? (
           <div className="pt-2 lg:pt-0">

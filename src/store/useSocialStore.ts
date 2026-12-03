@@ -61,10 +61,18 @@ export const useSocialStore = create<SocialState>()(
           const fData = await fRes.json();
           const mData = await mRes.json();
           if (fData.ok && mData.ok) {
-            set({
-              friendships: fData.friendships,
-              messages: mData.messages,
-            });
+            const current = get();
+            const sameFriendships =
+              JSON.stringify(current.friendships) === JSON.stringify(fData.friendships);
+            const sameMessages =
+              JSON.stringify(current.messages) === JSON.stringify(mData.messages);
+
+            if (!sameFriendships || !sameMessages) {
+              set({
+                friendships: fData.friendships,
+                messages: mData.messages,
+              });
+            }
             return;
           }
         } catch {

@@ -172,7 +172,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const res = await fetch('/api/users', { cache: 'no-store' });
       const data = await res.json();
       if (data.ok && Array.isArray(data.users)) {
-        set({ users: data.users });
+        if (JSON.stringify(get().users) !== JSON.stringify(data.users)) {
+          set({ users: data.users });
+        }
         return;
       }
     } catch {

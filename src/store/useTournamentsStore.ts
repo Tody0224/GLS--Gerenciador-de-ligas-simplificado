@@ -253,12 +253,20 @@ export const useTournamentsStore = create<TournamentsState>()(
             ...localOnly,
           ];
 
-          set((state) => ({
-            tournaments: mergedTournaments,
-            pendingTournamentIds: Array.from(
-              new Set([...state.pendingTournamentIds, ...localOnly.map((tournament) => tournament.id)])
-            ),
-          }));
+          const hasChanged =
+            JSON.stringify(current.tournaments) !== JSON.stringify(mergedTournaments);
+
+          if (hasChanged || localOnly.length > 0) {
+            set((state) => ({
+              tournaments: hasChanged ? mergedTournaments : state.tournaments,
+              pendingTournamentIds: Array.from(
+                new Set([
+                  ...state.pendingTournamentIds,
+                  ...localOnly.map((tournament) => tournament.id),
+                ])
+              ),
+            }));
+          }
 
           const latest = get();
           const pendingSyncIds = new Set([

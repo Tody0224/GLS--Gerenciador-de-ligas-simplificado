@@ -28,7 +28,6 @@ export const Layout: React.FC = () => {
   const {
     syncTournamentsFromServer,
     syncError,
-    isSyncing,
     pendingTournamentIds,
     pendingTournamentDeleteIds,
   } = useTournamentsStore();
@@ -39,17 +38,16 @@ export const Layout: React.FC = () => {
   const [showSyncLoading, setShowSyncLoading] = useState(false);
   const hasPendingTournamentSync =
     pendingTournamentIds.length > 0 || pendingTournamentDeleteIds.length > 0;
-  const isTournamentSyncActive = isSyncing || hasPendingTournamentSync;
 
   useEffect(() => {
-    if (!isTournamentSyncActive) {
+    if (!hasPendingTournamentSync) {
       setShowSyncLoading(false);
       return;
     }
 
-    const timeoutId = window.setTimeout(() => setShowSyncLoading(true), 500);
+    const timeoutId = window.setTimeout(() => setShowSyncLoading(true), 600);
     return () => window.clearTimeout(timeoutId);
-  }, [isTournamentSyncActive]);
+  }, [hasPendingTournamentSync]);
 
   useEffect(() => {
     if (!session?.userId) return;
@@ -66,7 +64,7 @@ export const Layout: React.FC = () => {
         void syncUsersFromStorage();
         void syncTournamentsFromServer();
       }
-    }, 5000);
+    }, 15000);
 
     return () => window.clearInterval(interval);
   }, [
@@ -213,21 +211,22 @@ export const Layout: React.FC = () => {
       </header>
 
       <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-4 sm:px-6 py-3 flex flex-col overflow-hidden">
-        {syncError ? (
-          <div className="mb-5">
+        <Outlet />
+      </main>
+
+      {(syncError || showSyncLoading) && (
+        <div className="fixed bottom-4 right-4 z-40 max-w-sm shadow-2xl">
+          {syncError ? (
             <AsyncStateNotice
               state="error"
               message={syncError}
               onRetry={syncTournamentsFromServer}
             />
-          </div>
-        ) : showSyncLoading ? (
-          <div className="mb-5">
-            <AsyncStateNotice state="loading" message="Sincronizando campeonatos..." />
-          </div>
-        ) : null}
-        <Outlet />
-      </main>
+          ) : (
+            <AsyncStateNotice state="loading" message="Salvando alterações..." />
+          )}
+        </div>
+      )}
 
       <ChangePasswordModal
         isOpen={isPasswordModalOpen}
