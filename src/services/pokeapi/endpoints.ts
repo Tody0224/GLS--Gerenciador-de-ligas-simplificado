@@ -19,32 +19,18 @@ import {
   PokemonMoveLearnDetail,
 } from '../../domain/models/pokemon';
 
-const SUPPLEMENTAL_POKEMON_MOVES: Record<string, PokemonMoveLearnDetail[]> = {
-  swellow: [
-    { moveName: 'boomburst', versionGroup: 'x-y', learnMethod: 'egg', levelLearnedAt: 0 },
-    {
-      moveName: 'boomburst',
-      versionGroup: 'omega-ruby-alpha-sapphire',
-      learnMethod: 'egg',
-      levelLearnedAt: 0,
-    },
-    { moveName: 'boomburst', versionGroup: 'sun-moon', learnMethod: 'egg', levelLearnedAt: 0 },
-    {
-      moveName: 'boomburst',
-      versionGroup: 'ultra-sun-ultra-moon',
-      learnMethod: 'egg',
-      levelLearnedAt: 0,
-    },
-  ],
-};
-
 interface RawNamedListResponse {
   results: { name: string; url: string }[];
+}
+
+interface RawPokemonSpeciesResponse {
+  evolves_from_species: { name: string; url: string } | null;
 }
 
 interface RawPokemonResponse {
   id: number;
   name: string;
+  species: { name: string; url: string };
   types: { slot: number; type: { name: string } }[];
   abilities: { slot: number; is_hidden: boolean; ability: { name: string } }[];
   stats: { base_stat: number; stat: { name: string } }[];
@@ -335,24 +321,44 @@ export async function fetchItemDetail(itemName: string): Promise<ItemDetail> {
 export async function fetchPokemonDetail(idOrName: number | string): Promise<PokemonDetail> {
   const raw = await fetchPokeApi<RawPokemonResponse>(`/pokemon/${String(idOrName).toLowerCase()}`);
 
-  const moves = raw.moves.flatMap((m) =>
-    m.version_group_details.map((v) => ({
-      moveName: m.move.name,
-      versionGroup: v.version_group.name,
-      learnMethod: v.move_learn_method.name,
-      levelLearnedAt: v.level_learned_at,
+  const moves = raw.moves.flatMap((move) =>
+    move.version_group_details.map((detail) => ({
+      moveName: move.move.name,
+      versionGroup: detail.version_group.name,
+      learnMethod: detail.move_learn_method.name,
+      levelLearnedAt: detail.level_learned_at,
     }))
   );
-  const existingMoves = new Set(
-    moves.map((move) => `${move.moveName}:${move.versionGroup}:${move.learnMethod}`)
+  const availableVersionGroups = new Set(moves.map((move) => move.versionGroup));
+  let species = await fetchPokeApi<RawPokemonSpeciesResponse>(
+    `/pokemon-species/${raw.species.name}`
   );
-  for (const move of SUPPLEMENTAL_POKEMON_MOVES[raw.name] ?? []) {
-    const key = `${move.moveName}:${move.versionGroup}:${move.learnMethod}`;
-    if (!existingMoves.has(key)) {
-      moves.push(move);
-      existingMoves.add(key);
-    }
+  while (species.evolves_from_species) {
+    const ancestor = await fetchPokeApi<RawPokemonResponse>(
+      `/pokemon/${species.evolves_from_species.name}`
+    );
+    moves.push(
+      ...ancestor.moves.flatMap((move) =>
+        move.version_group_details.map((detail) => ({
+          moveName: move.move.name,
+          versionGroup: detail.version_group.name,
+          learnMethod: detail.move_learn_method.name,
+          levelLearnedAt: detail.level_learned_at,
+        }))
+      ).filter((move) => availableVersionGroups.has(move.versionGroup))
+    );
+    species = await fetchPokeApi<RawPokemonSpeciesResponse>(
+      `/pokemon-species/${ancestor.species.name}`
+    );
   }
+
+  const seenMoves = new Set<string>();
+  const uniqueMoves = moves.filter((move) => {
+    const key = `${move.moveName}:${move.versionGroup}:${move.learnMethod}`;
+    if (seenMoves.has(key)) return false;
+    seenMoves.add(key);
+    return true;
+  });
 
   const statMap: Record<string, number> = {};
   for (const s of raw.stats) {
@@ -381,7 +387,7 @@ export async function fetchPokemonDetail(idOrName: number | string): Promise<Pok
       raw.sprites.other?.['official-artwork']?.front_default ??
       raw.sprites.front_default ??
       getOfficialSpriteUrl(raw.id),
-    moves,
+    moves: uniqueMoves,
   };
 }
 
