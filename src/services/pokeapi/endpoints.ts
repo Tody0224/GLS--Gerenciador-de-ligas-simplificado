@@ -16,7 +16,27 @@ import {
   NamedResourceItem,
   PokemonDetail,
   PokemonIndexItem,
+  PokemonMoveLearnDetail,
 } from '../../domain/models/pokemon';
+
+const SUPPLEMENTAL_POKEMON_MOVES: Record<string, PokemonMoveLearnDetail[]> = {
+  swellow: [
+    { moveName: 'boomburst', versionGroup: 'x-y', learnMethod: 'egg', levelLearnedAt: 0 },
+    {
+      moveName: 'boomburst',
+      versionGroup: 'omega-ruby-alpha-sapphire',
+      learnMethod: 'egg',
+      levelLearnedAt: 0,
+    },
+    { moveName: 'boomburst', versionGroup: 'sun-moon', learnMethod: 'egg', levelLearnedAt: 0 },
+    {
+      moveName: 'boomburst',
+      versionGroup: 'ultra-sun-ultra-moon',
+      learnMethod: 'egg',
+      levelLearnedAt: 0,
+    },
+  ],
+};
 
 interface RawNamedListResponse {
   results: { name: string; url: string }[];
@@ -315,6 +335,25 @@ export async function fetchItemDetail(itemName: string): Promise<ItemDetail> {
 export async function fetchPokemonDetail(idOrName: number | string): Promise<PokemonDetail> {
   const raw = await fetchPokeApi<RawPokemonResponse>(`/pokemon/${String(idOrName).toLowerCase()}`);
 
+  const moves = raw.moves.flatMap((m) =>
+    m.version_group_details.map((v) => ({
+      moveName: m.move.name,
+      versionGroup: v.version_group.name,
+      learnMethod: v.move_learn_method.name,
+      levelLearnedAt: v.level_learned_at,
+    }))
+  );
+  const existingMoves = new Set(
+    moves.map((move) => `${move.moveName}:${move.versionGroup}:${move.learnMethod}`)
+  );
+  for (const move of SUPPLEMENTAL_POKEMON_MOVES[raw.name] ?? []) {
+    const key = `${move.moveName}:${move.versionGroup}:${move.learnMethod}`;
+    if (!existingMoves.has(key)) {
+      moves.push(move);
+      existingMoves.add(key);
+    }
+  }
+
   const statMap: Record<string, number> = {};
   for (const s of raw.stats) {
     statMap[s.stat.name] = s.base_stat;
@@ -342,14 +381,7 @@ export async function fetchPokemonDetail(idOrName: number | string): Promise<Pok
       raw.sprites.other?.['official-artwork']?.front_default ??
       raw.sprites.front_default ??
       getOfficialSpriteUrl(raw.id),
-    moves: raw.moves.flatMap((m) =>
-      m.version_group_details.map((v) => ({
-        moveName: m.move.name,
-        versionGroup: v.version_group.name,
-        learnMethod: v.move_learn_method.name,
-        levelLearnedAt: v.level_learned_at,
-      }))
-    ),
+    moves,
   };
 }
 
