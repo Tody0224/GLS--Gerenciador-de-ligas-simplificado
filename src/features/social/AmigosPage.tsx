@@ -315,8 +315,8 @@ export const AmigosPage: React.FC = () => {
   const totalPendingRequests = incomingRequests.length + outgoingRequests.length;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
+      <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h2 className="text-2xl font-bold text-white">Amigos & Chat</h2>
           <p className="text-sm text-slate-400">
@@ -326,7 +326,7 @@ export const AmigosPage: React.FC = () => {
       </div>
 
       {/* Container Principal Split-Pane */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[600px] lg:h-[calc(100vh-195px)]">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-hidden">
         {/* COLUNA ESQUERDA: Adicionar Amigo + Lista de Amigos / Solicitações */}
         <aside
           className={`lg:col-span-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col overflow-hidden ${

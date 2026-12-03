@@ -31,57 +31,56 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
   const speedTier = detail ? getBaseSpeedTier(detail.baseStats.speed) : null;
 
   return (
-    <div className="rounded-xl bg-slate-950/90 border border-slate-800 hover:border-indigo-500/70 p-4 flex flex-col justify-between gap-3 transition-all">
-      <div className="flex items-start gap-3">
+    <div className="w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.75rem)] max-w-sm rounded-xl bg-slate-950/90 border border-slate-800 hover:border-indigo-500/70 p-4 flex flex-col items-center justify-between gap-3 text-center transition-all">
+      <div className="w-full flex flex-col items-center gap-1.5">
+        <div className="w-full flex items-center justify-between gap-1">
+          <span className="text-[11px] font-mono text-slate-500">
+            #{String(pokemon.id).padStart(4, '0')}
+          </span>
+          <div className="flex items-center gap-1">
+            {speedTier && (
+              <span
+                title={speedTier.label}
+                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${speedTier.badgeClasses}`}
+              >
+                {speedTier.shortLabel}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
+              <CheckCircle2 className="w-3 h-3" />
+              Permitido
+            </span>
+          </div>
+        </div>
+
         <img
           src={detail?.spriteUrl ?? pokemon.spriteUrl}
           alt={pokemon.name}
           loading="lazy"
-          className="w-16 h-16 object-contain bg-slate-900 rounded-lg p-1 border border-slate-800 shrink-0"
+          className="w-16 h-16 object-contain bg-slate-900 rounded-lg p-1 border border-slate-800"
         />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-mono text-slate-500">
-              #{String(pokemon.id).padStart(4, '0')}
-            </span>
-            <div className="flex items-center gap-1">
-              {speedTier && (
-                <span
-                  title={speedTier.label}
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${speedTier.badgeClasses}`}
-                >
-                  {speedTier.shortLabel}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
-                <CheckCircle2 className="w-3 h-3" />
-                Permitido
-              </span>
-            </div>
-          </div>
 
-          <h4 className="text-sm font-bold text-white capitalize truncate">
-            {pokemon.name.replace(/-/g, ' ')}
-          </h4>
+        <h4 className="text-sm font-bold text-white capitalize truncate max-w-full">
+          {pokemon.name.replace(/-/g, ' ')}
+        </h4>
 
-          <div className="flex flex-wrap gap-1 pt-0.5">
-            {isLoading ? (
-              <span className="text-[11px] text-slate-500">Carregando tipos...</span>
-            ) : (
-              detail?.types.map((t) => <TypeBadge key={t} type={t} size="sm" />)
-            )}
-          </div>
+        <div className="flex flex-wrap items-center justify-center gap-1 pt-0.5">
+          {isLoading ? (
+            <span className="text-[11px] text-slate-500">Carregando tipos...</span>
+          ) : (
+            detail?.types.map((t) => <TypeBadge key={t} type={t} size="sm" />)
+          )}
         </div>
       </div>
 
-      <div className="space-y-1">
+      <div className="w-full space-y-1">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
           Habilidades
         </p>
         {isLoading || !detail ? (
           <div className="h-5 bg-slate-900 rounded animate-pulse" />
         ) : (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap items-center justify-center gap-1">
             {detail.abilities.map((ab) => (
               <span
                 key={`${ab.name}-${ab.slot}`}
@@ -98,7 +97,7 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
         )}
       </div>
 
-      <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
+      <div className="w-full space-y-1.5 pt-2 border-t border-slate-800/80">
         <div className="flex items-center justify-between text-[10px] text-slate-400">
           <span className="font-semibold uppercase tracking-wider">Atributos Base</span>
           {bst !== null && <span className="font-mono text-indigo-300">Total {bst}</span>}

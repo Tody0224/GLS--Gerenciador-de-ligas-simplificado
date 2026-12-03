@@ -24,6 +24,7 @@ import {
   Gavel,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useToastStore } from '../../store/useToastStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
 import { useTeamsStore } from '../../store/useTeamsStore';
 import { useTournamentsStore } from '../../store/useTournamentsStore';
@@ -54,12 +55,14 @@ export const TournamentDetailPage: React.FC = () => {
   const navigate = useNavigate();
 
   const session = useAuthStore((s) => s.session);
+  const pushToast = useToastStore((s) => s.pushToast);
   const { regulations, addRegulation, setActiveRegulationId } = useRegulationsStore();
   const { teams } = useTeamsStore();
   const {
     tournaments,
     syncTournamentsFromServer,
     updateTournamentConfig,
+    refreshTournamentRegulationSnapshot,
     joinTournament,
     submitParticipantTeam,
     startSnakeDraft,
@@ -101,6 +104,7 @@ export const TournamentDetailPage: React.FC = () => {
   } | null>(null);
   const [isChangingTeam, setIsChangingTeam] = useState(false);
   const [regImportedNotice, setRegImportedNotice] = useState(false);
+  const [regRefreshedNotice, setRegRefreshedNotice] = useState(false);
   const isSnakeDraft = tournament?.format === 'snake_draft';
   const isPokemonAuction = tournament?.format === 'pokemon_auction';
   const isDraftComplete = tournament?.draft?.status === 'completed';
@@ -174,13 +178,32 @@ export const TournamentDetailPage: React.FC = () => {
       : true);
   const inviteUrl = `${window.location.origin}${window.location.pathname}#/campeonatos/convite/${tournament.inviteCode}`;
 
+  const liveOrganizerRegulation = userRegulations.find(
+    (r) =>
+      r.id === tournament.regulationSnapshot.id ||
+      r.name === tournament.regulationSnapshot.name
+  );
+
   const existingImportedReg = userRegulations.find(
     (r) =>
-      r.name === tournament.regulationSnapshot.name &&
-      r.versionGroup === tournament.regulationSnapshot.versionGroup &&
-      r.battleFormat === tournament.regulationSnapshot.battleFormat &&
-      r.ruleType === tournament.regulationSnapshot.ruleType
+      r.id === tournament.regulationSnapshot.id ||
+      (r.name === tournament.regulationSnapshot.name &&
+        r.versionGroup === tournament.regulationSnapshot.versionGroup &&
+        r.battleFormat === tournament.regulationSnapshot.battleFormat &&
+        r.ruleType === tournament.regulationSnapshot.ruleType)
   );
+
+  const handleRefreshTournamentRegulation = () => {
+    if (!liveOrganizerRegulation) return;
+    refreshTournamentRegulationSnapshot(tournament.id, liveOrganizerRegulation);
+    setRegRefreshedNotice(true);
+    pushToast({
+      variant: 'success',
+      title: 'Regulação atualizada',
+      description: `A regulação "${liveOrganizerRegulation.name}" foi sincronizada com o campeonato.`,
+    });
+    window.setTimeout(() => setRegRefreshedNotice(false), 3000);
+  };
 
   const ensureRegulationImported = () => {
     if (existingImportedReg) {
@@ -341,7 +364,7 @@ export const TournamentDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/campeonatos"
@@ -494,23 +517,37 @@ export const TournamentDetailPage: React.FC = () => {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={handleImportTournamentRegulation}
-            className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-xs font-semibold text-slate-200 hover:text-white transition-colors shrink-0"
-          >
-            {regImportedNotice || existingImportedReg ? (
-              <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Regulação na Conta</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-3.5 h-3.5" />
-                <span>Importar Regulação</span>
-              </>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+            {isOrganizer && canEditTournamentConfig && liveOrganizerRegulation && (
+              <button
+                type="button"
+                onClick={handleRefreshTournamentRegulation}
+                title="Sincronizar o campeonato com as alterações mais recentes desta regulação (F5)"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/50 text-xs font-semibold text-indigo-200 hover:text-white transition-colors"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${regRefreshedNotice ? 'text-emerald-300' : ''}`} />
+                <span>{regRefreshedNotice ? 'Regulação Atualizada!' : 'Atualizar Regulação'}</span>
+              </button>
             )}
-          </button>
+
+            <button
+              type="button"
+              onClick={handleImportTournamentRegulation}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-xs font-semibold text-slate-200 hover:text-white transition-colors"
+            >
+              {regImportedNotice || existingImportedReg ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Regulação na Conta</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Importar Regulação</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -762,6 +799,7 @@ export const TournamentDetailPage: React.FC = () => {
         </button>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
       {isSnakeDraft && activeTab === 'draft' && (
         <SnakeDraftPanel
           tournament={tournament}
@@ -1104,6 +1142,7 @@ export const TournamentDetailPage: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

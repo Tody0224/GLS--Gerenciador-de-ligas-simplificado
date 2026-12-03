@@ -273,9 +273,9 @@ export const PokedexPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
       {/* Cabeçalho */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-white">Pokédex Competitiva</h2>
           <p className="text-sm text-slate-400">
@@ -316,7 +316,7 @@ export const PokedexPage: React.FC = () => {
       </div>
 
       {/* Barra de filtros avançados */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+      <div className="shrink-0 rounded-2xl bg-slate-900 border border-slate-800 p-3.5 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -383,10 +383,12 @@ export const PokedexPage: React.FC = () => {
               list="pokedex-moves-datalist"
               value={moveInput}
               onChange={(e) => {
-                const val = e.target.value;
-                setMoveInput(val);
-                const normalized = val.trim().toLowerCase().replace(/\s+/g, '-');
-                if (allMoves.some((m) => m.name === normalized)) {
+                setMoveInput(e.target.value);
+              }}
+              onInput={(e) => {
+                const nativeEvt = e.nativeEvent as InputEvent | undefined;
+                const val = (e.target as HTMLInputElement).value;
+                if (nativeEvt?.inputType === 'insertReplacementText') {
                   handleAddMoveFilter(val);
                 }
               }}
@@ -396,7 +398,7 @@ export const PokedexPage: React.FC = () => {
                   handleAddMoveFilter(moveInput);
                 }
               }}
-              placeholder="Adicionar Golpe ao filtro..."
+              placeholder="Adicionar Golpe (ex: Trick Room, Imprison)..."
               className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
             />
             <button
@@ -440,6 +442,7 @@ export const PokedexPage: React.FC = () => {
         )}
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
       {hasSearchError ? (
         <AsyncStateNotice
           state="error"
@@ -478,12 +481,12 @@ export const PokedexPage: React.FC = () => {
             <strong className="text-slate-200">{filteredPokemon.length}</strong> Pokémon encontrados
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <div className="flex flex-wrap justify-center gap-3.5">
             {displayedPokemon.map((pokemon) => (
               <button
                 key={pokemon.id}
                 onClick={() => setSelectedPokemonId(pokemon.id)}
-                className="group flex flex-col items-center p-4 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-indigo-500 hover:bg-slate-900 transition-all text-center"
+                className="w-36 sm:w-40 group flex flex-col items-center p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-indigo-500 hover:bg-slate-900 transition-all text-center"
               >
                 <span className="self-start text-[11px] font-mono text-slate-500">
                   #{String(pokemon.id).padStart(4, '0')}
@@ -513,6 +516,7 @@ export const PokedexPage: React.FC = () => {
           )}
         </>
       )}
+      </div>
 
       {selectedPokemonId !== null && (
         <div

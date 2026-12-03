@@ -98,8 +98,8 @@ export const RegulationsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
+      <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-white">Regulações Competitivas</h2>
           <p className="text-sm text-slate-400">
@@ -185,8 +185,8 @@ export const RegulationsPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-6">
+          <div className="flex flex-wrap justify-center gap-4">
             {userRegulations.map((reg) => {
               const isSelected = selectedRegulation?.id === reg.id;
               const isOnlySelected = reg.ruleType === 'only_selected';
@@ -195,7 +195,7 @@ export const RegulationsPage: React.FC = () => {
                 <div
                   key={reg.id}
                   onClick={() => setActiveRegulationId(reg.id)}
-                  className={`cursor-pointer rounded-2xl p-5 border transition-all flex flex-col justify-between gap-4 ${
+                  className={`w-full md:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.75rem)] max-w-md cursor-pointer rounded-2xl p-5 border transition-all flex flex-col justify-between gap-4 ${
                     isSelected
                       ? 'bg-slate-900 border-indigo-500 ring-1 ring-indigo-500/50'
                       : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'

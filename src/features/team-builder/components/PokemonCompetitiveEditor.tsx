@@ -35,7 +35,6 @@ import {
   getItemSpriteUrl,
 } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
-import { StatBar } from '../../../components/pokemon/StatBar';
 import { MoveSelectorModal } from './MoveSelectorModal';
 import { ItemSelectorModal } from './ItemSelectorModal';
 
@@ -74,40 +73,34 @@ const MoveSlotRow: React.FC<{
       <button
         type="button"
         onClick={onOpenPicker}
-        className="w-full p-3 rounded-xl border border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 hover:bg-slate-950 flex items-center justify-between text-xs text-slate-400 hover:text-indigo-300 transition-colors"
+        className="w-full px-2.5 py-2 rounded-lg border border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 hover:bg-slate-950 flex items-center justify-between text-[11px] text-slate-400 hover:text-indigo-300 transition-colors"
       >
-        <span className="flex items-center gap-2 font-medium">
-          <Plus className="w-4 h-4" />
-          <span>Selecionar Golpe {index + 1}</span>
+        <span className="flex items-center gap-1.5 font-medium truncate">
+          <Plus className="w-3.5 h-3.5 shrink-0" />
+          <span>Golpe {index + 1}</span>
         </span>
-        <span className="text-[11px] text-slate-500">Filtrar learnset</span>
+        <span className="text-[10px] text-slate-500 shrink-0">Escolher</span>
       </button>
     );
   }
 
   return (
-    <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 flex items-center justify-between gap-2">
+    <div className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-slate-700 flex items-center justify-between gap-1.5 min-w-0">
       <button
         type="button"
         onClick={onOpenPicker}
-        className="flex-1 text-left min-w-0 space-y-1"
+        className="flex-1 text-left min-w-0"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-white capitalize">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-[11px] font-bold text-white capitalize truncate">
             {moveName.replace(/-/g, ' ')}
           </span>
-          {moveDetail && (
-            <>
-              <TypeBadge type={moveDetail.type} size="sm" />
-              <span className="text-[10px] uppercase text-slate-400 font-semibold">
-                {moveDetail.damageClass}
-              </span>
-            </>
-          )}
+          {moveDetail && <TypeBadge type={moveDetail.type} size="sm" />}
         </div>
         {moveDetail && (
-          <p className="text-[11px] text-slate-400">
-            Poder: <strong className="text-slate-200">{moveDetail.power ?? '—'}</strong> • Precisão:{' '}
+          <p className="text-[10px] text-slate-400 truncate leading-tight mt-0.5">
+            {moveDetail.damageClass.toUpperCase()} • Pod:{' '}
+            <strong className="text-slate-200">{moveDetail.power ?? '—'}</strong> • Acc:{' '}
             <strong className="text-slate-200">
               {moveDetail.accuracy !== null ? `${moveDetail.accuracy}%` : '—'}
             </strong>
@@ -119,9 +112,9 @@ const MoveSlotRow: React.FC<{
         type="button"
         onClick={onClear}
         title="Limpar golpe"
-        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-900 shrink-0"
+        className="p-1 rounded text-slate-500 hover:text-rose-400 hover:bg-slate-900 shrink-0"
       >
-        <Trash2 className="w-3.5 h-3.5" />
+        <Trash2 className="w-3 h-3" />
       </button>
     </div>
   );
@@ -248,134 +241,130 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
 
   if (isLoading || !detail || !finalStats || !speedAnalysis) {
     return (
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-10 text-center text-sm text-slate-400">
+      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 text-center text-xs text-slate-400">
         Carregando dados competitivos do Pokémon selecionado...
       </div>
     );
   }
 
   return (
-    <div className="rounded-2xl bg-slate-900 border border-indigo-500/50 p-5 sm:p-6 space-y-6 shadow-xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div className="flex items-center gap-4">
+    <div className="rounded-2xl bg-slate-900 border border-indigo-500/50 p-3.5 space-y-3 shadow-xl">
+      {/* Cabeçalho compacto com Identidade, Apelido, Nível e Ações */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-slate-800">
+        <div className="flex items-center gap-2.5 min-w-0">
           <img
             src={detail.artworkUrl}
             alt={detail.name}
-            className="w-20 h-20 object-contain bg-slate-950 rounded-2xl p-2 border border-slate-800 shrink-0"
+            className="w-12 h-12 object-contain bg-slate-950 rounded-xl p-1 border border-slate-800 shrink-0"
           />
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono px-2 py-0.5 rounded bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
-                Aba #{slotIndex + 1}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
+                Slot #{slotIndex + 1}
               </span>
-              <span className="text-xs font-mono text-slate-400">
+              <span className="text-[11px] font-mono text-slate-400">
                 #{String(detail.id).padStart(4, '0')}
               </span>
+              <h3 className="text-base font-bold text-white capitalize truncate">
+                {detail.name.replace(/-/g, ' ')}
+              </h3>
               {detail.types.map((t) => (
                 <TypeBadge key={t} type={t} size="sm" />
               ))}
               <span
-                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${speedAnalysis.tier.badgeClasses}`}
+                className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${speedAnalysis.tier.badgeClasses}`}
                 title={speedAnalysis.tier.description}
               >
                 <Gauge className="w-3 h-3" />
-                <span>Faixa de Velocidade {speedAnalysis.tier.shortLabel}</span>
+                <span>{speedAnalysis.tier.shortLabel}</span>
               </span>
             </div>
-            <h3 className="text-xl font-bold text-white capitalize">
-              {member.nickname?.trim()
-                ? `${member.nickname} (${detail.name.replace(/-/g, ' ')})`
-                : detail.name.replace(/-/g, ' ')}
-            </h3>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+            <span className="text-[10px] font-bold uppercase text-slate-500">Apelido</span>
+            <input
+              type="text"
+              value={member.nickname ?? ''}
+              onChange={(e) => onUpdate({ nickname: e.target.value })}
+              placeholder={detail.name}
+              className="w-24 sm:w-28 bg-transparent text-xs text-white focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+            <span className="text-[10px] font-bold uppercase text-slate-500">Nv.</span>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={member.level}
+              onChange={(e) =>
+                onUpdate({
+                  level: Math.max(1, Math.min(100, Number(e.target.value) || 50)),
+                })
+              }
+              className="w-11 bg-transparent text-xs font-mono text-white text-right focus:outline-none"
+            />
+          </div>
+
           <button
             type="button"
             onClick={onRequestReplacePokemon}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Trocar Espécie</span>
+            <span>Trocar</span>
           </button>
+
           <button
             type="button"
             onClick={onRemove}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/70 text-xs font-medium text-rose-200"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/70 text-xs font-medium text-rose-200"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Remover da Equipe</span>
+            <span>Remover</span>
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 space-y-5">
-          <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 grid grid-cols-3 gap-3">
-            <div className="col-span-2 space-y-1">
-              <label className="block text-[11px] font-semibold uppercase text-slate-400">
-                Apelido (Opcional)
-              </label>
-              <input
-                type="text"
-                value={member.nickname ?? ''}
-                onChange={(e) => onUpdate({ nickname: e.target.value })}
-                placeholder={detail.name}
-                className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-[11px] font-semibold uppercase text-slate-400">
-                Nível
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={member.level}
-                onChange={(e) =>
-                  onUpdate({
-                    level: Math.max(1, Math.min(100, Number(e.target.value) || 50)),
-                  })
-                }
-                className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+      {/* Grid de 3 colunas: toda a build visível simultaneamente sem rolagem */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+        {/* Coluna 1 (3 cols): Item Competitivo + Habilidade */}
+        <div className="xl:col-span-3 flex flex-col gap-2.5">
+          <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300">
-                <Backpack className="w-4 h-4 text-indigo-400" />
+              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                <Backpack className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Item Competitivo</span>
               </span>
               <button
                 type="button"
                 onClick={() => setIsItemPickerOpen(true)}
-                className="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+                className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
               >
-                {member.heldItem ? 'Alterar Item' : '+ Escolher Item'}
+                {member.heldItem ? 'Alterar' : '+ Escolher'}
               </button>
             </div>
 
             {member.heldItem ? (
               <div
                 onClick={() => setIsItemPickerOpen(true)}
-                className="cursor-pointer p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500/60 flex items-start gap-3"
+                className="cursor-pointer p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/60 flex items-center gap-2.5"
               >
                 <img
                   src={itemDetail?.spriteUrl ?? getItemSpriteUrl(member.heldItem)}
                   alt={member.heldItem}
-                  className="w-9 h-9 object-contain bg-slate-950 rounded-lg p-1 border border-slate-800 shrink-0"
+                  className="w-8 h-8 object-contain bg-slate-950 rounded-md p-0.5 border border-slate-800 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-white capitalize">
+                  <p className="text-xs font-bold text-white capitalize truncate">
                     {member.heldItem.replace(/-/g, ' ')}
                   </p>
-                  <p className="text-[11px] text-slate-400 line-clamp-2 mt-0.5">
-                    {itemDetail?.description ?? 'Carregando efeito do item...'}
+                  <p className="text-[10px] text-slate-400 line-clamp-2 leading-tight">
+                    {itemDetail?.description ?? 'Carregando efeito...'}
                   </p>
                 </div>
               </div>
@@ -383,85 +372,77 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               <button
                 type="button"
                 onClick={() => setIsItemPickerOpen(true)}
-                className="w-full py-2.5 px-3 rounded-xl border border-dashed border-slate-700 hover:border-indigo-500 text-xs text-slate-400 hover:text-indigo-300 text-left"
+                className="w-full py-2 px-2.5 rounded-lg border border-dashed border-slate-700 hover:border-indigo-500 text-[11px] text-slate-400 hover:text-indigo-300 text-left"
               >
-                Nenhum item equipado (Clique para selecionar)
+                Nenhum item (Clique para equipar)
               </button>
             )}
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
-            <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300">
-              <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>              Habilidade</span>
-            </label>
+          <div className="flex-1 p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 flex flex-col justify-between">
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <span>Habilidade</span>
+              </label>
 
-            <div className="grid grid-cols-1 gap-2">
-              {detail.abilities.map((ab) => {
-                const isSelected = member.ability === ab.name;
-                return (
-                  <button
-                    key={`${ab.name}-${ab.slot}`}
-                    type="button"
-                    onClick={() =>
-                      onUpdate({
-                        ability: ab.name,
-                        isHiddenAbility: ab.isHidden,
-                      })
-                    }
-                    className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between ${
-                      isSelected
-                        ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                        : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
-                    }`}
-                  >
-                    <span className="text-xs font-semibold capitalize">
-                      {ab.name.replace(/-/g, ' ')}
-                    </span>
-                    <span
-                      className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
-                        ab.isHidden
-                          ? 'bg-amber-950/70 text-amber-300 border border-amber-700/60'
-                          : 'bg-slate-800 text-slate-400'
+              <div className="grid grid-cols-1 gap-1.5">
+                {detail.abilities.map((ab) => {
+                  const isSelected = member.ability === ab.name;
+                  return (
+                    <button
+                      key={`${ab.name}-${ab.slot}`}
+                      type="button"
+                      onClick={() =>
+                        onUpdate({
+                          ability: ab.name,
+                          isHiddenAbility: ab.isHidden,
+                        })
+                      }
+                      className={`px-2.5 py-1.5 rounded-lg border text-left transition-all flex items-center justify-between gap-1.5 ${
+                        isSelected
+                          ? 'bg-indigo-600/20 border-indigo-500 text-white'
+                          : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
                       }`}
                     >
-                      {ab.isHidden ? 'Habilidade Oculta' : 'Normal'}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span className="text-xs font-semibold capitalize truncate">
+                        {ab.name.replace(/-/g, ' ')}
+                      </span>
+                      <span
+                        className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                          ab.isHidden
+                            ? 'bg-amber-950/70 text-amber-300 border border-amber-700/60'
+                            : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {ab.isHidden ? 'Oculta' : 'Normal'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {abilityDetail && (
-              <p className="text-xs text-slate-400 bg-slate-900/90 p-2.5 rounded-lg border border-slate-800/80">
+              <p className="text-[11px] text-slate-400 bg-slate-900/90 p-2 rounded-lg border border-slate-800/80 line-clamp-3 leading-snug">
                 {abilityDetail.description}
               </p>
             )}
           </div>
+        </div>
 
-          <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Atributos Base (Total:{' '}
-              {Object.values(detail.baseStats).reduce((a, b) => a + b, 0)})
-            </p>
-            <StatBar label={STAT_SHORT_LABELS.hp} value={detail.baseStats.hp} />
-            <StatBar label={STAT_SHORT_LABELS.attack} value={detail.baseStats.attack} />
-            <StatBar label={STAT_SHORT_LABELS.defense} value={detail.baseStats.defense} />
-            <StatBar label={STAT_SHORT_LABELS.specialAttack} value={detail.baseStats.specialAttack} />
-            <StatBar label={STAT_SHORT_LABELS.specialDefense} value={detail.baseStats.specialDefense} />
-            <StatBar label={STAT_SHORT_LABELS.speed} value={detail.baseStats.speed} />
-          </div>
-
-          <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+        {/* Coluna 2 (4 cols): 4 Golpes (2x2) + Fraquezas/Resistências */}
+        <div className="xl:col-span-4 flex flex-col gap-2.5">
+          <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300">
-                <Swords className="w-4 h-4 text-indigo-400" />
+              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                <Swords className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Golpes ({member.moves.filter(Boolean).length} / 4)</span>
               </span>
-              <span className="text-[11px] text-slate-500">{getVersionLabel(versionGroup)}</span>
+              <span className="text-[10px] text-slate-500">{getVersionLabel(versionGroup)}</span>
             </div>
 
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {[0, 1, 2, 3].map((idx) => (
                 <MoveSlotRow
                   key={idx}
@@ -477,225 +458,24 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               ))}
             </div>
           </div>
-        </div>
-
-        <div className="lg:col-span-7 space-y-5">
-          <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex-1 space-y-1">
-                <label className="block text-[11px] font-semibold uppercase text-slate-400">
-                  Natureza
-                </label>
-                <select
-                  value={member.nature}
-                  onChange={(e) => onUpdate({ nature: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
-                >
-                  {NATURES.map((nat) => (
-                    <option key={nat.name} value={nat.name}>
-                      {nat.name}
-                      {nat.increased && nat.decreased
-                        ? ` (+${STAT_SHORT_LABELS[nat.increased]}, -${STAT_SHORT_LABELS[nat.decreased]})`
-                        : ' (Neutra)'}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2 pt-4 sm:pt-5">
-                <button
-                  type="button"
-                  onClick={handleResetEvs}
-                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Zerar EVs</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleMaxAllIvs}
-                  className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300"
-                >
-                  IVs Máx ({maxIv})
-                </button>
-              </div>
-            </div>
-
-            {/* Painel de análise da faixa e da velocidade efetiva */}
-            <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-indigo-950/70 border border-indigo-700/50 text-indigo-300 shrink-0">
-                  <Gauge className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-white">
-                      Velocidade Efetiva: <span className="font-mono text-indigo-300">{speedAnalysis.effectiveSpeed}</span>
-                    </span>
-                    {speedAnalysis.itemModifierLabel && (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-indigo-950 text-indigo-200 border border-indigo-700/60">
-                        {speedAnalysis.itemModifierLabel} • Bruta: {speedAnalysis.rawSpeed}
-                      </span>
-                    )}
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${speedAnalysis.tier.badgeClasses}`}
-                    >
-                      {speedAnalysis.tier.label}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {speedAnalysis.benchmarkText}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-                  <BarChart3 className="w-4 h-4 text-indigo-400" />
-                  <span>Distribuição de EVs & Status Final</span>
-                </span>
-                <span
-                  className={`font-mono font-bold ${
-                    totalEvs > MAX_TOTAL_EVS
-                      ? 'text-rose-400'
-                      : totalEvs === MAX_TOTAL_EVS
-                      ? 'text-emerald-400'
-                      : 'text-indigo-300'
-                  }`}
-                >
-                  {totalEvs} / {MAX_TOTAL_EVS} EVs utilizados ({remainingEvs} restantes)
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className={`h-full transition-all ${
-                    totalEvs > MAX_TOTAL_EVS
-                      ? 'bg-rose-500'
-                      : totalEvs === MAX_TOTAL_EVS
-                      ? 'bg-emerald-400'
-                      : 'bg-indigo-500'
-                  }`}
-                  style={{ width: `${Math.min(100, (totalEvs / MAX_TOTAL_EVS) * 100)}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2.5 pt-2">
-              <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1">
-                <span className="col-span-2">Atributo</span>
-                <span className="col-span-1 text-right">Base</span>
-                <span className="col-span-5 text-center">EVs (0–252)</span>
-                <span className="col-span-2 text-center">IV (0–{maxIv})</span>
-                <span className="col-span-2 text-right text-indigo-300">Final</span>
-              </div>
-
-              {STAT_KEYS.map((stat) => {
-                const baseVal = detail.baseStats[stat];
-                const evVal = member.evs[stat];
-                const ivVal = member.ivs[stat];
-                const finalVal = finalStats[stat];
-                const mult =
-                  stat === 'hp' ? 1 : getNatureMultiplier(member.nature, stat);
-                const barPercent = Math.min(100, Math.round((finalVal / 450) * 100));
-
-                return (
-                  <div
-                    key={stat}
-                    className="grid grid-cols-12 items-center gap-2 bg-slate-900/90 p-2 rounded-xl border border-slate-800/80"
-                  >
-                    <div className="col-span-2 flex items-center gap-1">
-                      <span
-                        className={`text-xs font-bold ${
-                          mult > 1
-                            ? 'text-emerald-400'
-                            : mult < 1
-                            ? 'text-rose-400'
-                            : 'text-slate-300'
-                        }`}
-                      >
-                        {STAT_SHORT_LABELS[stat]}
-                        {mult > 1 ? '+' : mult < 1 ? '-' : ''}
-                      </span>
-                    </div>
-
-                    <div className="col-span-1 text-right font-mono text-xs text-slate-400">
-                      {baseVal}
-                    </div>
-
-                    <div className="col-span-5 flex items-center gap-2">
-                      <input
-                        type="range"
-                        min={0}
-                        max={MAX_SINGLE_STAT_EV}
-                        step={4}
-                        value={evVal}
-                        onChange={(e) => handleEvChange(stat, Number(e.target.value))}
-                        className="w-full accent-indigo-500 cursor-pointer"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        max={MAX_SINGLE_STAT_EV}
-                        step={4}
-                        value={evVal}
-                        onChange={(e) => handleEvChange(stat, Number(e.target.value))}
-                        className="w-14 px-1.5 py-1 rounded bg-slate-950 border border-slate-700 text-right font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
-                      />
-                    </div>
-
-                    <div className="col-span-2 flex justify-center">
-                      <input
-                        type="number"
-                        min={0}
-                        max={maxIv}
-                        value={ivVal}
-                        onChange={(e) => handleIvChange(stat, Number(e.target.value))}
-                        className="w-14 px-1.5 py-1 rounded bg-slate-950 border border-slate-700 text-center font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
-                      />
-                    </div>
-
-                    <div className="col-span-2 text-right space-y-1">
-                      <span className="font-mono text-sm font-extrabold text-white block leading-none">
-                        {finalVal}
-                      </span>
-                      <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            mult > 1
-                              ? 'bg-emerald-400'
-                              : mult < 1
-                              ? 'bg-rose-400'
-                              : 'bg-indigo-400'
-                          }`}
-                          style={{ width: `${barPercent}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
 
           {defensiveMatchups && (
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                Fraquezas e Resistências Defensivas
+            <div className="flex-1 p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 flex flex-col justify-between">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                Matchups Defensivos
               </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="space-y-1.5 p-3 rounded-lg bg-rose-950/20 border border-rose-900/40">
-                  <p className="font-semibold text-rose-300 flex items-center gap-1.5">
-                    <ShieldAlert className="w-3.5 h-3.5" />
-                    <span>Fraquezas (2x / 4x)</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs flex-1">
+                <div className="space-y-1 p-2 rounded-lg bg-rose-950/20 border border-rose-900/40">
+                  <p className="text-[11px] font-semibold text-rose-300 flex items-center gap-1">
+                    <ShieldAlert className="w-3 h-3" />
+                    <span>Fraquezas</span>
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     {defensiveMatchups.quadWeak.map((t) => (
-                      <span key={t} className="inline-flex items-center gap-1">
+                      <span key={t} className="inline-flex items-center gap-0.5">
                         <TypeBadge type={t} size="sm" />
-                        <span className="text-[10px] font-mono font-bold text-rose-300">4x</span>
+                        <span className="text-[9px] font-mono font-bold text-rose-300">4x</span>
                       </span>
                     ))}
                     {defensiveMatchups.weak.map((t) => (
@@ -703,29 +483,27 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                     ))}
                     {defensiveMatchups.quadWeak.length === 0 &&
                       defensiveMatchups.weak.length === 0 && (
-                        <span className="text-slate-500">Nenhuma fraqueza</span>
+                        <span className="text-[11px] text-slate-500">Nenhuma</span>
                       )}
                   </div>
                 </div>
 
-                <div className="space-y-1.5 p-3 rounded-lg bg-emerald-950/20 border border-emerald-900/40">
-                  <p className="font-semibold text-emerald-300 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Resistências & Imunidades</span>
+                <div className="space-y-1 p-2 rounded-lg bg-emerald-950/20 border border-emerald-900/40">
+                  <p className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3" />
+                    <span>Resistências</span>
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     {defensiveMatchups.immune.map((t) => (
-                      <span key={t} className="inline-flex items-center gap-1">
+                      <span key={t} className="inline-flex items-center gap-0.5">
                         <TypeBadge type={t} size="sm" />
-                        <span className="text-[10px] font-mono font-bold text-amber-300">0x</span>
+                        <span className="text-[9px] font-mono font-bold text-amber-300">0x</span>
                       </span>
                     ))}
                     {defensiveMatchups.quadResistant.map((t) => (
-                      <span key={t} className="inline-flex items-center gap-1">
+                      <span key={t} className="inline-flex items-center gap-0.5">
                         <TypeBadge type={t} size="sm" />
-                        <span className="text-[10px] font-mono font-bold text-emerald-300">
-                          ¼x
-                        </span>
+                        <span className="text-[9px] font-mono font-bold text-emerald-300">¼x</span>
                       </span>
                     ))}
                     {defensiveMatchups.resistant.map((t) => (
@@ -734,13 +512,198 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                     {defensiveMatchups.immune.length === 0 &&
                       defensiveMatchups.quadResistant.length === 0 &&
                       defensiveMatchups.resistant.length === 0 && (
-                        <span className="text-slate-500">Nenhuma resistência</span>
+                        <span className="text-[11px] text-slate-500">Nenhuma</span>
                       )}
                   </div>
                 </div>
               </div>
             </div>
           )}
+        </div>
+
+        {/* Coluna 3 (5 cols): Natureza, Velocidade Efetiva, EVs, IVs & Status Finais */}
+        <div className="xl:col-span-5 p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 flex flex-col justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-1 min-w-[180px]">
+              <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">
+                Natureza:
+              </span>
+              <select
+                value={member.nature}
+                onChange={(e) => onUpdate({ nature: e.target.value })}
+                className="flex-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+              >
+                {NATURES.map((nat) => (
+                  <option key={nat.name} value={nat.name}>
+                    {nat.name}
+                    {nat.increased && nat.decreased
+                      ? ` (+${STAT_SHORT_LABELS[nat.increased]}, -${STAT_SHORT_LABELS[nat.decreased]})`
+                      : ' (Neutra)'}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleResetEvs}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Zerar EVs</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleMaxAllIvs}
+                className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300"
+              >
+                IVs {maxIv}
+              </button>
+            </div>
+          </div>
+
+          <div className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Gauge className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <span className="font-bold text-white shrink-0">
+                Vel. Efetiva: <span className="font-mono text-indigo-300">{speedAnalysis.effectiveSpeed}</span>
+              </span>
+              {speedAnalysis.itemModifierLabel && (
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-200 border border-indigo-700/60 truncate">
+                  {speedAnalysis.itemModifierLabel}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] text-slate-400 truncate">{speedAnalysis.benchmarkText}</span>
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-slate-300 flex items-center gap-1">
+                <BarChart3 className="w-3.5 h-3.5 text-indigo-400" />
+                <span>EVs & Status Final</span>
+              </span>
+              <span
+                className={`font-mono font-bold ${
+                  totalEvs > MAX_TOTAL_EVS
+                    ? 'text-rose-400'
+                    : totalEvs === MAX_TOTAL_EVS
+                    ? 'text-emerald-400'
+                    : 'text-indigo-300'
+                }`}
+              >
+                {totalEvs} / {MAX_TOTAL_EVS} EVs ({remainingEvs} rest.)
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className={`h-full transition-all ${
+                  totalEvs > MAX_TOTAL_EVS
+                    ? 'bg-rose-500'
+                    : totalEvs === MAX_TOTAL_EVS
+                    ? 'bg-emerald-400'
+                    : 'bg-indigo-500'
+                }`}
+                style={{ width: `${Math.min(100, (totalEvs / MAX_TOTAL_EVS) * 100)}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <div className="grid grid-cols-12 gap-1.5 text-[9px] font-bold uppercase tracking-wider text-slate-500 px-1">
+              <span className="col-span-2">Stat</span>
+              <span className="col-span-1 text-right">Base</span>
+              <span className="col-span-5 text-center">EVs (0–252)</span>
+              <span className="col-span-2 text-center">IV</span>
+              <span className="col-span-2 text-right text-indigo-300">Final</span>
+            </div>
+
+            {STAT_KEYS.map((stat) => {
+              const baseVal = detail.baseStats[stat];
+              const evVal = member.evs[stat];
+              const ivVal = member.ivs[stat];
+              const finalVal = finalStats[stat];
+              const mult = stat === 'hp' ? 1 : getNatureMultiplier(member.nature, stat);
+              const barPercent = Math.min(100, Math.round((finalVal / 450) * 100));
+
+              return (
+                <div
+                  key={stat}
+                  className="grid grid-cols-12 items-center gap-1.5 bg-slate-900/90 px-2 py-1 rounded-lg border border-slate-800/80"
+                >
+                  <div className="col-span-2">
+                    <span
+                      className={`text-[11px] font-bold ${
+                        mult > 1
+                          ? 'text-emerald-400'
+                          : mult < 1
+                          ? 'text-rose-400'
+                          : 'text-slate-300'
+                      }`}
+                    >
+                      {STAT_SHORT_LABELS[stat]}
+                      {mult > 1 ? '+' : mult < 1 ? '-' : ''}
+                    </span>
+                  </div>
+
+                  <div className="col-span-1 text-right font-mono text-[11px] text-slate-400">
+                    {baseVal}
+                  </div>
+
+                  <div className="col-span-5 flex items-center gap-1.5">
+                    <input
+                      type="range"
+                      min={0}
+                      max={MAX_SINGLE_STAT_EV}
+                      step={4}
+                      value={evVal}
+                      onChange={(e) => handleEvChange(stat, Number(e.target.value))}
+                      className="w-full accent-indigo-500 cursor-pointer h-1.5"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      max={MAX_SINGLE_STAT_EV}
+                      step={4}
+                      value={evVal}
+                      onChange={(e) => handleEvChange(stat, Number(e.target.value))}
+                      className="w-12 px-1 py-0.5 rounded bg-slate-950 border border-slate-700 text-right font-mono text-[11px] text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div className="col-span-2 flex justify-center">
+                    <input
+                      type="number"
+                      min={0}
+                      max={maxIv}
+                      value={ivVal}
+                      onChange={(e) => handleIvChange(stat, Number(e.target.value))}
+                      className="w-11 px-1 py-0.5 rounded bg-slate-950 border border-slate-700 text-center font-mono text-[11px] text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div className="col-span-2 text-right space-y-0.5">
+                    <span className="font-mono text-xs font-extrabold text-white block leading-none">
+                      {finalVal}
+                    </span>
+                    <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          mult > 1
+                            ? 'bg-emerald-400'
+                            : mult < 1
+                            ? 'bg-rose-400'
+                            : 'bg-indigo-400'
+                        }`}
+                        style={{ width: `${barPercent}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 

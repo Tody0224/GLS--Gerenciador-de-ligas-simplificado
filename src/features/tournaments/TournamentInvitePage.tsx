@@ -203,6 +203,7 @@ export const TournamentInvitePage: React.FC = () => {
   };
 
   return (
+    <div className="h-full min-h-0 overflow-y-auto pr-1">
     <div className="max-w-3xl mx-auto space-y-6">
       <Link
         to="/campeonatos"
@@ -521,6 +522,7 @@ export const TournamentInvitePage: React.FC = () => {
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 };

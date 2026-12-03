@@ -3,7 +3,12 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './Layout';
 import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { useAuthStore } from '../store/useAuthStore';
+import { ToastContainer } from '../components/feedback/ToastContainer';
+import { LoadingSkeleton } from '../components/feedback/LoadingSkeleton';
 
+const LandingPage = lazy(() =>
+  import('../features/landing/LandingPage').then(({ LandingPage }) => ({ default: LandingPage }))
+);
 const LoginPage = lazy(() =>
   import('../features/auth/LoginPage').then(({ LoginPage }) => ({ default: LoginPage }))
 );
@@ -18,11 +23,6 @@ const RegulationsPage = lazy(() =>
 const TeamBuilderPage = lazy(() =>
   import('../features/team-builder/TeamBuilderPage').then(({ TeamBuilderPage }) => ({
     default: TeamBuilderPage,
-  }))
-);
-const SpeedTiersPage = lazy(() =>
-  import('../features/speed-tiers/SpeedTiersPage').then(({ SpeedTiersPage }) => ({
-    default: SpeedTiersPage,
   }))
 );
 const TournamentsPage = lazy(() =>
@@ -45,17 +45,7 @@ const AmigosPage = lazy(() =>
 );
 
 const PageSuspense: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Suspense
-    fallback={
-      <div
-        role="status"
-        aria-live="polite"
-        className="flex min-h-[40vh] items-center justify-center text-sm text-slate-400"
-      >
-        Carregando página...
-      </div>
-    }
-  >
+  <Suspense fallback={<LoadingSkeleton variant="page" />}>
     {children}
   </Suspense>
 );
@@ -69,7 +59,24 @@ export const AppRouter: React.FC = () => {
 
   return (
     <HashRouter>
+      <ToastContainer />
       <Routes>
+        <Route
+          path="/"
+          element={
+            <PageSuspense>
+              <LandingPage />
+            </PageSuspense>
+          }
+        />
+        <Route
+          path="/sobre"
+          element={
+            <PageSuspense>
+              <LandingPage allowAuthenticatedView />
+            </PageSuspense>
+          }
+        />
         <Route
           path="/login"
           element={
@@ -85,7 +92,6 @@ export const AppRouter: React.FC = () => {
             </ProtectedRoute>
           }
         >
-          <Route path="/" element={<Navigate to="/regulacoes" replace />} />
           <Route
             path="/regulacoes"
             element={
@@ -112,11 +118,7 @@ export const AppRouter: React.FC = () => {
           />
           <Route
             path="/speed-tiers"
-            element={
-              <PageSuspense>
-                <SpeedTiersPage />
-              </PageSuspense>
-            }
+            element={<Navigate to="/team-builder" replace />}
           />
           <Route
             path="/campeonatos"
@@ -151,7 +153,7 @@ export const AppRouter: React.FC = () => {
             }
           />
         </Route>
-        <Route path="*" element={<Navigate to="/regulacoes" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>
   );

@@ -9,13 +9,14 @@ import {
   UserCircle2,
   LogOut,
   KeyRound,
-  Gauge,
+  Sparkles,
 } from 'lucide-react';
 import { useRegulationsStore } from '../store/useRegulationsStore';
 import { useTeamsStore } from '../store/useTeamsStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useSocialStore } from '../store/useSocialStore';
 import { useTournamentsStore } from '../store/useTournamentsStore';
+import { useToastStore } from '../store/useToastStore';
 import { ChangePasswordModal } from '../features/auth/ChangePasswordModal';
 import { AsyncStateNotice } from '../components/feedback/AsyncStateNotice';
 
@@ -31,6 +32,7 @@ export const Layout: React.FC = () => {
     pendingTournamentIds,
     pendingTournamentDeleteIds,
   } = useTournamentsStore();
+  const pushToast = useToastStore((s) => s.pushToast);
   const navigate = useNavigate();
 
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
@@ -95,37 +97,47 @@ export const Layout: React.FC = () => {
 
   const handleLogout = () => {
     logout();
-    navigate('/login', { replace: true });
+    pushToast({
+      variant: 'info',
+      title: 'Sessão encerrada',
+      description: 'Você saiu da sua conta com segurança.',
+    });
+    navigate('/', { replace: true });
   };
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+    `flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
       isActive
-        ? 'bg-indigo-600 text-white shadow-sm'
+        ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
         : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
     }`;
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/90 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+    <div className="h-screen overflow-hidden flex flex-col bg-[#060913] text-slate-100">
+      <header className="shrink-0 z-30 border-b border-slate-800/90 bg-[#0B1120]/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="shrink-0">
             <NavLink
               to="/regulacoes"
               aria-label="Ir para a página inicial"
-              className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className="flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 group"
             >
-              <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center font-display font-extrabold text-white shadow-md shadow-indigo-600/25 group-hover:scale-105 transition-transform">
                 GLS
               </div>
               <div className="hidden md:block">
-                <h1 className="font-bold text-base leading-tight text-white">GLS</h1>
+                <h1 className="font-display font-extrabold text-base leading-tight text-white">
+                  GLS
+                </h1>
                 <p className="text-[11px] text-slate-400">Gerenciador de Ligas Simplificado</p>
               </div>
             </NavLink>
           </div>
 
-          <nav className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto" aria-label="Navegação principal">
+          <nav
+            className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto"
+            aria-label="Navegação principal"
+          >
             <NavLink to="/regulacoes" className={linkClass}>
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>Regulações</span>
@@ -138,10 +150,6 @@ export const Layout: React.FC = () => {
               <Users className="w-4 h-4 shrink-0" />
               <span>Equipes</span>
             </NavLink>
-            <NavLink to="/speed-tiers" className={linkClass}>
-              <Gauge className="w-4 h-4 shrink-0" />
-              <span>Faixas de Velocidade</span>
-            </NavLink>
             <NavLink to="/campeonatos" className={linkClass}>
               <Trophy className="w-4 h-4 shrink-0" />
               <span>Campeonatos</span>
@@ -150,7 +158,7 @@ export const Layout: React.FC = () => {
               <MessageSquare className="w-4 h-4 shrink-0" />
               <span>Amigos</span>
               {socialBadgeCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-4">
+                <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-4 tabular-nums">
                   {socialBadgeCount}
                 </span>
               )}
@@ -158,19 +166,27 @@ export const Layout: React.FC = () => {
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden xl:flex items-center gap-2 text-xs bg-slate-800/80 border border-slate-700 px-3 py-1.5 rounded-full max-w-[200px] truncate">
-              <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
+            <div className="hidden xl:flex items-center gap-2 text-xs bg-[#060913]/90 border border-slate-800 px-3 py-1.5 rounded-full max-w-[200px] truncate">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
               <span className="font-semibold text-white truncate">
                 {activeRegulation ? activeRegulation.name : 'Sem regulação'}
               </span>
             </div>
 
             {session && (
-              <div className="flex items-center gap-1.5 bg-slate-950/90 border border-slate-800 pl-2.5 pr-1.5 py-1 rounded-xl">
+              <div className="flex items-center gap-1.5 bg-[#060913]/90 border border-slate-800 pl-2.5 pr-1.5 py-1 rounded-xl">
                 <UserCircle2 className="w-4 h-4 text-indigo-400 shrink-0" />
                 <span className="text-xs font-semibold text-slate-100 max-w-[100px] truncate">
                   {session.username}
                 </span>
+
+                <NavLink
+                  to="/sobre"
+                  title="Apresentação da plataforma"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-slate-800 transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                </NavLink>
 
                 <button
                   type="button"
@@ -185,7 +201,7 @@ export const Layout: React.FC = () => {
                   type="button"
                   onClick={handleLogout}
                   title="Sair da conta"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-xs font-medium text-slate-200 hover:text-rose-200 transition-colors"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-rose-950 text-xs font-medium text-slate-200 hover:text-rose-200 transition-colors"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span className="hidden md:inline">Sair</span>
@@ -196,7 +212,7 @@ export const Layout: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-4 sm:px-6 py-3 flex flex-col overflow-hidden">
         {syncError ? (
           <div className="mb-5">
             <AsyncStateNotice

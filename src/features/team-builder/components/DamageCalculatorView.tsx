@@ -44,6 +44,7 @@ import {
   getOfficialSpriteUrl,
 } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
+import { useToastStore } from '../../../store/useToastStore';
 
 interface DamageCalculatorViewProps {
   activeTeam: CompetitiveTeam;
@@ -171,6 +172,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
   const [customMoveInput, setCustomMoveInput] = useState('');
   const [selectedCustomMove, setSelectedCustomMove] = useState<string | null>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const pushToast = useToastStore((s) => s.pushToast);
 
   const selectedMember = useMemo(
     () =>
@@ -1277,6 +1279,11 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       onClick={async () => {
                         await navigator.clipboard.writeText(res.summaryText);
                         setCopiedIndex(idx);
+                        pushToast({
+                          variant: 'success',
+                          title: 'Cálculo copiado',
+                          description: 'Resumo no formato Showdown copiado para a área de transferência.',
+                        });
                         window.setTimeout(() => setCopiedIndex(null), 1800);
                       }}
                       title="Copiar linha de resultado no formato Showdown"

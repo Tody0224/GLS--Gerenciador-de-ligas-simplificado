@@ -5,5 +5,49 @@
 @layer base {
   body {
     font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #060913;
+    color: #f1f5f9;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+  }
+
+  /* Custom subtle scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #060913;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+}
+
+@layer utilities {
+  .arena-grid-bg {
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.16), transparent 55%),
+      linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+    background-size: 100% 100%, 36px 36px, 36px 36px;
+  }
+
+  .gls-panel {
+    @apply rounded-2xl bg-[#0B1120]/90 border border-slate-800/90 shadow-card-subtle backdrop-blur-sm;
+  }
+
+  .gls-card {
+    @apply rounded-xl bg-[#111827]/90 border border-slate-800/80 transition-all duration-200;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }

@@ -165,6 +165,7 @@ interface TournamentsState {
     activePokemonIds: number[]
   ) => Promise<ActionResult>;
   updateTournamentRegulation: (regulation: Regulation) => void;
+  refreshTournamentRegulationSnapshot: (tournamentId: string, regulation: Regulation) => void;
   createTournament: (params: CreateTournamentParams) => Tournament;
   updateTournamentConfig: (
     tournamentId: string,
@@ -284,11 +285,16 @@ export const useTournamentsStore = create<TournamentsState>()(
       },
 
       updateTournamentRegulation: (regulation) => {
+        const canRefresh = (tournament: Tournament) =>
+          tournament.regulationSnapshot.id === regulation.id &&
+          (tournament.format !== 'snake_draft' ||
+            tournament.draft?.status === 'not_started') &&
+          (tournament.format !== 'pokemon_auction' ||
+            tournament.pokemonAuction?.status === 'not_started');
+
         set((state) => ({
           tournaments: state.tournaments.map((tournament) =>
-            tournament.regulationSnapshot.id === regulation.id &&
-            (tournament.format !== 'snake_draft' ||
-              tournament.draft?.status === 'not_started')
+            canRefresh(tournament)
               ? {
                   ...tournament,
                   regulationSnapshot: cloneRegulationSnapshot(regulation),
@@ -299,13 +305,27 @@ export const useTournamentsStore = create<TournamentsState>()(
         }));
 
         get()
-          .tournaments.filter(
-            (tournament) =>
-              tournament.regulationSnapshot.id === regulation.id &&
-              (tournament.format !== 'snake_draft' ||
-                tournament.draft?.status === 'not_started')
-          )
+          .tournaments.filter(canRefresh)
           .forEach((tournament) => queueTournamentUpsert(tournament));
+      },
+
+      refreshTournamentRegulationSnapshot: (tournamentId, regulation) => {
+        set((state) => ({
+          tournaments: state.tournaments.map((tournament) =>
+            tournament.id === tournamentId
+              ? {
+                  ...tournament,
+                  regulationSnapshot: cloneRegulationSnapshot(regulation),
+                  updatedAt: new Date().toISOString(),
+                }
+              : tournament
+          ),
+        }));
+
+        const updated = get().tournaments.find((t) => t.id === tournamentId);
+        if (updated) {
+          queueTournamentUpsert(updated);
+        }
       },
 
       createTournament: ({

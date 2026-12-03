@@ -161,7 +161,7 @@ export const TournamentsPage: React.FC = () => {
     return (
       <div
         key={tournament.id}
-        className="rounded-2xl bg-slate-900 border border-slate-800 hover:border-slate-700 p-5 flex flex-col justify-between gap-4 transition-all"
+        className="w-full md:w-[calc(50%-0.5rem)] max-w-xl rounded-2xl bg-slate-900 border border-slate-800 hover:border-slate-700 p-5 flex flex-col justify-between gap-4 transition-all"
       >
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-3">
@@ -317,8 +317,8 @@ export const TournamentsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
+      <div className="shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
             <Trophy className="w-6 h-6 text-indigo-400" />
@@ -339,6 +339,7 @@ export const TournamentsPage: React.FC = () => {
         </button>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5">
         <form
           onSubmit={handleJoinByCode}
@@ -396,7 +397,7 @@ export const TournamentsPage: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="flex flex-wrap justify-center gap-4">
             {organizedTournaments.map((t) => renderTournamentCard(t, true))}
           </div>
         )}
@@ -412,11 +413,13 @@ export const TournamentsPage: React.FC = () => {
             Nenhum campeonato externo inscrito no momento. Cole um link ou código de convite acima para participar.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="flex flex-wrap justify-center gap-4">
             {participatingTournaments.map((t) => renderTournamentCard(t, false))}
           </div>
         )}
       </section>
+
+      </div>
 
       <CreateTournamentModal
         isOpen={isCreateOpen}
