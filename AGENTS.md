@@ -23,8 +23,9 @@ Fluxo comum: página em `features/` → store ou serviço → lógica pura em `d
 
 - `npm run dev`: inicia o Vite em `localhost:5173`; `/api` é encaminhado para `localhost:3000`.
 - `npm run build`: executa `tsc` e gera o build Vite em `dist/`.
+- `npm test`: executa os testes de regressão com Vitest.
 - `npm start`: inicia o Express em `localhost:3000` e serve `dist/`; gere o build antes.
-- Não há script de testes configurado no `package.json`. Para mudanças TypeScript, use `npm run build` como verificação mínima.
+- Para mudanças TypeScript, execute `npm test` quando houver cobertura relacionada e `npm run build` como verificação mínima.
 
 ## Convenções e pontos de atenção
 

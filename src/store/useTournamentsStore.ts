@@ -8,7 +8,9 @@ import {
   TopCutSize,
   Tournament,
   TournamentParticipant,
+  TournamentFormat,
 } from '../domain/models/tournament';
+import { SNAKE_DRAFT_PICK_COUNT } from '../domain/calculators/snakeDraft';
 import {
   buildTeamPreview,
   cloneRegulationSnapshot,
@@ -27,6 +29,7 @@ import {
   propagateTopCutMatchResult,
 } from '../domain/calculators/topCutBracket';
 import { validateTeamAgainstRegulation } from '../domain/validators/teamValidator';
+import { isPokemonAllowedInRegulation } from '../domain/validators/regulationValidator';
 import { useAuthStore } from './useAuthStore';
 
 function generateInviteCode(existingCodes: Set<string>): string {
@@ -53,24 +56,25 @@ export function extractInviteCode(rawInput: string): string {
 }
 
 async function pushTournamentToServer(tournament: Tournament): Promise<void> {
-  try {
-    await fetch(`/api/tournaments/${tournament.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tournament }),
-    });
-  } catch {
-    // fallback local
+  const response = await fetch(`/api/tournaments/${tournament.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tournament }),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
   }
 }
 
 async function deleteTournamentFromServer(tournamentId: string): Promise<void> {
-  try {
-    await fetch(`/api/tournaments/${tournamentId}`, { method: 'DELETE' });
-  } catch {
-    // fallback local
+  const response = await fetch(`/api/tournaments/${tournamentId}`, { method: 'DELETE' });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
   }
 }
+
+const tournamentSyncVersions = new Map<string, number>();
+const tournamentSyncWorkers = new Map<string, Promise<void>>();
 
 interface ActionResult {
   ok: boolean;
@@ -86,6 +90,7 @@ interface CreateTournamentParams {
   logoUrl?: string | null;
   maxParticipants: number;
   regulation: Regulation;
+  format?: TournamentFormat;
   seriesFormat: SeriesFormat;
   topCutSize?: TopCutSize;
   totalSwissRounds?: number;
@@ -94,7 +99,18 @@ interface CreateTournamentParams {
 interface TournamentsState {
   tournaments: Tournament[];
   isSyncing: boolean;
+  syncError: string | null;
+  pendingTournamentIds: string[];
+  pendingTournamentDeleteIds: string[];
   syncTournamentsFromServer: () => Promise<void>;
+  startSnakeDraft: (
+    tournamentId: string,
+    eligiblePokemonIds: number[]
+  ) => Promise<ActionResult>;
+  submitSnakeDraftPick: (
+    tournamentId: string,
+    pokemonId: number
+  ) => Promise<ActionResult>;
   updateTournamentRegulation: (regulation: Regulation) => void;
   createTournament: (params: CreateTournamentParams) => Tournament;
   updateTournamentConfig: (
@@ -138,33 +154,84 @@ export const useTournamentsStore = create<TournamentsState>()(
     (set, get) => ({
       tournaments: [],
       isSyncing: false,
+      syncError: null,
+      pendingTournamentIds: [],
+      pendingTournamentDeleteIds: [],
 
       syncTournamentsFromServer: async () => {
+        if (get().isSyncing) return;
         set({ isSyncing: true });
         try {
           const res = await fetch('/api/tournaments', { cache: 'no-store' });
-          const data = await res.json();
-          if (data.ok && Array.isArray(data.tournaments)) {
-            set((state) => {
-              const serverIds = new Set(data.tournaments.map((t: Tournament) => t.id));
-              const localOnly = state.tournaments.filter((t) => !serverIds.has(t.id));
-              for (const localT of localOnly) {
-                void pushTournamentToServer(localT);
-              }
-              return { tournaments: [...data.tournaments, ...localOnly], isSyncing: false };
-            });
-            return;
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
           }
+
+          const data = (await res.json()) as {
+            ok?: boolean;
+            tournaments?: Tournament[];
+          };
+          if (!data.ok || !Array.isArray(data.tournaments)) {
+            throw new Error('Resposta inválida do servidor.');
+          }
+
+          const current = get();
+          const serverTournaments = data.tournaments;
+          const serverIds = new Set(serverTournaments.map((tournament) => tournament.id));
+          const localById = new Map(current.tournaments.map((tournament) => [tournament.id, tournament]));
+          const pendingIds = new Set(current.pendingTournamentIds);
+          const pendingDeleteIds = new Set(current.pendingTournamentDeleteIds);
+          const localOnly = current.tournaments.filter(
+            (tournament) => !serverIds.has(tournament.id) && !pendingDeleteIds.has(tournament.id)
+          );
+          const mergedTournaments = [
+            ...serverTournaments
+              .filter((tournament) => !pendingDeleteIds.has(tournament.id))
+              .map((tournament) =>
+                pendingIds.has(tournament.id)
+                  ? localById.get(tournament.id) ?? tournament
+                  : tournament
+              ),
+            ...localOnly,
+          ];
+
+          set((state) => ({
+            tournaments: mergedTournaments,
+            pendingTournamentIds: Array.from(
+              new Set([...state.pendingTournamentIds, ...localOnly.map((tournament) => tournament.id)])
+            ),
+          }));
+
+          const latest = get();
+          const pendingSyncIds = new Set([
+            ...latest.pendingTournamentIds,
+            ...latest.pendingTournamentDeleteIds,
+          ]);
+          await Promise.all(Array.from(pendingSyncIds, syncQueuedTournament));
+
+          const settled = get();
+          set({
+            isSyncing: false,
+            syncError:
+              settled.pendingTournamentIds.length || settled.pendingTournamentDeleteIds.length
+                ? settled.syncError
+                : null,
+          });
         } catch {
-          // fallback local
+          set({
+            isSyncing: false,
+            syncError:
+              'Não foi possível sincronizar os campeonatos. Os dados locais foram mantidos; tente novamente.',
+          });
         }
-        set({ isSyncing: false });
       },
 
       updateTournamentRegulation: (regulation) => {
         set((state) => ({
           tournaments: state.tournaments.map((tournament) =>
-            tournament.regulationSnapshot.id === regulation.id
+            tournament.regulationSnapshot.id === regulation.id &&
+            (tournament.format !== 'snake_draft' ||
+              tournament.draft?.status === 'not_started')
               ? {
                   ...tournament,
                   regulationSnapshot: cloneRegulationSnapshot(regulation),
@@ -176,9 +243,12 @@ export const useTournamentsStore = create<TournamentsState>()(
 
         get()
           .tournaments.filter(
-            (tournament) => tournament.regulationSnapshot.id === regulation.id
+            (tournament) =>
+              tournament.regulationSnapshot.id === regulation.id &&
+              (tournament.format !== 'snake_draft' ||
+                tournament.draft?.status === 'not_started')
           )
-          .forEach((tournament) => void pushTournamentToServer(tournament));
+          .forEach((tournament) => queueTournamentUpsert(tournament));
       },
 
       createTournament: ({
@@ -187,6 +257,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         logoUrl,
         maxParticipants,
         regulation,
+        format = 'standard',
         seriesFormat,
         topCutSize,
         totalSwissRounds,
@@ -204,6 +275,21 @@ export const useTournamentsStore = create<TournamentsState>()(
           id: crypto.randomUUID(),
           name: name.trim(),
           description: description.trim(),
+          format,
+          draft:
+            format === 'snake_draft'
+              ? {
+                  status: 'not_started',
+                  pickCount: SNAKE_DRAFT_PICK_COUNT,
+                  currentRound: 1,
+                  participantOrder: [],
+                  eligiblePokemonIds: [],
+                  picksByParticipant: {},
+                  currentRoundAcceptedUserIds: [],
+                  currentRoundSubmittedUserIds: [],
+                  currentRoundSubmissions: {},
+                }
+              : undefined,
           logoUrl: logoUrl ?? null,
           maxParticipants: safeMaxPlayers,
           organizerUserId: session?.userId ?? 'unknown',
@@ -225,7 +311,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         set((state) => ({
           tournaments: [newTournament, ...state.tournaments],
         }));
-        void pushTournamentToServer(newTournament);
+        queueTournamentUpsert(newTournament);
 
         return newTournament;
       },
@@ -233,7 +319,13 @@ export const useTournamentsStore = create<TournamentsState>()(
       updateTournamentConfig: (tournamentId, patch) => {
         set((state) => ({
           tournaments: state.tournaments.map((t) => {
-            if (t.id !== tournamentId || t.status !== 'inscricoes_abertas') return t;
+            if (
+              t.id !== tournamentId ||
+              t.status !== 'inscricoes_abertas' ||
+              (t.format === 'snake_draft' && t.draft?.status !== 'not_started')
+            ) {
+              return t;
+            }
             return {
               ...t,
               ...patch,
@@ -242,14 +334,14 @@ export const useTournamentsStore = create<TournamentsState>()(
           }),
         }));
         const latest = get().tournaments.find((t) => t.id === tournamentId);
-        if (latest) void pushTournamentToServer(latest);
+        if (latest) queueTournamentUpsert(latest);
       },
 
       deleteTournament: (tournamentId) => {
         set((state) => ({
           tournaments: state.tournaments.filter((t) => t.id !== tournamentId),
         }));
-        void deleteTournamentFromServer(tournamentId);
+        queueTournamentDelete(tournamentId);
       },
 
       joinTournament: (rawInviteCode, optionalTeam = null) => {
@@ -267,7 +359,11 @@ export const useTournamentsStore = create<TournamentsState>()(
           return { ok: false, error: 'Código ou link de convite não encontrado.' };
         }
 
-        if (tournament.status !== 'inscricoes_abertas') {
+        if (
+          tournament.status !== 'inscricoes_abertas' ||
+          (tournament.format === 'snake_draft' &&
+            tournament.draft?.status !== 'not_started')
+        ) {
           return {
             ok: false,
             error: 'As inscrições para este campeonato já foram encerradas.',
@@ -286,6 +382,13 @@ export const useTournamentsStore = create<TournamentsState>()(
           return {
             ok: true,
             tournamentId: tournament.id,
+          };
+        }
+
+        if (tournament.format === 'snake_draft' && optionalTeam) {
+          return {
+            ok: false,
+            error: 'Neste campeonato, a equipe é montada após a conclusão do draft.',
           };
         }
 
@@ -344,7 +447,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         }));
 
         const latest = get().tournaments.find((t) => t.id === tournament.id);
-        if (latest) void pushTournamentToServer(latest);
+        if (latest) queueTournamentUpsert(latest);
         return { ok: true, tournamentId: tournament.id };
       },
 
@@ -370,6 +473,16 @@ export const useTournamentsStore = create<TournamentsState>()(
           };
         }
 
+        if (
+          tournament.format === 'snake_draft' &&
+          tournament.draft?.status !== 'completed'
+        ) {
+          return {
+            ok: false,
+            error: 'A equipe só pode ser enviada após a conclusão do draft.',
+          };
+        }
+
         const participantExists = tournament.participants.some(
           (p) => p.userId === session.userId
         );
@@ -386,6 +499,27 @@ export const useTournamentsStore = create<TournamentsState>()(
             ok: false,
             error: 'Selecione uma equipe com pelo menos 1 Pokémon cadastrado.',
           };
+        }
+
+        if (tournament.format === 'snake_draft') {
+          const draftedPokemonIds =
+            tournament.draft?.picksByParticipant[session.userId] ?? [];
+          if (activeMembersCount !== tournament.draft?.pickCount) {
+            return {
+              ok: false,
+              error: `A equipe do draft deve conter ${tournament.draft?.pickCount ?? SNAKE_DRAFT_PICK_COUNT} Pokémon.`,
+            };
+          }
+          if (
+            team.members.some(
+              (member) => member && !draftedPokemonIds.includes(member.pokemonId)
+            )
+          ) {
+            return {
+              ok: false,
+              error: 'Use somente Pokémon que você conquistou no draft.',
+            };
+          }
         }
 
         const issues = validateTeamAgainstRegulation(team, tournament.regulationSnapshot);
@@ -419,7 +553,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         }));
 
         const latest = get().tournaments.find((t) => t.id === tournamentId);
-        if (latest) void pushTournamentToServer(latest);
+        if (latest) queueTournamentUpsert(latest);
         return { ok: true, tournamentId };
       },
 
@@ -429,7 +563,13 @@ export const useTournamentsStore = create<TournamentsState>()(
 
         set((state) => ({
           tournaments: state.tournaments.map((t) => {
-            if (t.id !== tournamentId || t.status !== 'inscricoes_abertas') return t;
+            if (
+              t.id !== tournamentId ||
+              t.status !== 'inscricoes_abertas' ||
+              (t.format === 'snake_draft' && t.draft?.status !== 'not_started')
+            ) {
+              return t;
+            }
             return {
               ...t,
               participants: t.participants.filter((p) => p.userId !== session.userId),
@@ -438,7 +578,7 @@ export const useTournamentsStore = create<TournamentsState>()(
           }),
         }));
         const latest = get().tournaments.find((t) => t.id === tournamentId);
-        if (latest) void pushTournamentToServer(latest);
+        if (latest) queueTournamentUpsert(latest);
       },
 
       startSwissPhase: (tournamentId, options) => {
@@ -449,6 +589,16 @@ export const useTournamentsStore = create<TournamentsState>()(
 
         if (tournament.status !== 'inscricoes_abertas') {
           return { ok: false, error: 'Este campeonato já foi iniciado.' };
+        }
+
+        if (
+          tournament.format === 'snake_draft' &&
+          tournament.draft?.status !== 'completed'
+        ) {
+          return {
+            ok: false,
+            error: 'Conclua o draft antes de iniciar a fase suíça.',
+          };
         }
 
         const readyParticipants = tournament.participants.filter(hasParticipantSubmittedTeam);
@@ -517,8 +667,128 @@ export const useTournamentsStore = create<TournamentsState>()(
         }));
 
         const latest = get().tournaments.find((t) => t.id === tournament.id);
-        if (latest) void pushTournamentToServer(latest);
+        if (latest) queueTournamentUpsert(latest);
         return { ok: true };
+      },
+
+      startSnakeDraft: async (tournamentId, eligiblePokemonIds) => {
+        const session = useAuthStore.getState().session;
+        const tournament = get().tournaments.find((item) => item.id === tournamentId);
+        if (!tournament) {
+          return { ok: false, error: 'Campeonato não encontrado.' };
+        }
+        if (!session || session.userId !== tournament.organizerUserId) {
+          return { ok: false, error: 'Somente o organizador pode iniciar o draft.' };
+        }
+        if (tournament.format !== 'snake_draft' || !tournament.draft) {
+          return { ok: false, error: 'Este campeonato não usa o formato Draft Snake.' };
+        }
+        if (
+          tournament.status !== 'inscricoes_abertas' ||
+          tournament.draft.status !== 'not_started'
+        ) {
+          return { ok: false, error: 'O draft já foi iniciado ou não pode ser iniciado.' };
+        }
+        if (tournament.participants.length < 2) {
+          return {
+            ok: false,
+            error: 'São necessários pelo menos 2 participantes para iniciar o draft.',
+          };
+        }
+
+        const allowedPokemonIds = Array.from(
+          new Set(
+            eligiblePokemonIds.filter((pokemonId) =>
+              isPokemonAllowedInRegulation(pokemonId, tournament.regulationSnapshot)
+            )
+          )
+        );
+        if (allowedPokemonIds.length < tournament.participants.length * SNAKE_DRAFT_PICK_COUNT) {
+          return {
+            ok: false,
+            error: 'A regulação não possui Pokémon suficientes para todos os picks.',
+          };
+        }
+
+        try {
+          const response = await fetch(`/api/tournaments/${tournamentId}/start-draft`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              organizerUserId: session.userId,
+              eligiblePokemonIds: allowedPokemonIds,
+            }),
+          });
+          const data = (await response.json()) as {
+            ok?: boolean;
+            error?: string;
+            tournament?: Tournament;
+          };
+          if (!response.ok || !data.ok || !data.tournament) {
+            return {
+              ok: false,
+              error: data.error ?? 'Não foi possível iniciar o Draft Snake.',
+            };
+          }
+          const updatedTournament = data.tournament;
+          set((state) => ({
+            tournaments: state.tournaments.map((item) =>
+              item.id === tournamentId ? updatedTournament : item
+            ),
+          }));
+          return { ok: true, tournamentId };
+        } catch {
+          return {
+            ok: false,
+            error: 'Não foi possível iniciar o draft. Verifique a conexão e tente novamente.',
+          };
+        }
+      },
+
+      submitSnakeDraftPick: async (tournamentId, pokemonId) => {
+        const session = useAuthStore.getState().session;
+        const tournament = get().tournaments.find((item) => item.id === tournamentId);
+        if (!session) {
+          return { ok: false, error: 'Entre na sua conta para enviar um pick.' };
+        }
+        if (!tournament || tournament.format !== 'snake_draft') {
+          return { ok: false, error: 'Campeonato Draft Snake não encontrado.' };
+        }
+        if (!tournament.participants.some((participant) => participant.userId === session.userId)) {
+          return { ok: false, error: 'Você não está inscrito neste draft.' };
+        }
+
+        try {
+          const response = await fetch(`/api/tournaments/${tournamentId}/draft-pick`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: session.userId, pokemonId }),
+          });
+          const data = (await response.json()) as {
+            ok?: boolean;
+            error?: string;
+            tournament?: Tournament;
+          };
+          if (!response.ok || !data.ok || !data.tournament) {
+            return {
+              ok: false,
+              error: data.error ?? 'Não foi possível registrar seu pick do draft.',
+            };
+          }
+          const updatedTournament = data.tournament;
+          set((state) => ({
+            tournaments: state.tournaments.map((item) =>
+              item.id === tournamentId ? updatedTournament : item
+            ),
+          }));
+          return { ok: true, tournamentId };
+        } catch {
+          return {
+            ok: false,
+            error:
+              'Não foi possível enviar seu pick. Verifique a conexão e tente novamente.',
+          };
+        }
       },
 
       submitSwissMatchResult: (tournamentId, matchId, scoreA, scoreB) => {
@@ -585,7 +855,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         }));
 
         const latest = get().tournaments.find((t) => t.id === tournament.id);
-        if (latest) void pushTournamentToServer(latest);
+        if (latest) queueTournamentUpsert(latest);
         return { ok: true };
       },
 
@@ -640,7 +910,7 @@ export const useTournamentsStore = create<TournamentsState>()(
           }));
 
           const latest = get().tournaments.find((t) => t.id === tournament.id);
-          if (latest) void pushTournamentToServer(latest);
+          if (latest) queueTournamentUpsert(latest);
           return { ok: true };
         }
 
@@ -668,7 +938,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         }));
 
         const latest = get().tournaments.find((t) => t.id === tournament.id);
-        if (latest) void pushTournamentToServer(latest);
+        if (latest) queueTournamentUpsert(latest);
         return { ok: true };
       },
 
@@ -727,13 +997,106 @@ export const useTournamentsStore = create<TournamentsState>()(
         }));
 
         const latest = get().tournaments.find((t) => t.id === tournament.id);
-        if (latest) void pushTournamentToServer(latest);
+        if (latest) queueTournamentUpsert(latest);
         return { ok: true };
       },
     }),
     {
       name: 'poke-builder-tournaments-v1',
-      partialize: (state) => ({ tournaments: state.tournaments }),
+      partialize: (state) => ({
+        tournaments: state.tournaments,
+        pendingTournamentIds: state.pendingTournamentIds,
+        pendingTournamentDeleteIds: state.pendingTournamentDeleteIds,
+      }),
     }
   )
 );
+
+function queueTournamentUpsert(tournament: Tournament): void {
+  incrementTournamentSyncVersion(tournament.id);
+  useTournamentsStore.setState((state) => ({
+    pendingTournamentDeleteIds: state.pendingTournamentDeleteIds.filter(
+      (id) => id !== tournament.id
+    ),
+    pendingTournamentIds: Array.from(new Set([...state.pendingTournamentIds, tournament.id])),
+  }));
+  void syncQueuedTournament(tournament.id);
+}
+
+function queueTournamentDelete(tournamentId: string): void {
+  incrementTournamentSyncVersion(tournamentId);
+  useTournamentsStore.setState((state) => ({
+    pendingTournamentIds: state.pendingTournamentIds.filter((id) => id !== tournamentId),
+    pendingTournamentDeleteIds: Array.from(
+      new Set([...state.pendingTournamentDeleteIds, tournamentId])
+    ),
+  }));
+  void syncQueuedTournament(tournamentId);
+}
+
+function incrementTournamentSyncVersion(tournamentId: string): void {
+  tournamentSyncVersions.set(
+    tournamentId,
+    (tournamentSyncVersions.get(tournamentId) ?? 0) + 1
+  );
+}
+
+function syncQueuedTournament(tournamentId: string): Promise<void> {
+  const activeWorker = tournamentSyncWorkers.get(tournamentId);
+  if (activeWorker) return activeWorker;
+
+  const worker = processQueuedTournamentChanges(tournamentId);
+  tournamentSyncWorkers.set(tournamentId, worker);
+  const cleanUp = () => {
+    if (tournamentSyncWorkers.get(tournamentId) === worker) {
+      tournamentSyncWorkers.delete(tournamentId);
+    }
+  };
+  void worker.then(cleanUp, cleanUp);
+  return worker;
+}
+
+async function processQueuedTournamentChanges(tournamentId: string): Promise<void> {
+  while (true) {
+    const state = useTournamentsStore.getState();
+    const requestVersion = tournamentSyncVersions.get(tournamentId) ?? 0;
+    const isDeletePending = state.pendingTournamentDeleteIds.includes(tournamentId);
+
+    try {
+      if (isDeletePending) {
+        await deleteTournamentFromServer(tournamentId);
+      } else {
+        const tournament = state.tournaments.find((item) => item.id === tournamentId);
+        if (!tournament || !state.pendingTournamentIds.includes(tournamentId)) return;
+        await pushTournamentToServer(tournament);
+      }
+    } catch {
+      useTournamentsStore.setState({
+        syncError: isDeletePending
+          ? 'Não foi possível excluir o campeonato no servidor. A exclusão será reenviada quando a conexão voltar.'
+          : 'Não foi possível enviar as alterações do campeonato ao servidor. Elas serão reenviadas quando a conexão voltar.',
+      });
+      return;
+    }
+
+    if ((tournamentSyncVersions.get(tournamentId) ?? 0) !== requestVersion) continue;
+
+    useTournamentsStore.setState((current) => {
+      const pendingTournamentIds = current.pendingTournamentIds.filter(
+        (id) => id !== tournamentId
+      );
+      const pendingTournamentDeleteIds = current.pendingTournamentDeleteIds.filter(
+        (id) => id !== tournamentId
+      );
+      return {
+        pendingTournamentIds,
+        pendingTournamentDeleteIds,
+        syncError:
+          pendingTournamentIds.length || pendingTournamentDeleteIds.length
+            ? current.syncError
+            : null,
+      };
+    });
+    return;
+  }
+}

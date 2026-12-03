@@ -1102,20 +1102,341 @@ app.delete('/api/messages/:userId/:friendUserId', async (req, res) => {
 // ==========================================
 // CAMPEONATOS (SINCRONIZAÇÃO DE CONVITES E PARTIDAS)
 // ==========================================
+function isPokemonAllowedInTournamentRegulation(pokemonId, regulation) {
+  if (regulation?.ruleType === 'only_selected') {
+    return Array.isArray(regulation.allowedPokemonIds) &&
+      regulation.allowedPokemonIds.includes(pokemonId);
+  }
+  return !Array.isArray(regulation?.bannedPokemonIds) ||
+    !regulation.bannedPokemonIds.includes(pokemonId);
+}
+
+function toPublicTournament(tournament) {
+  if (tournament.format !== 'snake_draft' || !tournament.draft) {
+    return tournament;
+  }
+  return {
+    ...tournament,
+    draft: {
+      ...tournament.draft,
+      currentRoundSubmissions: {},
+    },
+  };
+}
+
+function startTournamentSnakeDraft(tournament, organizerUserId, eligiblePokemonIds) {
+  if (tournament.format !== 'snake_draft' || !tournament.draft) {
+    return { ok: false, status: 400, error: 'Este campeonato não usa Draft Snake.' };
+  }
+  if (tournament.organizerUserId !== organizerUserId) {
+    return { ok: false, status: 403, error: 'Somente o organizador pode iniciar o draft.' };
+  }
+  if (
+    tournament.status !== 'inscricoes_abertas' ||
+    tournament.draft.status !== 'not_started'
+  ) {
+    return { ok: false, status: 409, error: 'O draft já foi iniciado ou não pode ser iniciado.' };
+  }
+  if (!Array.isArray(tournament.participants) || tournament.participants.length < 2) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'São necessários pelo menos 2 participantes para iniciar o draft.',
+    };
+  }
+  if (
+    !Array.isArray(eligiblePokemonIds) ||
+    eligiblePokemonIds.some(
+      (pokemonId) =>
+        !Number.isInteger(pokemonId) ||
+        pokemonId < 1 ||
+        !isPokemonAllowedInTournamentRegulation(
+          pokemonId,
+          tournament.regulationSnapshot
+        )
+    )
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'A lista de Pokémon contém escolhas inválidas para a regulação.',
+    };
+  }
+
+  const eligibleIds = [...new Set(eligiblePokemonIds)];
+  const pickCount = 6;
+  if (eligibleIds.length < tournament.participants.length * pickCount) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'A regulação não possui Pokémon suficientes para todos os picks.',
+    };
+  }
+
+  const participantOrder = tournament.participants.map((participant) => participant.userId);
+  for (let index = participantOrder.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [participantOrder[index], participantOrder[randomIndex]] = [
+      participantOrder[randomIndex],
+      participantOrder[index],
+    ];
+  }
+
+  tournament.draft = {
+    status: 'in_progress',
+    pickCount,
+    currentRound: 1,
+    participantOrder,
+    eligiblePokemonIds: eligibleIds,
+    picksByParticipant: Object.fromEntries(
+      participantOrder.map((userId) => [userId, []])
+    ),
+    currentRoundAcceptedUserIds: [],
+    currentRoundSubmittedUserIds: [],
+    currentRoundSubmissions: {},
+  };
+  tournament.updatedAt = new Date().toISOString();
+  return { ok: true, tournament };
+}
+
+function resolveTournamentDraftPick(tournament, userId, pokemonId) {
+  const draft = tournament.draft;
+  if (tournament.format !== 'snake_draft' || !draft) {
+    return { ok: false, status: 400, error: 'Este campeonato não usa Draft Snake.' };
+  }
+  if (draft.status !== 'in_progress') {
+    return { ok: false, status: 409, error: 'O draft não está em andamento.' };
+  }
+  if (!tournament.participants.some((participant) => participant.userId === userId)) {
+    return { ok: false, status: 403, error: 'Você não está inscrito neste draft.' };
+  }
+  if (!Number.isInteger(pokemonId) || pokemonId < 1) {
+    return { ok: false, status: 400, error: 'ID de Pokémon inválido.' };
+  }
+
+  const submissions = draft.currentRoundSubmissions ?? {};
+  const existingSubmission = submissions[userId];
+  if (existingSubmission !== undefined) {
+    return existingSubmission === pokemonId
+      ? { ok: true, tournament }
+      : { ok: false, status: 409, error: 'Você já enviou sua escolha desta rodada.' };
+  }
+
+  const picksByParticipant = draft.picksByParticipant ?? {};
+  const userPicks = picksByParticipant[userId] ?? [];
+  if (
+    (draft.currentRoundAcceptedUserIds ?? []).includes(userId) &&
+    userPicks[userPicks.length - 1] === pokemonId
+  ) {
+    return { ok: true, tournament };
+  }
+  if (userPicks.length >= draft.pickCount) {
+    return { ok: false, status: 409, error: 'Você já completou seus picks do draft.' };
+  }
+  if (
+    (draft.currentRoundAcceptedUserIds ?? []).includes(userId) ||
+    !draft.participantOrder.includes(userId)
+  ) {
+    return { ok: false, status: 409, error: 'Seu pick desta rodada já foi confirmado.' };
+  }
+  if (
+    !Array.isArray(draft.eligiblePokemonIds) ||
+    !draft.eligiblePokemonIds.includes(pokemonId) ||
+    !isPokemonAllowedInTournamentRegulation(pokemonId, tournament.regulationSnapshot)
+  ) {
+    return { ok: false, status: 400, error: 'Este Pokémon não está disponível na regulação.' };
+  }
+
+  const takenPokemonIds = new Set(Object.values(picksByParticipant).flat());
+  if (takenPokemonIds.has(pokemonId)) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'Este Pokémon já foi escolhido em uma rodada anterior.',
+    };
+  }
+
+  const nextSubmissions = { ...submissions, [userId]: pokemonId };
+  const acceptedUserIds = draft.currentRoundAcceptedUserIds ?? [];
+  const activeUserIds = draft.participantOrder.filter(
+    (participantId) =>
+      (picksByParticipant[participantId]?.length ?? 0) < draft.pickCount &&
+      !acceptedUserIds.includes(participantId)
+  );
+  draft.currentRoundSubmissions = nextSubmissions;
+  draft.currentRoundSubmittedUserIds = Object.keys(nextSubmissions);
+
+  if (activeUserIds.every((participantId) => nextSubmissions[participantId] !== undefined)) {
+    const nextPicks = Object.fromEntries(
+      Object.entries(picksByParticipant).map(([participantId, picks]) => [
+        participantId,
+        [...picks],
+      ])
+    );
+    const claimedPokemonIds = new Set(takenPokemonIds);
+    const priorityOrder =
+      draft.currentRound % 2 === 0
+        ? [...draft.participantOrder].reverse()
+        : draft.participantOrder;
+
+    for (const participantId of priorityOrder) {
+      if (!activeUserIds.includes(participantId)) continue;
+      const proposedPokemonId = nextSubmissions[participantId];
+      if (proposedPokemonId === undefined || claimedPokemonIds.has(proposedPokemonId)) {
+        continue;
+      }
+      nextPicks[participantId].push(proposedPokemonId);
+      claimedPokemonIds.add(proposedPokemonId);
+    }
+
+    tournament.draft.picksByParticipant = nextPicks;
+    const isDraftComplete = draft.participantOrder.every(
+      (participantId) => (nextPicks[participantId]?.length ?? 0) >= draft.pickCount
+    );
+    const isRoundComplete = draft.participantOrder.every(
+      (participantId) => (nextPicks[participantId]?.length ?? 0) >= draft.currentRound
+    );
+
+    if (isDraftComplete) {
+      draft.status = 'completed';
+      draft.currentRound = draft.pickCount;
+      draft.currentRoundAcceptedUserIds = [...draft.participantOrder];
+      draft.currentRoundSubmittedUserIds = [];
+      draft.currentRoundSubmissions = {};
+    } else if (isRoundComplete) {
+      draft.currentRound += 1;
+      draft.currentRoundAcceptedUserIds = [];
+      draft.currentRoundSubmittedUserIds = [];
+      draft.currentRoundSubmissions = {};
+    } else {
+      draft.currentRoundAcceptedUserIds = draft.participantOrder.filter(
+        (participantId) =>
+          (nextPicks[participantId]?.length ?? 0) >= draft.currentRound
+      );
+      draft.currentRoundSubmittedUserIds = [];
+      draft.currentRoundSubmissions = {};
+    }
+  }
+
+  tournament.updatedAt = new Date().toISOString();
+  return { ok: true, tournament };
+}
+
+async function updateTournamentAtomically(tournamentId, update) {
+  if (pool) {
+    const client = await pool.connect();
+    let transactionStarted = false;
+    try {
+      await client.query('BEGIN');
+      transactionStarted = true;
+      const { rows } = await client.query(
+        'SELECT data FROM gls_tournaments WHERE id = $1 FOR UPDATE',
+        [tournamentId]
+      );
+      if (!rows.length) {
+        await client.query('ROLLBACK');
+        transactionStarted = false;
+        return { ok: false, status: 404, error: 'Campeonato não encontrado.' };
+      }
+
+      const tournament = rows[0].data;
+      const result = update(tournament);
+      if (!result.ok) {
+        await client.query('ROLLBACK');
+        transactionStarted = false;
+        return result;
+      }
+      await client.query(
+        'UPDATE gls_tournaments SET data = $2::jsonb, updated_at = NOW() WHERE id = $1',
+        [tournamentId, JSON.stringify(tournament)]
+      );
+      await client.query('COMMIT');
+      transactionStarted = false;
+      return result;
+    } catch (err) {
+      if (transactionStarted) await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  const db = loadLocalDatabase();
+  const tournament = db.tournaments.find((item) => item.id === tournamentId);
+  if (!tournament) {
+    return { ok: false, status: 404, error: 'Campeonato não encontrado.' };
+  }
+  const result = update(tournament);
+  if (!result.ok) return result;
+  saveLocalDatabase(db);
+  return result;
+}
+
 app.get('/api/tournaments', async (_req, res) => {
   try {
     if (pool) {
       const { rows } = await pool.query(
         'SELECT data FROM gls_tournaments ORDER BY updated_at DESC'
       );
-      return res.json({ ok: true, tournaments: rows.map((r) => r.data) });
+      return res.json({ ok: true, tournaments: rows.map((r) => toPublicTournament(r.data)) });
     }
 
     const db = loadLocalDatabase();
-    return res.json({ ok: true, tournaments: db.tournaments });
+    return res.json({
+      ok: true,
+      tournaments: db.tournaments.map((tournament) => toPublicTournament(tournament)),
+    });
   } catch (err) {
     console.error('Erro em GET /api/tournaments:', err);
     return res.status(500).json({ ok: false, error: 'Erro ao carregar campeonatos.' });
+  }
+});
+
+app.post('/api/tournaments/:id/draft-pick', async (req, res) => {
+  const { id } = req.params;
+  const { userId, pokemonId } = req.body ?? {};
+  if (typeof userId !== 'string' || !userId || !Number.isInteger(pokemonId)) {
+    return res.status(400).json({ ok: false, error: 'Dados do pick inválidos.' });
+  }
+
+  try {
+    const result = await updateTournamentAtomically(id, (tournament) =>
+      resolveTournamentDraftPick(tournament, userId, pokemonId)
+    );
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({
+        ok: false,
+        error: result.error ?? 'Não foi possível registrar o pick.',
+      });
+    }
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament) });
+  } catch (err) {
+    console.error('Erro em POST /api/tournaments/:id/draft-pick:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao registrar pick do draft.' });
+  }
+});
+
+app.post('/api/tournaments/:id/start-draft', async (req, res) => {
+  const { id } = req.params;
+  const { organizerUserId, eligiblePokemonIds } = req.body ?? {};
+  if (typeof organizerUserId !== 'string' || !organizerUserId) {
+    return res.status(400).json({ ok: false, error: 'Organizador inválido.' });
+  }
+
+  try {
+    const result = await updateTournamentAtomically(id, (tournament) =>
+      startTournamentSnakeDraft(tournament, organizerUserId, eligiblePokemonIds)
+    );
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({
+        ok: false,
+        error: result.error ?? 'Não foi possível iniciar o Draft Snake.',
+      });
+    }
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament) });
+  } catch (err) {
+    console.error('Erro em POST /api/tournaments/:id/start-draft:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao iniciar o Draft Snake.' });
   }
 });
 
@@ -1128,24 +1449,62 @@ app.put('/api/tournaments/:id', async (req, res) => {
     }
 
     if (pool) {
-      await pool.query(
-        `INSERT INTO gls_tournaments (id, data, updated_at)
-         VALUES ($1, $2::jsonb, NOW())
-         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-        [id, JSON.stringify(tournament)]
-      );
-      return res.json({ ok: true, tournament });
+      const client = await pool.connect();
+      let transactionStarted = false;
+      let savedTournament = tournament;
+      try {
+        await client.query('BEGIN');
+        transactionStarted = true;
+        const { rows } = await client.query(
+          'SELECT data FROM gls_tournaments WHERE id = $1 FOR UPDATE',
+          [id]
+        );
+        if (
+          rows.length &&
+          rows[0].data.format === 'snake_draft' &&
+          rows[0].data.draft?.status === 'in_progress'
+        ) {
+          savedTournament = rows[0].data;
+        } else {
+          await client.query(
+            `INSERT INTO gls_tournaments (id, data, updated_at)
+             VALUES ($1, $2::jsonb, NOW())
+             ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+            [id, JSON.stringify(tournament)]
+          );
+        }
+        await client.query('COMMIT');
+        transactionStarted = false;
+      } catch (err) {
+        if (transactionStarted) await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      return res.json({
+        ok: true,
+        tournament: toPublicTournament(savedTournament),
+      });
     }
 
     const db = loadLocalDatabase();
     const idx = db.tournaments.findIndex((t) => t.id === id);
-    if (idx === -1) {
+    if (
+      idx !== -1 &&
+      db.tournaments[idx].format === 'snake_draft' &&
+      db.tournaments[idx].draft?.status === 'in_progress'
+    ) {
+      return res.json({
+        ok: true,
+        tournament: toPublicTournament(db.tournaments[idx]),
+      });
+    } else if (idx === -1) {
       db.tournaments.unshift(tournament);
     } else {
       db.tournaments[idx] = tournament;
     }
     saveLocalDatabase(db);
-    return res.json({ ok: true, tournament });
+    return res.json({ ok: true, tournament: toPublicTournament(tournament) });
   } catch (err) {
     console.error('Erro em PUT /api/tournaments:', err);
     return res.status(500).json({ ok: false, error: 'Erro ao salvar campeonato.' });

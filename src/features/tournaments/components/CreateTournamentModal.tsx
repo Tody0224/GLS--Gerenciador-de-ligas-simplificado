@@ -11,7 +11,11 @@ import {
   GitBranch,
 } from 'lucide-react';
 import { Regulation } from '../../../domain/models/regulation';
-import { SeriesFormat, TopCutSize } from '../../../domain/models/tournament';
+import {
+  SeriesFormat,
+  TopCutSize,
+  TournamentFormat,
+} from '../../../domain/models/tournament';
 import {
   suggestSwissRounds,
   suggestTopCutSize,
@@ -25,6 +29,7 @@ export interface CreateTournamentFormValues {
   logoUrl: string | null;
   maxParticipants: number;
   regulation: Regulation;
+  format: TournamentFormat;
   seriesFormat: SeriesFormat;
   topCutSize: TopCutSize;
   totalSwissRounds: number;
@@ -52,6 +57,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [maxParticipants, setMaxParticipants] = useState<number>(8);
   const [regulationId, setRegulationId] = useState('');
+  const [format, setFormat] = useState<TournamentFormat>('standard');
   const [seriesFormat, setSeriesFormat] = useState<SeriesFormat>('MD3');
   const [topCutSize, setTopCutSize] = useState<TopCutSize>(4);
   const [totalSwissRounds, setTotalSwissRounds] = useState<number>(3);
@@ -70,6 +76,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
         regulations[0]?.id ??
         '';
       setRegulationId(initialReg);
+      setFormat('standard');
       setSeriesFormat('MD3');
       setTopCutSize(suggestTopCutSize(8));
       setTotalSwissRounds(suggestSwissRounds(8));
@@ -127,6 +134,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
       logoUrl,
       maxParticipants,
       regulation: selectedRegulation,
+      format,
       seriesFormat,
       topCutSize,
       totalSwissRounds,
@@ -248,6 +256,33 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                   className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
                 />
               </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Estilo do Campeonato
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {([
+                ['standard', 'Tradicional', 'Inscrição e envio de equipe antes das partidas.'],
+                ['snake_draft', 'Draft Snake simultâneo', 'Cada participante envia um pick por rodada.'],
+              ] as const).map(([value, title, description]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setFormat(value)}
+                  aria-pressed={format === value}
+                  className={`rounded-xl border p-3 text-left transition-colors ${
+                    format === value
+                      ? 'border-indigo-500 bg-indigo-600/15 text-indigo-100'
+                      : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
+                  }`}
+                >
+                  <span className="block text-xs font-bold">{title}</span>
+                  <span className="mt-1 block text-[11px] text-slate-400">{description}</span>
+                </button>
+              ))}
             </div>
           </div>
 

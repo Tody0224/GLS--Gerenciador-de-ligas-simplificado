@@ -112,7 +112,24 @@ export const TournamentsPage: React.FC = () => {
   };
 
   const renderTournamentCard = (tournament: Tournament, isOwner: boolean) => {
-    const statusInfo = getStatusBadge(tournament.status);
+    const statusInfo =
+      tournament.format === 'snake_draft' && tournament.draft?.status === 'in_progress'
+        ? {
+            label: 'Draft em andamento',
+            className: 'bg-indigo-950/80 text-indigo-300 border-indigo-700/60',
+          }
+        : tournament.format === 'snake_draft' &&
+          tournament.draft?.status === 'completed' &&
+          tournament.status === 'inscricoes_abertas'
+        ? {
+            label: 'Montagem de equipes',
+            className: 'bg-amber-950/80 text-amber-300 border-amber-700/60',
+          }
+        : getStatusBadge(tournament.status);
+    const registrationsOpen =
+      tournament.status === 'inscricoes_abertas' &&
+      (tournament.format !== 'snake_draft' ||
+        tournament.draft?.status === 'not_started');
     const myEntry = tournament.participants.find((p) => p.userId === session?.userId);
     const isAlreadyRegistered = Boolean(myEntry);
     const isTeamPending =
@@ -158,7 +175,10 @@ export const TournamentsPage: React.FC = () => {
               {isTeamPending && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60">
                   <Clock className="w-2.5 h-2.5" />
-                  Equipe pendente
+                  {tournament.format === 'snake_draft' &&
+                  tournament.draft?.status !== 'completed'
+                    ? 'Aguardando draft'
+                    : 'Equipe pendente'}
                 </span>
               )}
             </div>
@@ -182,6 +202,10 @@ export const TournamentsPage: React.FC = () => {
               </span>
               <span>•</span>
               <span className="font-semibold text-slate-300">{tournament.seriesFormat}</span>
+              <span>•</span>
+              <span className="font-semibold text-indigo-300">
+                {tournament.format === 'snake_draft' ? 'Draft Snake' : 'Tradicional'}
+              </span>
               <span>•</span>
               <span className="font-semibold text-amber-300">
                 {tournament.topCutSize === 2 ? 'Top 2' : `Top ${tournament.topCutSize}`}
@@ -223,7 +247,7 @@ export const TournamentsPage: React.FC = () => {
 
             {isOwner &&
               !isAlreadyRegistered &&
-              tournament.status === 'inscricoes_abertas' &&
+              registrationsOpen &&
               tournament.participants.length < maxSlots && (
                 <button
                   type="button"

@@ -105,6 +105,11 @@ export const TournamentInvitePage: React.FC = () => {
   const hasSubmittedTeam = existingParticipant
     ? hasParticipantSubmittedTeam(existingParticipant)
     : false;
+  const isSnakeDraft = tournament.format === 'snake_draft';
+  const isDraftComplete = tournament.draft?.status === 'completed';
+  const registrationsOpen =
+    tournament.status === 'inscricoes_abertas' &&
+    (!isSnakeDraft || tournament.draft?.status === 'not_started');
 
   const effectiveSelectedTeamId = selectedTeamId || userTeams[0]?.id || '';
   const selectedTeam =
@@ -230,6 +235,9 @@ export const TournamentInvitePage: React.FC = () => {
             <span className="px-2.5 py-1 rounded-lg bg-slate-800 font-semibold text-amber-300">
               Suíço + Top {tournament.topCutSize}
             </span>
+            <span className="px-2.5 py-1 rounded-lg bg-slate-800 font-semibold text-indigo-300">
+              {isSnakeDraft ? 'Draft Snake simultâneo' : 'Tradicional'}
+            </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 font-semibold text-indigo-300">
               <Users className="w-3.5 h-3.5" />
               {tournament.participants.length}/{tournament.maxParticipants ?? 64} vagas
@@ -301,13 +309,17 @@ export const TournamentInvitePage: React.FC = () => {
                   <p className="text-emerald-200/80">
                     {hasSubmittedTeam
                       ? `Equipe inscrita: ${existingParticipant?.teamName || 'Confirmada'}`
+                      : isSnakeDraft && !isDraftComplete
+                      ? 'Sua vaga está garantida. Aguarde o draft para montar sua equipe com os Pokémon escolhidos.'
                       : 'Sua vaga está garantida. Falta apenas montar e enviar sua equipe antes do início das rodadas.'}
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {!hasSubmittedTeam && tournament.status === 'inscricoes_abertas' && (
+                {!hasSubmittedTeam &&
+                  registrationsOpen &&
+                  (!isSnakeDraft || isDraftComplete) && (
                   <Link
                     to={`/team-builder?tournamentId=${tournament.id}`}
                     onClick={() => ensureRegulationInAccount()}
@@ -326,9 +338,13 @@ export const TournamentInvitePage: React.FC = () => {
               </div>
             </div>
           </div>
-        ) : tournament.status !== 'inscricoes_abertas' ? (
+        ) : !registrationsOpen ? (
           <div className="rounded-xl bg-amber-950/40 border border-amber-700/60 p-4 text-xs text-amber-200 flex items-center justify-between gap-3">
-            <span>As inscrições para este torneio já foram encerradas, mas você pode acompanhar os resultados.</span>
+            <span>
+              {isSnakeDraft && tournament.draft?.status === 'in_progress'
+                ? 'O Draft Snake já começou e as inscrições foram encerradas.'
+                : 'As inscrições para este torneio já foram encerradas, mas você pode acompanhar os resultados.'}
+            </span>
             <Link
               to={`/campeonatos/${tournament.id}`}
               className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white shrink-0"
@@ -348,10 +364,12 @@ export const TournamentInvitePage: React.FC = () => {
             <div className="rounded-xl bg-indigo-950/25 border border-indigo-500/40 p-4 space-y-3">
               <div className="space-y-1">
                 <h3 className="text-sm font-bold text-white">
-                  1. Garanta sua vaga no campeonato agora
+                  1. Garanta sua vaga {isSnakeDraft ? 'no draft' : 'no campeonato'} agora
                 </h3>
                 <p className="text-xs text-slate-300">
-                  Você não precisa ter uma equipe pronta para entrar. Ao confirmar sua entrada, sua vaga é reservada e a regulação do torneio já fica disponível na sua conta para você montar seu time com calma.
+                  {isSnakeDraft
+                    ? 'Você não precisa ter uma equipe pronta para entrar. Quando o organizador iniciar, todos farão picks simultâneos; depois você montará uma equipe com seus seis Pokémon.'
+                    : 'Você não precisa ter uma equipe pronta para entrar. Ao confirmar sua entrada, sua vaga é reservada e a regulação do torneio já fica disponível na sua conta para você montar seu time com calma.'}
                 </p>
               </div>
 
@@ -361,12 +379,16 @@ export const TournamentInvitePage: React.FC = () => {
                 className="w-full py-3 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <UserCheck className="w-4 h-4" />
-                <span>Entrar no Campeonato (Enviar Equipe Depois)</span>
+                <span>
+                  {isSnakeDraft
+                    ? 'Entrar no campeonato e participar do Draft Snake'
+                    : 'Entrar no Campeonato (Enviar Equipe Depois)'}
+                </span>
               </button>
             </div>
 
             {/* Opção Secundária: Já tenho equipe pronta e quero enviar agora */}
-            {userTeams.length > 0 && (
+            {!isSnakeDraft && userTeams.length > 0 && (
               <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>

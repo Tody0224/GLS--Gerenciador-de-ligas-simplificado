@@ -29,6 +29,7 @@ import { TypeBadge } from '../../components/pokemon/TypeBadge';
 import { StatBar } from '../../components/pokemon/StatBar';
 import { LoadingSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { STAT_SHORT_LABELS } from '../../domain/constants/natures';
+import { AsyncStateNotice } from '../../components/feedback/AsyncStateNotice';
 
 export const PokedexPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
@@ -65,28 +66,47 @@ export const PokedexPage: React.FC = () => {
     data: allPokemon = [],
     isLoading: isLoadingIndex,
     isError: isIndexError,
+    refetch: refetchPokemonIndex,
   } = useQuery({
     queryKey: ['pokemon-index', 'catalog-v2'],
     queryFn: fetchAllPokemonIndex,
   });
 
-  const { data: allAbilities = [] } = useQuery({
+  const {
+    data: allAbilities = [],
+    isError: isAbilitiesIndexError,
+    refetch: refetchAbilitiesIndex,
+  } = useQuery({
     queryKey: ['abilities-index'],
     queryFn: fetchAllAbilitiesIndex,
   });
 
-  const { data: allMoves = [] } = useQuery({
+  const {
+    data: allMoves = [],
+    isError: isMovesIndexError,
+    refetch: refetchMovesIndex,
+  } = useQuery({
     queryKey: ['moves-index'],
     queryFn: fetchAllMovesIndex,
   });
 
-  const { data: primaryTypeIds, isLoading: isLoadingType1 } = useQuery({
+  const {
+    data: primaryTypeIds,
+    isLoading: isLoadingType1,
+    isError: isPrimaryTypeError,
+    refetch: refetchPrimaryType,
+  } = useQuery({
     queryKey: ['pokemon-type-ids', primaryType],
     queryFn: () => fetchPokemonIdsByType(primaryType),
     enabled: Boolean(primaryType),
   });
 
-  const { data: secondaryTypeIds, isLoading: isLoadingType2 } = useQuery({
+  const {
+    data: secondaryTypeIds,
+    isLoading: isLoadingType2,
+    isError: isSecondaryTypeError,
+    refetch: refetchSecondaryType,
+  } = useQuery({
     queryKey: ['pokemon-type-ids', secondaryType],
     queryFn: () => fetchPokemonIdsByType(secondaryType),
     enabled: Boolean(secondaryType),
@@ -102,6 +122,7 @@ export const PokedexPage: React.FC = () => {
     data: abilityIds,
     isLoading: isLoadingAbility,
     isError: isAbilityFilterError,
+    refetch: refetchAbilityFilter,
   } = useQuery({
     queryKey: ['pokemon-ability-ids', normalizedAbility],
     queryFn: () => fetchPokemonIdsByAbility(normalizedAbility),
@@ -115,6 +136,28 @@ export const PokedexPage: React.FC = () => {
     })),
   });
   const isMoveFilterError = moveQueries.some((query) => query.isError);
+  const hasSearchError =
+    isIndexError ||
+    isAbilitiesIndexError ||
+    isMovesIndexError ||
+    isPrimaryTypeError ||
+    isSecondaryTypeError ||
+    isAbilityFilterError ||
+    isMoveFilterError;
+
+  const retryFailedSearches = async () => {
+    const refetches: Promise<unknown>[] = [];
+    if (isIndexError) refetches.push(refetchPokemonIndex());
+    if (isAbilitiesIndexError) refetches.push(refetchAbilitiesIndex());
+    if (isMovesIndexError) refetches.push(refetchMovesIndex());
+    if (isPrimaryTypeError) refetches.push(refetchPrimaryType());
+    if (isSecondaryTypeError) refetches.push(refetchSecondaryType());
+    if (isAbilityFilterError) refetches.push(refetchAbilityFilter());
+    moveQueries.forEach((query) => {
+      if (query.isError) refetches.push(query.refetch());
+    });
+    await Promise.allSettled(refetches);
+  };
 
   const { data: selectedDetail, isLoading: isLoadingDetail } = useQuery({
     queryKey: ['pokemon-detail', selectedPokemonId],
@@ -397,28 +440,26 @@ export const PokedexPage: React.FC = () => {
         )}
       </div>
 
-      {isIndexError && (
-        <div className="p-4 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-sm">
-          Não foi possível carregar o índice da PokéAPI. Verifique sua conexão com a internet.
-        </div>
-      )}
-
-      {isAbilityFilterError || isMoveFilterError ? (
-        <div
-          role="alert"
-          className="p-4 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-sm"
-        >
-          Não foi possível aplicar o filtro de golpes ou habilidades. Verifique sua conexão e tente novamente.
-        </div>
+      {hasSearchError ? (
+        <AsyncStateNotice
+          state="error"
+          message="Não foi possível carregar os dados da pesquisa na PokéAPI. Confira a conexão e tente novamente."
+          onRetry={retryFailedSearches}
+        />
       ) : isFiltering ? (
         <div className="space-y-4">
-          {isLoadingMoves && (
-            <div className="text-xs text-indigo-300 text-center">
-              Verificando Pokémon que aprendem os golpes selecionados (
-              {referenceVersionGroup ? getVersionLabel(referenceVersionGroup) : 'Todas as Gerações'}
-              )...
-            </div>
-          )}
+          <AsyncStateNotice
+            state="loading"
+            message={
+              isLoadingMoves
+                ? `Verificando Pokémon que aprendem os golpes selecionados (${
+                    referenceVersionGroup
+                      ? getVersionLabel(referenceVersionGroup)
+                      : 'Todas as Gerações'
+                  })...`
+                : 'Filtrando Pokémon na PokéAPI...'
+            }
+          />
           <LoadingSkeleton count={12} />
         </div>
       ) : filteredPokemon.length === 0 ? (

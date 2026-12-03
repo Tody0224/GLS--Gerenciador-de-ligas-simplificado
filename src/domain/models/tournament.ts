@@ -11,6 +11,21 @@ export type SeriesFormat = 'MD1' | 'MD3';
 export type TopCutSize = 2 | 4 | 8 | 16;
 export type TournamentPhase = 'swiss' | 'top_cut';
 export type ParticipantTeamStatus = 'pending' | 'submitted';
+export type TournamentFormat = 'standard' | 'snake_draft';
+export type SnakeDraftStatus = 'not_started' | 'in_progress' | 'completed';
+
+export interface SnakeDraftState {
+  status: SnakeDraftStatus;
+  pickCount: number;
+  currentRound: number;
+  participantOrder: string[];
+  eligiblePokemonIds: number[];
+  picksByParticipant: Record<string, number[]>;
+  currentRoundAcceptedUserIds: string[];
+  currentRoundSubmittedUserIds: string[];
+  /** O servidor não expõe os valores enquanto a rodada simultânea está aberta. */
+  currentRoundSubmissions: Record<string, number>;
+}
 
 export interface TeamPreviewPokemon {
   slot: number;
@@ -74,6 +89,9 @@ export interface Tournament {
   id: string;
   name: string;
   description: string;
+  /** Torneios antigos sem formato são interpretados como standard. */
+  format?: TournamentFormat;
+  draft?: SnakeDraftState;
   /** Imagem (Data URL comprimida ou URL externa) usada como logo do campeonato */
   logoUrl?: string | null;
   /** Quantidade máxima de pessoas/vagas escolhida pelo organizador */

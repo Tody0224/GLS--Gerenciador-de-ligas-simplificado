@@ -17,16 +17,37 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useSocialStore } from '../store/useSocialStore';
 import { useTournamentsStore } from '../store/useTournamentsStore';
 import { ChangePasswordModal } from '../features/auth/ChangePasswordModal';
+import { AsyncStateNotice } from '../components/feedback/AsyncStateNotice';
 
 export const Layout: React.FC = () => {
   const { session, logout, syncUsersFromStorage } = useAuthStore();
   const { regulations, activeRegulationId, claimLegacyRegulations } = useRegulationsStore();
   const { claimLegacyTeams } = useTeamsStore();
   const { friendships, messages, initSocialForUser } = useSocialStore();
-  const { syncTournamentsFromServer } = useTournamentsStore();
+  const {
+    syncTournamentsFromServer,
+    syncError,
+    isSyncing,
+    pendingTournamentIds,
+    pendingTournamentDeleteIds,
+  } = useTournamentsStore();
   const navigate = useNavigate();
 
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [showSyncLoading, setShowSyncLoading] = useState(false);
+  const hasPendingTournamentSync =
+    pendingTournamentIds.length > 0 || pendingTournamentDeleteIds.length > 0;
+  const isTournamentSyncActive = isSyncing || hasPendingTournamentSync;
+
+  useEffect(() => {
+    if (!isTournamentSyncActive) {
+      setShowSyncLoading(false);
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => setShowSyncLoading(true), 500);
+    return () => window.clearTimeout(timeoutId);
+  }, [isTournamentSyncActive]);
 
   useEffect(() => {
     if (!session?.userId) return;
@@ -176,6 +197,19 @@ export const Layout: React.FC = () => {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        {syncError ? (
+          <div className="mb-5">
+            <AsyncStateNotice
+              state="error"
+              message={syncError}
+              onRetry={syncTournamentsFromServer}
+            />
+          </div>
+        ) : showSyncLoading ? (
+          <div className="mb-5">
+            <AsyncStateNotice state="loading" message="Sincronizando campeonatos..." />
+          </div>
+        ) : null}
         <Outlet />
       </main>
 

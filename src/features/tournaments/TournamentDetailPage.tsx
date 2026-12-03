@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Clock,
   RefreshCw,
+  Dices,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
@@ -42,8 +43,9 @@ import { compressTournamentLogoFile } from '../../services/storage/logoImageHelp
 import { TeamPreviewStrip } from './components/TeamPreviewStrip';
 import { SwissStandingsAndRounds } from './components/SwissStandingsAndRounds';
 import { TopCutBracketView } from './components/TopCutBracketView';
+import { SnakeDraftPanel } from './components/SnakeDraftPanel';
 
-type DetailTab = 'swiss' | 'top_cut' | 'participants';
+type DetailTab = 'draft' | 'swiss' | 'top_cut' | 'participants';
 
 export const TournamentDetailPage: React.FC = () => {
   const { tournamentId = '' } = useParams<{ tournamentId: string }>();
@@ -58,6 +60,8 @@ export const TournamentDetailPage: React.FC = () => {
     updateTournamentConfig,
     joinTournament,
     submitParticipantTeam,
+    startSnakeDraft,
+    submitSnakeDraftPick,
     leaveTournament,
     startSwissPhase,
     submitSwissMatchResult,
@@ -90,6 +94,14 @@ export const TournamentDetailPage: React.FC = () => {
   } | null>(null);
   const [isChangingTeam, setIsChangingTeam] = useState(false);
   const [regImportedNotice, setRegImportedNotice] = useState(false);
+  const isSnakeDraft = tournament?.format === 'snake_draft';
+  const isDraftComplete = tournament?.draft?.status === 'completed';
+
+  useEffect(() => {
+    if (tournament?.format === 'snake_draft' && tournament.draft?.status === 'in_progress') {
+      setActiveTab('draft');
+    }
+  }, [tournament?.id, tournament?.format, tournament?.draft?.status]);
 
   const userTeams = useMemo(
     () => teams.filter((t) => !t.ownerUserId || t.ownerUserId === session?.userId),
@@ -183,11 +195,28 @@ export const TournamentDetailPage: React.FC = () => {
     ? validateTeamAgainstRegulation(candidateTeam, tournament.regulationSnapshot)
     : [];
   const candidateBlockingErrors = candidateIssues.filter((i) => i.severity === 'error');
+  const draftTeamError =
+    isSnakeDraft && isDraftComplete && candidateTeam
+      ? candidateTeam.members.filter(Boolean).length !== tournament.draft?.pickCount
+        ? `A equipe do draft deve conter ${tournament.draft?.pickCount} Pokémon.`
+        : candidateTeam.members.some(
+            (member) =>
+              member &&
+              !(tournament.draft?.picksByParticipant[session?.userId ?? ''] ?? []).includes(
+                member.pokemonId
+              )
+          )
+        ? 'Use somente Pokémon que você conquistou no draft.'
+        : ''
+      : '';
   const candidateHasPokemon = candidateTeam
     ? candidateTeam.members.some((m) => m !== null)
     : false;
   const isCandidateTeamValid = Boolean(
-    candidateTeam && candidateHasPokemon && candidateBlockingErrors.length === 0
+    candidateTeam &&
+      candidateHasPokemon &&
+      candidateBlockingErrors.length === 0 &&
+      !draftTeamError
   );
 
   const handleSubmitOrSwapTeam = () => {
@@ -265,6 +294,12 @@ export const TournamentDetailPage: React.FC = () => {
     setActiveTab('swiss');
   };
 
+  const handleStartSnakeDraft = async (eligiblePokemonIds: number[]) => {
+    const result = await startSnakeDraft(tournament.id, eligiblePokemonIds);
+    if (result.ok) setActiveTab('draft');
+    return result;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -277,6 +312,7 @@ export const TournamentDetailPage: React.FC = () => {
         </Link>
 
         {tournament.status === 'inscricoes_abertas' &&
+          (!isSnakeDraft || tournament.draft?.status === 'not_started') &&
           !isParticipant &&
           tournament.participants.length < maxSlots && (
             <button
@@ -295,7 +331,9 @@ export const TournamentDetailPage: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="flex items-start gap-4">
             <div className="shrink-0">
-              {isOrganizer && tournament.status === 'inscricoes_abertas' && (
+              {isOrganizer &&
+                tournament.status === 'inscricoes_abertas' &&
+                (!isSnakeDraft || tournament.draft?.status === 'not_started') && (
                 <input
                   ref={logoInputRef}
                   type="file"
@@ -309,15 +347,20 @@ export const TournamentDetailPage: React.FC = () => {
                   onClick={() =>
                     isOrganizer &&
                     tournament.status === 'inscricoes_abertas' &&
+                    (!isSnakeDraft || tournament.draft?.status === 'not_started') &&
                     logoInputRef.current?.click()
                   }
                   title={
-                    isOrganizer && tournament.status === 'inscricoes_abertas'
+                    isOrganizer &&
+                    tournament.status === 'inscricoes_abertas' &&
+                    (!isSnakeDraft || tournament.draft?.status === 'not_started')
                       ? 'Clique para alterar o logo do campeonato'
                       : tournament.name
                   }
                   className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-950 border border-slate-700 overflow-hidden ${
-                    isOrganizer && tournament.status === 'inscricoes_abertas'
+                    isOrganizer &&
+                    tournament.status === 'inscricoes_abertas' &&
+                    (!isSnakeDraft || tournament.draft?.status === 'not_started')
                       ? 'cursor-pointer hover:border-indigo-500'
                       : ''
                   }`}
@@ -331,16 +374,24 @@ export const TournamentDetailPage: React.FC = () => {
               ) : (
                 <button
                   type="button"
-                  disabled={!isOrganizer || tournament.status !== 'inscricoes_abertas'}
+                  disabled={
+                    !isOrganizer ||
+                    tournament.status !== 'inscricoes_abertas' ||
+                    Boolean(isSnakeDraft && tournament.draft?.status !== 'not_started')
+                  }
                   onClick={() => logoInputRef.current?.click()}
                   title={
-                    isOrganizer && tournament.status === 'inscricoes_abertas'
+                    isOrganizer &&
+                    tournament.status === 'inscricoes_abertas' &&
+                    (!isSnakeDraft || tournament.draft?.status === 'not_started')
                       ? 'Adicionar logo do campeonato'
                       : 'Logo do campeonato'
                   }
                   className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-indigo-600/15 border border-dashed border-indigo-500/40 flex flex-col items-center justify-center gap-1 text-indigo-300 disabled:cursor-default hover:border-indigo-400"
                 >
-                  {isOrganizer && tournament.status === 'inscricoes_abertas' ? (
+                  {isOrganizer &&
+                  tournament.status === 'inscricoes_abertas' &&
+                  (!isSnakeDraft || tournament.draft?.status === 'not_started') ? (
                     <>
                       <ImagePlus className="w-5 h-5" />
                       <span className="text-[10px] font-semibold">Logo</span>
@@ -374,6 +425,9 @@ export const TournamentDetailPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
             <span className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-slate-200">
               {tournament.seriesFormat}
+            </span>
+            <span className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-indigo-300">
+              {isSnakeDraft ? 'Draft Snake simultâneo' : 'Formato tradicional'}
             </span>
             <span className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-indigo-300">
               Fase Suíça ({tournament.totalSwissRounds} rodadas) + Eliminatórias Finais ({tournament.topCutSize})
@@ -444,7 +498,9 @@ export const TournamentDetailPage: React.FC = () => {
                 ) : (
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
                     <Clock className="w-4 h-4" />
-                    Vaga Garantida • Equipe Pendente
+                    {isSnakeDraft && !isDraftComplete
+                      ? 'Inscrição confirmada • Aguardando draft'
+                      : 'Vaga Garantida • Equipe Pendente'}
                   </span>
                 )}
               </div>
@@ -456,8 +512,15 @@ export const TournamentDetailPage: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    Você já entrou no campeonato! Agora monte uma equipe na regulação{' '}
-                    <strong className="text-white">{tournament.regulationSnapshot.name}</strong> ou selecione uma equipe existente abaixo.
+                    Você já entrou no campeonato!{' '}
+                    {isSnakeDraft && !isDraftComplete ? (
+                      <>A equipe poderá ser montada após a conclusão do draft simultâneo.</>
+                    ) : (
+                      <>
+                        Agora monte uma equipe na regulação{' '}
+                        <strong className="text-white">{tournament.regulationSnapshot.name}</strong> ou selecione uma equipe existente abaixo.
+                      </>
+                    )}
                   </>
                 )}
               </p>
@@ -467,10 +530,17 @@ export const TournamentDetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenTeamBuilderForTournament}
+                disabled={Boolean(isSnakeDraft && !isDraftComplete)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-lg shadow-indigo-600/20"
               >
                 <Wrench className="w-3.5 h-3.5" />
-                <span>{myTeamSubmitted ? 'Editar equipe' : 'Montar equipe'}</span>
+                <span>
+                  {isSnakeDraft && !isDraftComplete
+                    ? 'Aguardando draft'
+                    : myTeamSubmitted
+                    ? 'Editar equipe'
+                    : 'Montar equipe'}
+                </span>
               </button>
 
               {myTeamSubmitted && userTeams.length > 0 && (
@@ -507,7 +577,14 @@ export const TournamentDetailPage: React.FC = () => {
             </div>
           )}
 
-          {(!myTeamSubmitted || isChangingTeam) && (
+          {isSnakeDraft && !isDraftComplete && (
+            <p className="border-t border-slate-800/80 pt-3 text-xs text-amber-200">
+              Seus seis Pokémon serão definidos pelo Draft Snake. Depois disso, envie uma equipe
+              usando exatamente os Pokémon que você conquistou.
+            </p>
+          )}
+
+          {(!isSnakeDraft || isDraftComplete) && (!myTeamSubmitted || isChangingTeam) && (
             <div className="pt-3 border-t border-slate-800/80 space-y-3">
               {userTeams.length === 0 ? (
                 <p className="text-xs text-slate-400">
@@ -549,6 +626,8 @@ export const TournamentDetailPage: React.FC = () => {
                         <p className="text-[11px] text-amber-300">
                           Esta equipe está vazia. Adicione Pokémon no Montador de Equipes antes de enviá-la.
                         </p>
+                      ) : draftTeamError ? (
+                        <p className="text-[11px] text-rose-300">{draftTeamError}</p>
                       ) : candidateBlockingErrors.length > 0 ? (
                         <div className="text-[11px] text-rose-300 space-y-0.5">
                           <p className="font-bold">Incompatível com a regulação do campeonato:</p>
@@ -574,6 +653,20 @@ export const TournamentDetailPage: React.FC = () => {
 
       {/* Navegação por Abas Internas do Campeonato */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+        {isSnakeDraft && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('draft')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+              activeTab === 'draft'
+                ? 'bg-indigo-600 text-white shadow'
+                : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            <Dices className="w-4 h-4" />
+            <span>Draft Snake</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setActiveTab('swiss')}
@@ -615,6 +708,18 @@ export const TournamentDetailPage: React.FC = () => {
           </span>
         </button>
       </div>
+
+      {isSnakeDraft && activeTab === 'draft' && (
+        <SnakeDraftPanel
+          tournament={tournament}
+          currentUserId={session?.userId ?? ''}
+          isOrganizer={isOrganizer}
+          onStartDraft={handleStartSnakeDraft}
+          onSubmitPick={(pokemonId) =>
+            submitSnakeDraftPick(tournament.id, pokemonId)
+          }
+        />
+      )}
 
       {activeTab === 'swiss' && (
         <SwissStandingsAndRounds
@@ -675,135 +780,160 @@ export const TournamentDetailPage: React.FC = () => {
               </div>
             </div>
 
-            {isOrganizer && tournament.status === 'inscricoes_abertas' && (
-              <div className="pt-4 border-t border-slate-800 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                      Quantidade de Vagas
-                    </label>
-                    <input
-                      type="number"
-                      min={Math.max(2, tournament.participants.length)}
-                      max={128}
-                      value={maxSlots}
-                      onChange={(e) => handleMaxParticipantsUpdate(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
-                    />
-                  </div>
+            {isOrganizer &&
+              tournament.status === 'inscricoes_abertas' &&
+              (!isSnakeDraft || tournament.draft?.status !== 'in_progress') && (
+                <div className="pt-4 border-t border-slate-800 space-y-4">
+                  {(!isSnakeDraft || tournament.draft?.status === 'not_started') && (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                            Quantidade de Vagas
+                          </label>
+                          <input
+                            type="number"
+                            min={Math.max(2, tournament.participants.length)}
+                            max={128}
+                            value={maxSlots}
+                            onChange={(e) => handleMaxParticipantsUpdate(Number(e.target.value))}
+                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
+                          />
+                        </div>
 
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                      Rodadas da Fase Suíça
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={10}
-                      value={tournament.totalSwissRounds}
-                      onChange={(e) =>
-                        updateTournamentConfig(tournament.id, {
-                          totalSwissRounds: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
-                    />
-                  </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                            Rodadas da Fase Suíça
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={tournament.totalSwissRounds}
+                            onChange={(e) =>
+                              updateTournamentConfig(tournament.id, {
+                                totalSwissRounds: Math.max(
+                                  1,
+                                  Math.min(10, Number(e.target.value) || 1)
+                                ),
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
+                          />
+                        </div>
 
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                      Chaveamento Final
-                    </label>
-                    <select
-                      value={tournament.topCutSize}
-                      onChange={(e) =>
-                        updateTournamentConfig(tournament.id, {
-                          topCutSize: Number(e.target.value) as TopCutSize,
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
-                    >
-                      <option value={2}>Top 2 (Final Direta)</option>
-                      <option value={4}>Top 4 (Semifinal + Final)</option>
-                      <option value={8}>Top 8 (Quartas + Semifinal + Final)</option>
-                      <option value={16}>Top 16 (Oitavas + Quartas + Semi + Final)</option>
-                    </select>
-                  </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                            Chaveamento Final
+                          </label>
+                          <select
+                            value={tournament.topCutSize}
+                            onChange={(e) =>
+                              updateTournamentConfig(tournament.id, {
+                                topCutSize: Number(e.target.value) as TopCutSize,
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
+                          >
+                            <option value={2}>Top 2 (Final Direta)</option>
+                            <option value={4}>Top 4 (Semifinal + Final)</option>
+                            <option value={8}>Top 8 (Quartas + Semifinal + Final)</option>
+                            <option value={16}>Top 16 (Oitavas + Quartas + Semi + Final)</option>
+                          </select>
+                        </div>
 
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                      Formato das Partidas
-                    </label>
-                    <select
-                      value={tournament.seriesFormat}
-                      onChange={(e) =>
-                        updateTournamentConfig(tournament.id, {
-                          seriesFormat: e.target.value as SeriesFormat,
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
-                    >
-                      <option value="MD1">MD1 (Jogo Único)</option>
-                      <option value="MD3">MD3 (Melhor de 3)</option>
-                    </select>
-                  </div>
-                </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                            Formato das Partidas
+                          </label>
+                          <select
+                            value={tournament.seriesFormat}
+                            onChange={(e) =>
+                              updateTournamentConfig(tournament.id, {
+                                seriesFormat: e.target.value as SeriesFormat,
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
+                          >
+                            <option value="MD1">MD1 (Jogo Único)</option>
+                            <option value="MD3">MD3 (Melhor de 3)</option>
+                          </select>
+                        </div>
+                      </div>
+                      {isSnakeDraft && (
+                        <p className="text-xs text-slate-400">
+                          As inscrições ficam abertas até o organizador iniciar o Draft Snake na
+                          aba correspondente.
+                        </p>
+                      )}
+                    </>
+                  )}
 
-                {startError && (
-                  <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200 flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{startError}</span>
-                  </div>
-                )}
+                  {startError && (
+                    <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{startError}</span>
+                    </div>
+                  )}
 
-                {pendingStartConfirmCount !== null && (
-                  <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-600/70 space-y-3">
-                    <p className="text-xs text-amber-100">
-                      Existem <strong>{pendingStartConfirmCount} treinador(es)</strong> inscrito(s) que ainda não enviaram equipe ({readyParticipants.length} prontos). Deseja remover os inscritos pendentes e iniciar o torneio agora apenas com quem já enviou equipe?
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
+                  {pendingStartConfirmCount !== null && (
+                    <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-600/70 space-y-3">
+                      <p className="text-xs text-amber-100">
+                        Existem <strong>{pendingStartConfirmCount} treinador(es)</strong> inscrito(s)
+                        que ainda não enviaram equipe ({readyParticipants.length} prontos). Deseja
+                        remover os inscritos pendentes e iniciar o torneio agora apenas com quem já
+                        enviou equipe?
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleStartTournament(true)}
+                          className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white"
+                        >
+                          Remover Pendentes e Iniciar Agora
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingStartConfirmCount(null)}
+                          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                        >
+                          Aguardar Jogadores
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {(!isSnakeDraft || isDraftComplete) && (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs text-slate-400">
+                        Prontos para jogar:{' '}
+                        <strong className="text-emerald-300">{readyParticipants.length}</strong> de{' '}
+                        <strong className="text-slate-200">
+                          {tournament.participants.length} inscritos
+                        </strong>
+                        {pendingParticipantsCount > 0 && (
+                          <span className="text-amber-300">
+                            {' '}• {pendingParticipantsCount} com equipe pendente
+                          </span>
+                        )}
+                        .
+                      </p>
                       <button
                         type="button"
-                        onClick={() => handleStartTournament(true)}
-                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white"
+                        onClick={() => handleStartTournament(false)}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-600/20"
                       >
-                        Remover Pendentes e Iniciar Agora
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPendingStartConfirmCount(null)}
-                        className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
-                      >
-                        Aguardar Jogadores
+                        <Play className="w-4 h-4" />
+                        <span>Encerrar Inscrições e Iniciar Fase Suíça</span>
                       </button>
                     </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-slate-400">
-                    Prontos para jogar: <strong className="text-emerald-300">{readyParticipants.length}</strong> de{' '}
-                    <strong className="text-slate-200">{tournament.participants.length} inscritos</strong>
-                    {pendingParticipantsCount > 0 && (
-                      <span className="text-amber-300">
-                        {' '}• {pendingParticipantsCount} com equipe pendente
-                      </span>
-                    )}
-                    .
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleStartTournament(false)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-600/20"
-                  >
-                    <Play className="w-4 h-4" />
-                    <span>Encerrar Inscrições e Iniciar Fase Suíça</span>
-                  </button>
+                  )}
                 </div>
-              </div>
-            )}
+              )}
 
-            {isParticipant && tournament.status === 'inscricoes_abertas' && (
+            {isParticipant &&
+              tournament.status === 'inscricoes_abertas' &&
+              (!isSnakeDraft || tournament.draft?.status === 'not_started') && (
               <div className="pt-3 border-t border-slate-800 flex justify-end">
                 <button
                   type="button"
