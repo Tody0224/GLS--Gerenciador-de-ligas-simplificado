@@ -13,6 +13,7 @@ interface TeamsState {
   deleteTeam: (id: string) => void;
   setActiveTeamId: (id: string | null) => void;
   setTeamSlotMember: (teamId: string, slotIndex: number, member: TeamMember | null) => void;
+  replaceTeamMembers: (teamId: string, members: (TeamMember | null)[]) => void;
   updateTeamSlotMember: (
     teamId: string,
     slotIndex: number,
@@ -111,6 +112,26 @@ export const useTeamsStore = create<TeamsState>()(
             return {
               ...team,
               members: nextMembers,
+              updatedAt: new Date().toISOString(),
+            };
+          }),
+        }));
+      },
+
+      replaceTeamMembers: (teamId, members) => {
+        set((state) => ({
+          teams: state.teams.map((team) => {
+            if (team.id !== teamId) return team;
+            const normalizedMembers: (TeamMember | null)[] = Array.from(
+              { length: 6 },
+              (_, idx) => {
+                const candidate = members[idx] ?? null;
+                return candidate ? { ...candidate, slot: idx + 1 } : null;
+              }
+            );
+            return {
+              ...team,
+              members: normalizedMembers,
               updatedAt: new Date().toISOString(),
             };
           }),

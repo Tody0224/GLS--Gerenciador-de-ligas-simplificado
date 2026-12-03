@@ -18,6 +18,11 @@ import {
   Send,
   Gauge,
   ArrowUpDown,
+  FileText,
+  ClipboardCheck,
+  Upload,
+  Sparkles,
+  Calculator,
 } from 'lucide-react';
 import { useTeamsStore } from '../../store/useTeamsStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
@@ -53,6 +58,10 @@ import { TeamPokemonTabs } from './components/TeamPokemonTabs';
 import { PokemonCompetitiveEditor } from './components/PokemonCompetitiveEditor';
 import { AllowedPokemonResultCard } from './components/AllowedPokemonResultCard';
 import { SpeedComparisonView } from './components/SpeedComparisonView';
+import { ImportPokePasteModal } from './components/ImportPokePasteModal';
+import { TeamCoverageAndSynergyView } from './components/TeamCoverageAndSynergyView';
+import { DamageCalculatorView } from './components/DamageCalculatorView';
+import { exportTeamToPokePaste } from '../../domain/serializers/pokepasteSerializer';
 
 type CatalogSortMode = 'pokedex' | 'speed-desc' | 'speed-asc' | 'bst-desc';
 
@@ -71,6 +80,7 @@ export const TeamBuilderPage: React.FC = () => {
     deleteTeam,
     setActiveTeamId,
     setTeamSlotMember,
+    replaceTeamMembers,
     updateTeamSlotMember,
   } = useTeamsStore();
 
@@ -79,8 +89,10 @@ export const TeamBuilderPage: React.FC = () => {
   const { tournaments, submitParticipantTeam } = useTournamentsStore();
 
   const [selectedSlot, setSelectedSlot] = useState<number>(0);
-  const [activeViewTab, setActiveViewTab] = useState<'builder' | 'speed'>('builder');
+  const [activeViewTab, setActiveViewTab] = useState<'builder' | 'speed' | 'synergy' | 'damage'>('builder');
   const [tournamentSubmitError, setTournamentSubmitError] = useState('');
+  const [isImportPokePasteOpen, setIsImportPokePasteOpen] = useState(false);
+  const [copiedPasteMode, setCopiedPasteMode] = useState<'full' | 'ots' | null>(null);
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
@@ -637,6 +649,14 @@ export const TeamBuilderPage: React.FC = () => {
               <Plus className="w-4 h-4" />
               <span>Criar Primeira Equipe</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setIsImportPokePasteOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-indigo-300 border border-slate-700"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Importar PokéPaste</span>
+            </button>
             {userRegulations.length === 0 && (
               <Link
                 to="/regulacoes"
@@ -648,6 +668,37 @@ export const TeamBuilderPage: React.FC = () => {
             )}
           </div>
         </div>
+
+        <ImportPokePasteModal
+          isOpen={isImportPokePasteOpen}
+          activeTeamName={null}
+          regulation={currentRegulation}
+          onClose={() => setIsImportPokePasteOpen(false)}
+          onImportReplaceCurrent={() => {}}
+          onImportCreateNewTeam={(teamName, importedMembers) => {
+            let regId =
+              tournamentRegulationInAccount?.id ??
+              currentRegulation?.id ??
+              userRegulations[0]?.id;
+            if (!regId) {
+              const createdReg = addRegulation({
+                name: 'Regulação Livre (Geração 9)',
+                description: 'Todos os Pokémon liberados para montagem rápida de equipes.',
+                generation: 9,
+                versionGroup: 'scarlet-violet',
+                battleFormat: 'doubles',
+                ruleType: 'allow_all_except_banned',
+                allowedPokemonIds: [],
+                bannedPokemonIds: [],
+              });
+              setActiveRegulationId(createdReg.id);
+              regId = createdReg.id;
+            }
+            const createdTeam = createTeam(teamName, regId);
+            replaceTeamMembers(createdTeam.id, importedMembers);
+            setSelectedSlot(0);
+          }}
+        />
       </div>
     );
   }
@@ -747,6 +798,68 @@ export const TeamBuilderPage: React.FC = () => {
             >
               <Copy className="w-3.5 h-3.5" />
               <span>Duplicar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsImportPokePasteOpen(true)}
+              title="Importar equipe do Pokémon Showdown / PokéPaste"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-indigo-300"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Importar PokéPaste</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const paste = exportTeamToPokePaste(activeTeam, { includePrivateStats: true });
+                if (!paste) return;
+                await navigator.clipboard.writeText(paste);
+                setCopiedPasteMode('full');
+                window.setTimeout(() => setCopiedPasteMode(null), 2200);
+              }}
+              disabled={activeTeam.members.every((m) => m === null)}
+              title="Copiar equipe completa no formato Pokémon Showdown"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-200"
+            >
+              {copiedPasteMode === 'full' ? (
+                <>
+                  <ClipboardCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-emerald-300">PokéPaste Copiado!</span>
+                </>
+              ) : (
+                <>
+                  <FileText className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Copiar PokéPaste</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const ots = exportTeamToPokePaste(activeTeam, { includePrivateStats: false });
+                if (!ots) return;
+                await navigator.clipboard.writeText(ots);
+                setCopiedPasteMode('ots');
+                window.setTimeout(() => setCopiedPasteMode(null), 2200);
+              }}
+              disabled={activeTeam.members.every((m) => m === null)}
+              title="Copiar Open Team Sheet (sem EVs, IVs, Nature ou apelidos)"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-200"
+            >
+              {copiedPasteMode === 'ots' ? (
+                <>
+                  <ClipboardCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-emerald-300">OTS Copiado!</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Copiar OTS</span>
+                </>
+              )}
             </button>
 
             <button
@@ -871,6 +984,32 @@ export const TeamBuilderPage: React.FC = () => {
           <Gauge className="w-4 h-4" />
           <span>Comparação de Velocidade</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveViewTab('synergy')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            activeViewTab === 'synergy'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
+              : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white'
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>Cobertura & Sinergias</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveViewTab('damage')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            activeViewTab === 'damage'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
+              : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white'
+          }`}
+        >
+          <Calculator className="w-4 h-4" />
+          <span>Calculadora de Dano</span>
+        </button>
       </div>
 
       {activeViewTab === 'speed' ? (
@@ -879,6 +1018,16 @@ export const TeamBuilderPage: React.FC = () => {
           activeTeam={activeTeam}
           onSelectTeam={setActiveTeamId}
           regulations={userRegulations}
+          activeRegulation={currentRegulation}
+        />
+      ) : activeViewTab === 'synergy' ? (
+        <TeamCoverageAndSynergyView
+          activeTeam={activeTeam}
+          activeRegulation={currentRegulation}
+        />
+      ) : activeViewTab === 'damage' ? (
+        <DamageCalculatorView
+          activeTeam={activeTeam}
           activeRegulation={currentRegulation}
         />
       ) : (
@@ -1255,6 +1404,27 @@ export const TeamBuilderPage: React.FC = () => {
       </div>
         </>
       )}
+
+      <ImportPokePasteModal
+        isOpen={isImportPokePasteOpen}
+        activeTeamName={activeTeam.name}
+        regulation={currentRegulation}
+        onClose={() => setIsImportPokePasteOpen(false)}
+        onImportReplaceCurrent={(importedMembers) => {
+          replaceTeamMembers(activeTeam.id, importedMembers);
+          setSelectedSlot(0);
+        }}
+        onImportCreateNewTeam={(teamName, importedMembers) => {
+          const baseRegId =
+            tournamentRegulationInAccount?.id ??
+            currentRegulation?.id ??
+            userRegulations[0]?.id ??
+            activeTeam.regulationId;
+          const createdTeam = createTeam(teamName, baseRegId);
+          replaceTeamMembers(createdTeam.id, importedMembers);
+          setSelectedSlot(0);
+        }}
+      />
     </div>
   );
 };

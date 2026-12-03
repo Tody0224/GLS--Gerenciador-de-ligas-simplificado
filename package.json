@@ -1,7 +1,7 @@
 {
   "name": "gls-gerenciador-de-ligas-simplificado",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "GLS -- Gerenciador de Ligas Simplificado",
   "type": "module",
   "scripts": {
