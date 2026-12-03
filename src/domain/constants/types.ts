@@ -6,6 +6,34 @@ export const POKEMON_TYPES = [
 
 export type PokemonType = typeof POKEMON_TYPES[number];
 
+export const POKEMON_TYPE_LABELS: Record<PokemonType, string> = {
+  normal: 'Normal',
+  fire: 'Fogo',
+  water: 'Água',
+  electric: 'Elétrico',
+  grass: 'Planta',
+  ice: 'Gelo',
+  fighting: 'Lutador',
+  poison: 'Veneno',
+  ground: 'Terrestre',
+  flying: 'Voador',
+  psychic: 'Psíquico',
+  bug: 'Inseto',
+  rock: 'Pedra',
+  ghost: 'Fantasma',
+  dragon: 'Dragão',
+  dark: 'Sombrio',
+  steel: 'Aço',
+  fairy: 'Fada',
+};
+
+export function getPokemonTypeLabel(type: string): string {
+  const normalizedType = type.toLowerCase();
+  return POKEMON_TYPES.includes(normalizedType as PokemonType)
+    ? POKEMON_TYPE_LABELS[normalizedType as PokemonType]
+    : type;
+}
+
 export const TYPE_COLORS: Record<string, string> = {
   normal: 'bg-stone-500 text-white',
   fire: 'bg-orange-600 text-white',

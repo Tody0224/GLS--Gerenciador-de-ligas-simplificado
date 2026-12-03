@@ -334,7 +334,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
 
               <div>
                 <span className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
-                  Chaveamento Final (Auto)
+                  Eliminatórias Finais (automático)
                 </span>
                 <select
                   value={topCutSize}
@@ -343,7 +343,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                 >
                   {availableTopCuts.map((size) => (
                     <option key={size} value={size}>
-                      {size === 2 ? 'Top 2 (Final Direta)' : `Top ${size} Eliminatório`}
+                      {size === 2 ? 'Final direta (2 participantes)' : `Eliminatórias (${size} participantes)`}
                     </option>
                   ))}
                 </select>
@@ -351,7 +351,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
 
               <div>
                 <span className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
-                  Rodadas Suíças (Auto)
+                  Rodadas Suíças (automático)
                 </span>
                 <input
                   type="number"
@@ -370,9 +370,9 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
               <GitBranch className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
               <span>
                 Para <strong>{maxParticipants} participantes</strong>: estrutura gerada com{' '}
-                <strong className="text-slate-200">{totalSwissRounds} rodada(s) suíça(s)</strong> + chaveamento{' '}
+                <strong className="text-slate-200">{totalSwissRounds} rodada(s) suíça(s)</strong> + eliminatórias finais{' '}
                 <strong className="text-amber-300">
-                  {topCutSize === 2 ? 'Final (Top 2)' : `Top ${topCutSize}`}
+                  {topCutSize === 2 ? 'Final direta (2 participantes)' : `${topCutSize} participantes`}
                 </strong>
                 .
               </span>

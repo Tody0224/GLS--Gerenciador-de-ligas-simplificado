@@ -73,7 +73,7 @@ export function validateSeriesScore(
     if (!allowTie) {
       return {
         valid: false,
-        error: 'Não é permitido empate nas partidas eliminatórias do Top Cut.',
+        error: 'Não é permitido empate nas partidas das eliminatórias finais.',
         winnerSlot: null,
       };
     }

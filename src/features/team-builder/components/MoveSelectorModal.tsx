@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X, Search, Filter, Swords, Check, Info } from 'lucide-react';
 import { MoveDetail, PokemonMoveLearnDetail } from '../../../domain/models/pokemon';
-import { POKEMON_TYPES } from '../../../domain/constants/types';
+import { getPokemonTypeLabel, POKEMON_TYPES } from '../../../domain/constants/types';
 import {
   CHAMPIONS_FALLBACK_VERSION_GROUP,
   CHAMPIONS_VERSION_GROUP,
@@ -217,7 +217,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
           <div className="px-6 py-2.5 bg-emerald-950/50 border-b border-emerald-800/60 text-xs text-emerald-200 flex items-center gap-2">
             <Info className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
-              <strong>National Dex (Moveset Mais Recente):</strong> carregado a partir do jogo principal mais novo em que este Pokémon apareceu (
+              <strong>Pokédex Nacional (lista de golpes mais recente):</strong> carregada a partir do jogo principal mais recente em que este Pokémon apareceu (
               <strong>{getVersionLabel(latestMainlineVersionGroup)}</strong>).
             </span>
           </div>
@@ -227,7 +227,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
           <div className="px-6 py-2.5 bg-indigo-950/60 border-b border-indigo-800/60 text-xs text-indigo-200 flex items-center gap-2">
             <Info className="w-4 h-4 text-indigo-400 shrink-0" />
             <span>
-              <strong>Fallback Pokémon Champions ativo:</strong> exibindo o learnset completo da Gen 9 (<strong>Scarlet & Violet</strong>) para este Pokémon.
+              <strong>Alternativa de Pokémon Champions ativa:</strong> exibindo a lista completa de golpes da 9ª geração (<strong>Scarlet & Violet</strong>) para este Pokémon.
             </span>
           </div>
         )}
@@ -237,7 +237,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
           nationalDexLatestMoveNames.length === 0 &&
           !includeAllGames && (
             <div className="px-6 py-2.5 bg-amber-950/50 border-b border-amber-800/60 text-xs text-amber-200">
-              Este Pokémon não possui learnset exclusivo registrado em{' '}
+              Este Pokémon não possui uma lista exclusiva de golpes registrada em{' '}
               <strong>{getVersionLabel(versionGroup)}</strong> na PokéAPI. Exibindo golpes disponíveis de outras gerações.
             </div>
           )}
@@ -264,7 +264,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
               <option value="">Todos os Tipos</option>
               {POKEMON_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {getPokemonTypeLabel(t)}
                 </option>
               ))}
             </select>
@@ -276,9 +276,9 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
             className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
           >
             <option value="">Todas Categorias</option>
-            <option value="physical">Physical (Físico)</option>
-            <option value="special">Special (Especial)</option>
-            <option value="status">Status</option>
+            <option value="physical">Físico</option>
+            <option value="special">Especial</option>
+            <option value="status">Estado</option>
           </select>
 
           <input

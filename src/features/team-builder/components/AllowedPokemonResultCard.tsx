@@ -91,7 +91,7 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
                     : 'bg-slate-900 border-slate-800 text-slate-300'
                 }`}
               >
-                {ab.name.replace(/-/g, ' ')} {ab.isHidden && '(HA)'}
+                {ab.name.replace(/-/g, ' ')} {ab.isHidden && '(Oculta)'}
               </span>
             ))}
           </div>
@@ -100,19 +100,19 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
 
       <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
         <div className="flex items-center justify-between text-[10px] text-slate-400">
-          <span className="font-semibold uppercase tracking-wider">Base Stats</span>
-          {bst !== null && <span className="font-mono text-indigo-300">BST {bst}</span>}
+          <span className="font-semibold uppercase tracking-wider">Atributos Base</span>
+          {bst !== null && <span className="font-mono text-indigo-300">Total {bst}</span>}
         </div>
         {isLoading || !detail ? (
           <div className="h-8 bg-slate-900 rounded animate-pulse" />
         ) : (
           <div className="grid grid-cols-6 gap-1 text-center bg-slate-900/90 rounded-lg p-1.5 border border-slate-800/80">
             <div>
-              <p className="text-[9px] text-slate-500">HP</p>
+              <p className="text-[9px] text-slate-500">PS</p>
               <p className="text-xs font-mono font-bold text-slate-200">{detail.baseStats.hp}</p>
             </div>
             <div>
-              <p className="text-[9px] text-slate-500">ATK</p>
+              <p className="text-[9px] text-slate-500">ATQ</p>
               <p className="text-xs font-mono font-bold text-slate-200">{detail.baseStats.attack}</p>
             </div>
             <div>
@@ -120,19 +120,19 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
               <p className="text-xs font-mono font-bold text-slate-200">{detail.baseStats.defense}</p>
             </div>
             <div>
-              <p className="text-[9px] text-slate-500">SPA</p>
+              <p className="text-[9px] text-slate-500">ATQ.ESP</p>
               <p className="text-xs font-mono font-bold text-slate-200">
                 {detail.baseStats.specialAttack}
               </p>
             </div>
             <div>
-              <p className="text-[9px] text-slate-500">SPD</p>
+              <p className="text-[9px] text-slate-500">DEF.ESP</p>
               <p className="text-xs font-mono font-bold text-slate-200">
                 {detail.baseStats.specialDefense}
               </p>
             </div>
             <div className="rounded bg-indigo-950/60 border border-indigo-800/50">
-              <p className="text-[9px] text-indigo-300 font-semibold">SPE</p>
+              <p className="text-[9px] text-indigo-300 font-semibold">VEL</p>
               <p className="text-xs font-mono font-extrabold text-indigo-200">
                 {detail.baseStats.speed}
               </p>

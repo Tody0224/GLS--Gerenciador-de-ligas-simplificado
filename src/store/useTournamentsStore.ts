@@ -680,7 +680,7 @@ export const useTournamentsStore = create<TournamentsState>()(
 
         const targetMatch = tournament.matches.find((m) => m.id === matchId);
         if (!targetMatch || targetMatch.phase !== 'top_cut') {
-          return { ok: false, error: 'Partida do Top Cut não encontrada.' };
+          return { ok: false, error: 'Partida das eliminatórias finais não encontrada.' };
         }
 
         if (!targetMatch.playerAId || !targetMatch.playerBId) {
@@ -698,7 +698,7 @@ export const useTournamentsStore = create<TournamentsState>()(
         );
 
         if (!validation.valid || !validation.winnerSlot || validation.winnerSlot === 'TIE') {
-          return { ok: false, error: validation.error ?? 'Placar inválido para Top Cut.' };
+          return { ok: false, error: validation.error ?? 'Placar inválido para as eliminatórias finais.' };
         }
 
         const winnerId =

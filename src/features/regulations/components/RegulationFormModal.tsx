@@ -189,7 +189,7 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
               >
                 <div className="flex items-center gap-2 font-semibold text-sm text-rose-300">
                   <Ban className="w-4 h-4" />
-                  <span>Todos liberados (exceto banidos)</span>
+                  <span>Lista de banidos</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-1">
                   Todos os Pokémon podem jogar por padrão. Você só escolhe quem está banido.
@@ -210,7 +210,7 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
                   <span>Somente selecionados</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-1">
-                  Apenas os Pokémon que você marcar como permitidos aparecerão no Team Builder.
+                  Apenas os Pokémon que você marcar como permitidos aparecerão no Montador de Equipes.
                 </p>
               </button>
             </div>

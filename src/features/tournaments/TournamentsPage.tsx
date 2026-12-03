@@ -42,7 +42,7 @@ function getStatusBadge(status: Tournament['status']) {
       };
     case 'top_cut':
       return {
-        label: 'Top Cut Eliminatório',
+        label: 'Eliminatórias Finais',
         className: 'bg-amber-950/80 text-amber-300 border-amber-700/60',
       };
     case 'finalizado':
@@ -274,7 +274,7 @@ export const TournamentsPage: React.FC = () => {
             <span>Campeonatos</span>
           </h2>
           <p className="text-sm text-slate-400">
-            Crie torneios em <strong>Fase Suíça + Top Cut</strong> vinculados a uma regulação e convide treinadores por link.
+            Crie torneios com <strong>fase suíça e eliminatórias finais</strong>, vinculados a uma regulação, e convide treinadores por link.
           </p>
         </div>
 

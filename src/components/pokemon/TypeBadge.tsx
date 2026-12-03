@@ -1,5 +1,5 @@
 import React from 'react';
-import { TYPE_COLORS } from '../../domain/constants/types';
+import { getPokemonTypeLabel, TYPE_COLORS } from '../../domain/constants/types';
 
 interface TypeBadgeProps {
   type: string;
@@ -13,7 +13,7 @@ export const TypeBadge: React.FC<TypeBadgeProps> = ({ type, size = 'md' }) => {
     <span
       className={`inline-flex items-center rounded-full font-semibold uppercase tracking-wider ${sizeClass} ${colorClass}`}
     >
-      {type}
+      {getPokemonTypeLabel(type)}
     </span>
   );
 };

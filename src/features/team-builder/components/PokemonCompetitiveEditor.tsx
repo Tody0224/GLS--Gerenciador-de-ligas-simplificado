@@ -279,7 +279,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 title={speedAnalysis.tier.description}
               >
                 <Gauge className="w-3 h-3" />
-                <span>Speed Tier {speedAnalysis.tier.shortLabel}</span>
+                <span>Faixa de Velocidade {speedAnalysis.tier.shortLabel}</span>
               </span>
             </div>
             <h3 className="text-xl font-bold text-white capitalize">
@@ -393,7 +393,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
           <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
             <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>Habilidade (Ability)</span>
+              <span>              Habilidade</span>
             </label>
 
             <div className="grid grid-cols-1 gap-2">
@@ -441,15 +441,15 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
 
           <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Estatísticas Base (BST:{' '}
+              Atributos Base (Total:{' '}
               {Object.values(detail.baseStats).reduce((a, b) => a + b, 0)})
             </p>
-            <StatBar label="HP" value={detail.baseStats.hp} />
-            <StatBar label="Atk" value={detail.baseStats.attack} />
-            <StatBar label="Def" value={detail.baseStats.defense} />
-            <StatBar label="SpA" value={detail.baseStats.specialAttack} />
-            <StatBar label="SpD" value={detail.baseStats.specialDefense} />
-            <StatBar label="Spe" value={detail.baseStats.speed} />
+            <StatBar label={STAT_SHORT_LABELS.hp} value={detail.baseStats.hp} />
+            <StatBar label={STAT_SHORT_LABELS.attack} value={detail.baseStats.attack} />
+            <StatBar label={STAT_SHORT_LABELS.defense} value={detail.baseStats.defense} />
+            <StatBar label={STAT_SHORT_LABELS.specialAttack} value={detail.baseStats.specialAttack} />
+            <StatBar label={STAT_SHORT_LABELS.specialDefense} value={detail.baseStats.specialDefense} />
+            <StatBar label={STAT_SHORT_LABELS.speed} value={detail.baseStats.speed} />
           </div>
 
           <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
@@ -484,7 +484,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex-1 space-y-1">
                 <label className="block text-[11px] font-semibold uppercase text-slate-400">
-                  Nature
+                  Natureza
                 </label>
                 <select
                   value={member.nature}
@@ -521,7 +521,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               </div>
             </div>
 
-            {/* Painel de Análise de Speed Tier & Velocidade Efetiva */}
+            {/* Painel de análise da faixa e da velocidade efetiva */}
             <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-lg bg-indigo-950/70 border border-indigo-700/50 text-indigo-300 shrink-0">
@@ -530,7 +530,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-white">
-                      Speed Efetiva: <span className="font-mono text-indigo-300">{speedAnalysis.effectiveSpeed}</span>
+                      Velocidade Efetiva: <span className="font-mono text-indigo-300">{speedAnalysis.effectiveSpeed}</span>
                     </span>
                     {speedAnalysis.itemModifierLabel && (
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-indigo-950 text-indigo-200 border border-indigo-700/60">

@@ -284,7 +284,7 @@ export const TournamentInvitePage: React.FC = () => {
                 to={`/team-builder?tournamentId=${tournament.id}`}
                 className="underline font-semibold text-emerald-200 shrink-0"
               >
-                Abrir Team Builder
+                Abrir Montador de Equipes
               </Link>
             </div>
           )}
@@ -399,7 +399,7 @@ export const TournamentInvitePage: React.FC = () => {
                         className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-400 hover:text-indigo-300"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Abrir Team Builder</span>
+                        <span>Abrir Montador de Equipes</span>
                       </Link>
                     </div>
 
@@ -422,7 +422,7 @@ export const TournamentInvitePage: React.FC = () => {
                       <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-3">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-slate-300">
-                            Prévia Pública (Team Preview):
+                            Prévia Pública da Equipe:
                           </span>
                           <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                             <EyeOff className="w-3.5 h-3.5 text-indigo-400" />
@@ -434,7 +434,7 @@ export const TournamentInvitePage: React.FC = () => {
 
                         {!hasAtLeastOnePokemon ? (
                           <div className="p-2.5 rounded-lg bg-amber-950/50 border border-amber-700/60 text-xs text-amber-200">
-                            Esta equipe está vazia. Adicione pelo menos 1 Pokémon no Team Builder ou entre no campeonato sem equipe e envie depois.
+                            Esta equipe está vazia. Adicione pelo menos 1 Pokémon no Montador de Equipes ou entre no campeonato sem equipe e envie depois.
                           </div>
                         ) : blockingErrors.length > 0 ? (
                           <div className="p-2.5 rounded-lg bg-rose-950/60 border border-rose-800 text-xs text-rose-200 space-y-1">

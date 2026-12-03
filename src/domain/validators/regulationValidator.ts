@@ -14,5 +14,5 @@ export function isPokemonAllowedInRegulation(
 export function getRuleTypeLabel(ruleType: Regulation['ruleType']): string {
   return ruleType === 'only_selected'
     ? 'Somente selecionados'
-    : 'Todos liberados (exceto banidos)';
+    : 'Lista de banidos';
 }

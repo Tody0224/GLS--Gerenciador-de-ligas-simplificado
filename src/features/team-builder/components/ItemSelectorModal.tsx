@@ -95,7 +95,7 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
             <Backpack className="w-5 h-5 text-indigo-400" />
             <div>
               <h3 className="text-base sm:text-lg font-bold text-white">
-                Selecionar Item Competitivo (Held Item)
+                Selecionar Item Competitivo (item equipado)
               </h3>
               <p className="text-xs text-slate-400">
                 Apenas itens competitivos válidos em batalha ({holdableItems.length} itens filtrados)

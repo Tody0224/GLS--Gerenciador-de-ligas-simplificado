@@ -23,7 +23,7 @@ import { useTeamsStore } from '../../store/useTeamsStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
 import { useTournamentsStore } from '../../store/useTournamentsStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { POKEMON_TYPES } from '../../domain/constants/types';
+import { getPokemonTypeLabel, POKEMON_TYPES } from '../../domain/constants/types';
 import { getVersionLabel } from '../../domain/constants/versionGroups';
 import {
   fetchAllAbilitiesIndex,
@@ -482,7 +482,7 @@ export const TeamBuilderPage: React.FC = () => {
     let reg = tournamentRegulationInAccount ?? currentRegulation;
     if (!reg) {
       reg = addRegulation({
-        name: 'Regulação Livre (Gen 9)',
+        name: 'Regulação Livre (Geração 9)',
         description: 'Todos os Pokémon liberados para montagem rápida de equipes.',
         generation: 9,
         versionGroup: 'scarlet-violet',
@@ -561,7 +561,7 @@ export const TeamBuilderPage: React.FC = () => {
         )}
 
         <div>
-          <h2 className="text-2xl font-bold text-white">Team Builder</h2>
+          <h2 className="text-2xl font-bold text-white">Equipes</h2>
           <p className="text-sm text-slate-400">
             Monte equipes competitivas completas com abas individuais para cada Pokémon.
           </p>
@@ -791,7 +791,7 @@ export const TeamBuilderPage: React.FC = () => {
         </div>
       )}
 
-      {/* Abas: Montar Equipe vs Comparação de Speed */}
+      {/* Abas: Montar equipe e comparar velocidades */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
         <button
           type="button"
@@ -816,7 +816,7 @@ export const TeamBuilderPage: React.FC = () => {
           }`}
         >
           <Gauge className="w-4 h-4" />
-          <span>Comparação de Speed</span>
+          <span>Comparação de Velocidade</span>
         </button>
       </div>
 
@@ -875,7 +875,7 @@ export const TeamBuilderPage: React.FC = () => {
             </h3>
             <p className="text-xs text-slate-400">
               Combine filtros de tipos, habilidade, <strong>múltiplos golpes</strong> e{' '}
-              <strong>Speed Tier / faixa de Speed</strong>, e ordene por velocidade ou BST.
+              <strong>Faixa de Velocidade</strong>, e ordene por velocidade ou total de atributos base.
             </p>
           </div>
 
@@ -914,7 +914,7 @@ export const TeamBuilderPage: React.FC = () => {
               <option value="">Tipo 1 (Todos)</option>
               {POKEMON_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {getPokemonTypeLabel(t)}
                 </option>
               ))}
             </select>
@@ -930,7 +930,7 @@ export const TeamBuilderPage: React.FC = () => {
               <option value="">Tipo 2 (Opcional)</option>
               {POKEMON_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {getPokemonTypeLabel(t)}
                 </option>
               ))}
             </select>
@@ -990,7 +990,7 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Linha 2 de Filtros: Ordenador de Speed/BST, Seletor de Speed Tier e Faixa de Speed Base */}
+        {/* Linha 2 de filtros: ordenação por velocidade/atributos, faixa de velocidade e velocidade base */}
         <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <div className="space-y-1">
             <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -1003,23 +1003,23 @@ export const TeamBuilderPage: React.FC = () => {
               className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
             >
               <option value="pokedex">Pokédex (#)</option>
-              <option value="speed-desc">Speed: Maior → Menor</option>
-              <option value="speed-asc">Speed: Menor → Maior</option>
-              <option value="bst-desc">BST: Maior → Menor</option>
+              <option value="speed-desc">Velocidade: Maior → Menor</option>
+              <option value="speed-asc">Velocidade: Menor → Maior</option>
+              <option value="bst-desc">Total de atributos: Maior → Menor</option>
             </select>
           </div>
 
           <div className="space-y-1">
             <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               <Gauge className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Filtrar por Speed Tier</span>
+              <span>Filtrar por faixa de velocidade</span>
             </label>
             <select
               value={speedTierFilter}
               onChange={(e) => setSpeedTierFilter(e.target.value as SpeedTierId | 'all')}
               className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
             >
-              <option value="all">Todos os Speed Tiers</option>
+              <option value="all">Todas as faixas de velocidade</option>
               {SPEED_TIER_ORDER.map((tierId) => {
                 const info = getSpeedTierInfo(tierId);
                 return (
@@ -1033,7 +1033,7 @@ export const TeamBuilderPage: React.FC = () => {
 
           <div className="space-y-1">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Speed Base Mínima
+              Velocidade Base Mínima
             </label>
             <input
               type="number"
@@ -1048,7 +1048,7 @@ export const TeamBuilderPage: React.FC = () => {
 
           <div className="space-y-1">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Speed Base Máxima
+              Velocidade Base Máxima
             </label>
             <input
               type="number"
@@ -1100,7 +1100,7 @@ export const TeamBuilderPage: React.FC = () => {
                   currentRegulation.versionGroup
                 )}...`
               : isLoadingCatalogStats
-              ? 'Carregando estatísticas de Speed dos Pokémon permitidos para ordenar/filtrar...'
+              ? 'Carregando dados de velocidade dos Pokémon permitidos para ordenar/filtrar...'
               : 'Filtrando Pokémon permitidos na PokéAPI...'}
           </div>
         ) : filteredAllowedPokemon.length === 0 ? (
@@ -1109,7 +1109,7 @@ export const TeamBuilderPage: React.FC = () => {
               Nenhum Pokémon permitido encontrado com esses filtros.
             </p>
             <p className="text-xs text-slate-500">
-              Tente remover algum golpe, ajustar a faixa de Speed ou liberar mais espécies na aba Regulações.
+              Tente remover algum golpe, ajustar a faixa de velocidade ou liberar mais espécies na aba Regulações.
             </p>
           </div>
         ) : (

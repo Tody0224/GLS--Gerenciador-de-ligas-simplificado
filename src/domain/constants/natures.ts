@@ -35,10 +35,10 @@ export const NATURES: NatureModifier[] = [
 ];
 
 export const STAT_SHORT_LABELS: Record<StatKey, string> = {
-  hp: 'HP',
-  attack: 'Atk',
-  defense: 'Def',
-  specialAttack: 'SpA',
-  specialDefense: 'SpD',
-  speed: 'Spe',
+  hp: 'PS',
+  attack: 'ATQ',
+  defense: 'DEF',
+  specialAttack: 'ATQ.ESP',
+  specialDefense: 'DEF.ESP',
+  speed: 'VEL',
 };

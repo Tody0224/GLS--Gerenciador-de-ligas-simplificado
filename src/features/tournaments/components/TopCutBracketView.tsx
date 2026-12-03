@@ -76,7 +76,7 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
       <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-10 text-center space-y-2">
         <Trophy className="w-10 h-10 text-amber-400 mx-auto" />
         <h3 className="text-base font-bold text-white">
-          Chaveamento Top {tournament.topCutSize} Aguardando Fase Suíça
+          Eliminatórias Finais ({tournament.topCutSize}) aguardando a fase suíça
         </h3>
         <p className="text-xs text-slate-400 max-w-md mx-auto">
           Ao concluir as {tournament.totalSwissRounds} rodadas da Fase Suíça, os{' '}
@@ -101,7 +101,7 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
               </span>
               <h3 className="text-2xl font-extrabold text-white">{champion.username}</h3>
               <p className="text-xs text-slate-300">
-                Seed #{seedMap.get(champion.userId) ?? '-'} na Fase Suíça
+                Classificação #{seedMap.get(champion.userId) ?? '-'} na fase suíça
               </p>
             </div>
           </div>
@@ -119,7 +119,7 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
         </div>
       )}
 
-      {/* Árvore Horizontal do Top Cut */}
+      {/* Chave horizontal das eliminatórias finais */}
       <div className="overflow-x-auto pb-2">
         <div className="min-w-[760px] grid grid-flow-col auto-cols-fr gap-6">
           {roundsGrouped.map((col) => (

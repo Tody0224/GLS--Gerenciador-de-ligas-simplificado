@@ -376,7 +376,7 @@ export const TournamentDetailPage: React.FC = () => {
               {tournament.seriesFormat}
             </span>
             <span className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-indigo-300">
-              Suíço ({tournament.totalSwissRounds}R) + Top {tournament.topCutSize}
+              Fase Suíça ({tournament.totalSwissRounds} rodadas) + Eliminatórias Finais ({tournament.topCutSize})
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-emerald-300">
               <Users className="w-3.5 h-3.5" />
@@ -470,7 +470,7 @@ export const TournamentDetailPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-lg shadow-indigo-600/20"
               >
                 <Wrench className="w-3.5 h-3.5" />
-                <span>{myTeamSubmitted ? 'Editar no Team Builder' : 'Montar Equipe no Team Builder'}</span>
+                <span>{myTeamSubmitted ? 'Editar equipe' : 'Montar equipe'}</span>
               </button>
 
               {myTeamSubmitted && userTeams.length > 0 && (
@@ -511,7 +511,7 @@ export const TournamentDetailPage: React.FC = () => {
             <div className="pt-3 border-t border-slate-800/80 space-y-3">
               {userTeams.length === 0 ? (
                 <p className="text-xs text-slate-400">
-                  Você ainda não possui nenhuma equipe salva. Clique em <strong>Montar Equipe no Team Builder</strong> acima para criar seu time com a regulação já importada!
+                  Você ainda não possui nenhuma equipe salva. Clique em <strong>Montar equipe</strong> acima para criar seu time com a regulação já importada!
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -547,7 +547,7 @@ export const TournamentDetailPage: React.FC = () => {
 
                       {!candidateHasPokemon ? (
                         <p className="text-[11px] text-amber-300">
-                          Esta equipe está vazia. Adicione Pokémon no Team Builder antes de enviá-la.
+                          Esta equipe está vazia. Adicione Pokémon no Montador de Equipes antes de enviá-la.
                         </p>
                       ) : candidateBlockingErrors.length > 0 ? (
                         <div className="text-[11px] text-rose-300 space-y-0.5">

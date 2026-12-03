@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Sliders, Trash2, Sparkles } from 'lucide-react';
 import { TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
-import { NATURES } from '../../../domain/constants/natures';
+import { NATURES, STAT_SHORT_LABELS } from '../../../domain/constants/natures';
 import { fetchPokemonDetail } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
 import { StatBar } from '../../../components/pokemon/StatBar';
@@ -42,7 +42,7 @@ export const MemberQuickEditor: React.FC<MemberQuickEditorProps> = ({
               Editando Slot {slotIndex + 1}: {member.speciesName.replace(/-/g, ' ')}
             </h3>
             <p className="text-xs text-slate-400">
-              Configure apelido, habilidade e Nature (na Etapa 4 adicionaremos golpes filtráveis, itens e sliders de EVs/IVs).
+              Configure apelido, habilidade e natureza (na Etapa 4 adicionaremos golpes filtráveis, itens e controles de EVs/IVs).
             </p>
           </div>
         </div>
@@ -88,7 +88,7 @@ export const MemberQuickEditor: React.FC<MemberQuickEditorProps> = ({
             </div>
           </div>
 
-          {/* Coluna 2: Apelido, Habilidade e Nature */}
+          {/* Coluna 2: Apelido, habilidade e natureza */}
           <div className="space-y-3 bg-slate-950/70 p-4 rounded-xl border border-slate-800">
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2 space-y-1">
@@ -148,7 +148,7 @@ export const MemberQuickEditor: React.FC<MemberQuickEditorProps> = ({
 
             <div className="space-y-1">
               <label className="block text-[11px] font-semibold uppercase text-slate-400">
-                Nature
+                Natureza
               </label>
               <select
                 value={member.nature}
@@ -159,7 +159,7 @@ export const MemberQuickEditor: React.FC<MemberQuickEditorProps> = ({
                   <option key={nat.name} value={nat.name}>
                     {nat.name}
                     {nat.increased && nat.decreased
-                      ? ` (+${nat.increased}, -${nat.decreased})`
+                      ? ` (+${STAT_SHORT_LABELS[nat.increased]}, -${STAT_SHORT_LABELS[nat.decreased]})`
                       : ' (Neutra)'}
                   </option>
                 ))}
@@ -167,17 +167,17 @@ export const MemberQuickEditor: React.FC<MemberQuickEditorProps> = ({
             </div>
           </div>
 
-          {/* Coluna 3: Base Stats */}
+          {/* Coluna 3: atributos base */}
           <div className="space-y-2 bg-slate-950/70 p-4 rounded-xl border border-slate-800">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Estatísticas Base
             </p>
-            <StatBar label="HP" value={detail.baseStats.hp} />
-            <StatBar label="Atk" value={detail.baseStats.attack} />
-            <StatBar label="Def" value={detail.baseStats.defense} />
-            <StatBar label="SpA" value={detail.baseStats.specialAttack} />
-            <StatBar label="SpD" value={detail.baseStats.specialDefense} />
-            <StatBar label="Spe" value={detail.baseStats.speed} />
+            <StatBar label={STAT_SHORT_LABELS.hp} value={detail.baseStats.hp} />
+            <StatBar label={STAT_SHORT_LABELS.attack} value={detail.baseStats.attack} />
+            <StatBar label={STAT_SHORT_LABELS.defense} value={detail.baseStats.defense} />
+            <StatBar label={STAT_SHORT_LABELS.specialAttack} value={detail.baseStats.specialAttack} />
+            <StatBar label={STAT_SHORT_LABELS.specialDefense} value={detail.baseStats.specialDefense} />
+            <StatBar label={STAT_SHORT_LABELS.speed} value={detail.baseStats.speed} />
           </div>
         </div>
       )}

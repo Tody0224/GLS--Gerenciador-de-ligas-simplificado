@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { fetchPokemonDetail } from '../../services/pokeapi/endpoints';
 import { TypeBadge } from './TypeBadge';
 import { StatBar } from './StatBar';
+import { STAT_SHORT_LABELS } from '../../domain/constants/natures';
 
 interface PokemonDetailModalProps {
   pokemonId: number | null;
@@ -81,7 +82,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                             : 'bg-slate-800 border-slate-700 text-slate-200'
                         }`}
                       >
-                        {ab.name.replace(/-/g, ' ')} {ab.isHidden && '(Hidden)'}
+                        {ab.name.replace(/-/g, ' ')} {ab.isHidden && '(Oculta)'}
                       </span>
                     ))}
                   </div>
@@ -91,15 +92,15 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
 
             <div className="space-y-2 pt-2 border-t border-slate-800">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Estatísticas Base (BST:{' '}
+                Atributos Base (Total:{' '}
                 {Object.values(selectedDetail.baseStats).reduce((a, b) => a + b, 0)})
               </p>
-              <StatBar label="HP" value={selectedDetail.baseStats.hp} />
-              <StatBar label="Atk" value={selectedDetail.baseStats.attack} />
-              <StatBar label="Def" value={selectedDetail.baseStats.defense} />
-              <StatBar label="SpA" value={selectedDetail.baseStats.specialAttack} />
-              <StatBar label="SpD" value={selectedDetail.baseStats.specialDefense} />
-              <StatBar label="Spe" value={selectedDetail.baseStats.speed} />
+              <StatBar label={STAT_SHORT_LABELS.hp} value={selectedDetail.baseStats.hp} />
+              <StatBar label={STAT_SHORT_LABELS.attack} value={selectedDetail.baseStats.attack} />
+              <StatBar label={STAT_SHORT_LABELS.defense} value={selectedDetail.baseStats.defense} />
+              <StatBar label={STAT_SHORT_LABELS.specialAttack} value={selectedDetail.baseStats.specialAttack} />
+              <StatBar label={STAT_SHORT_LABELS.specialDefense} value={selectedDetail.baseStats.specialDefense} />
+              <StatBar label={STAT_SHORT_LABELS.speed} value={selectedDetail.baseStats.speed} />
             </div>
           </>
         )}

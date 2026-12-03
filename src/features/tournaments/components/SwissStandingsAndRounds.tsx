@@ -144,7 +144,7 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
             </p>
           </div>
 
-          {/* Botão do Organizador para Avançar Rodada ou Iniciar Top Cut */}
+          {/* Botão do organizador para avançar a rodada ou iniciar as eliminatórias finais */}
           {isOrganizer && tournament.status === 'suico_em_andamento' && (
             <button
               type="button"
@@ -160,7 +160,7 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
               ) : (
                 <>
                   <Trophy className="w-4 h-4" />
-                  <span>Encerrar Suíço e Gerar Top {tournament.topCutSize}</span>
+                  <span>Encerrar Fase Suíça e Gerar Eliminatórias Finais ({tournament.topCutSize})</span>
                 </>
               )}
             </button>
@@ -440,7 +440,7 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
             <h3 className="text-base font-bold text-white">Classificação ao Vivo (Fase Suíça)</h3>
             <p className="text-xs text-slate-400">
               Critérios: 1º Pontos • 2º OMW% (força dos oponentes) • 3º Saldo de Games. Os{' '}
-              <strong className="text-indigo-300">{tournament.topCutSize} primeiros</strong> avançam para o Top Cut.
+              <strong className="text-indigo-300">{tournament.topCutSize} primeiros</strong> avançam para as eliminatórias finais.
             </p>
           </div>
         </div>
@@ -451,7 +451,7 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
               <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 <th className="py-3 px-4">#</th>
                 <th className="py-3 px-4">Treinador</th>
-                <th className="py-3 px-4">Equipe (Team Preview)</th>
+                <th className="py-3 px-4">Equipe (prévia)</th>
                 <th className="py-3 px-4 text-center">Pts</th>
                 <th className="py-3 px-4 text-center">V - E - D</th>
                 <th className="py-3 px-4 text-center">OMW%</th>

@@ -9,7 +9,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { Regulation } from '../../../domain/models/regulation';
-import { POKEMON_TYPES } from '../../../domain/constants/types';
+import { getPokemonTypeLabel, POKEMON_TYPES } from '../../../domain/constants/types';
 import {
   fetchAllPokemonIndex,
   fetchPokemonIdsByType,
@@ -142,8 +142,8 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
           </div>
           <span className="text-xs text-slate-400">
             {isOnlySelectedMode
-              ? 'Apenas os Pokémon listados abaixo estarão disponíveis no Team Builder.'
-              : 'Todos os outros Pokémon estão liberados no Team Builder.'}
+              ? 'Apenas os Pokémon listados abaixo estarão disponíveis no Montador de Equipes.'
+              : 'Todos os outros Pokémon estão liberados no Montador de Equipes.'}
           </span>
         </div>
 
@@ -231,7 +231,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                 <option value="">Todos os Tipos</option>
                 {POKEMON_TYPES.map((t) => (
                   <option key={t} value={t}>
-                    {t}
+                    {getPokemonTypeLabel(t)}
                   </option>
                 ))}
               </select>

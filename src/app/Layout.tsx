@@ -88,14 +88,20 @@ export const Layout: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/90 backdrop-blur">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">
-              GLS
-            </div>
-            <div className="hidden md:block">
-              <h1 className="font-bold text-base leading-tight text-white">GLS</h1>
-              <p className="text-[11px] text-slate-400">Gerenciador de Ligas Simplificado</p>
-            </div>
+          <div className="shrink-0">
+            <NavLink
+              to="/regulacoes"
+              aria-label="Ir para a página inicial"
+              className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+            >
+              <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">
+                GLS
+              </div>
+              <div className="hidden md:block">
+                <h1 className="font-bold text-base leading-tight text-white">GLS</h1>
+                <p className="text-[11px] text-slate-400">Gerenciador de Ligas Simplificado</p>
+              </div>
+            </NavLink>
           </div>
 
           <nav className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto" aria-label="Navegação principal">
@@ -109,11 +115,11 @@ export const Layout: React.FC = () => {
             </NavLink>
             <NavLink to="/team-builder" className={linkClass}>
               <Users className="w-4 h-4 shrink-0" />
-              <span>Team Builder</span>
+              <span>Equipes</span>
             </NavLink>
             <NavLink to="/speed-tiers" className={linkClass}>
               <Gauge className="w-4 h-4 shrink-0" />
-              <span>Speed Tiers</span>
+              <span>Faixas de Velocidade</span>
             </NavLink>
             <NavLink to="/campeonatos" className={linkClass}>
               <Trophy className="w-4 h-4 shrink-0" />

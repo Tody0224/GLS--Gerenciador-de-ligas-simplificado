@@ -8,11 +8,11 @@ export type CompetitiveItemCategory =
 
 export const COMPETITIVE_ITEM_CATEGORY_LABELS: Record<CompetitiveItemCategory, string> = {
   all: 'Todos',
-  offensive: 'Ofensivos & Choice',
-  defensive: 'Defensivos & Utilidade',
-  weather_setup: 'Clima, Terreno & Setup',
-  berries: 'Berries',
-  species_mega: 'Específicos & Mega',
+  offensive: 'Ofensivos e Itens de Escolha',
+  defensive: 'Defensivos e Utilidade',
+  weather_setup: 'Clima, Terreno e Preparação',
+  berries: 'Frutas',
+  species_mega: 'Específicos e Mega Evolução',
 };
 
 const OFFENSIVE_ITEMS = new Set<string>([

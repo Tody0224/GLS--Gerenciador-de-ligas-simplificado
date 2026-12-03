@@ -17,7 +17,7 @@ import {
   fetchPokemonIdsByMove,
   fetchPokemonIdsByType,
 } from '../../services/pokeapi/endpoints';
-import { POKEMON_TYPES } from '../../domain/constants/types';
+import { getPokemonTypeLabel, POKEMON_TYPES } from '../../domain/constants/types';
 import {
   GAME_VERSION_OPTIONS,
   NATIONAL_DEX_VERSION_GROUP,
@@ -28,6 +28,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { TypeBadge } from '../../components/pokemon/TypeBadge';
 import { StatBar } from '../../components/pokemon/StatBar';
 import { LoadingSkeleton } from '../../components/feedback/LoadingSkeleton';
+import { STAT_SHORT_LABELS } from '../../domain/constants/natures';
 
 export const PokedexPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
@@ -242,7 +243,7 @@ export const PokedexPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-semibold uppercase text-slate-400">
-              Learnset de Golpes:
+              Lista de golpes:
             </span>
             <select
               value={referenceVersionGroup}
@@ -271,7 +272,7 @@ export const PokedexPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Barra de Filtros Avançados (idêntica ao Team Builder) */}
+      {/* Barra de filtros avançados */}
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="relative">
@@ -295,7 +296,7 @@ export const PokedexPage: React.FC = () => {
               <option value="">Tipo 1 (Todos)</option>
               {POKEMON_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {type}
+                  {getPokemonTypeLabel(type)}
                 </option>
               ))}
             </select>
@@ -311,7 +312,7 @@ export const PokedexPage: React.FC = () => {
               <option value="">Tipo 2 (Opcional)</option>
               {POKEMON_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {type}
+                  {getPokemonTypeLabel(type)}
                 </option>
               ))}
             </select>
@@ -531,7 +532,7 @@ export const PokedexPage: React.FC = () => {
                                 : 'bg-slate-800 border-slate-700 text-slate-200'
                             }`}
                           >
-                            {ab.name.replace(/-/g, ' ')} {ab.isHidden && '(Hidden)'}
+                            {ab.name.replace(/-/g, ' ')} {ab.isHidden && '(Oculta)'}
                           </span>
                         ))}
                       </div>
@@ -541,15 +542,15 @@ export const PokedexPage: React.FC = () => {
 
                 <div className="space-y-2 pt-2 border-t border-slate-800">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Estatísticas Base (BST:{' '}
+                    Atributos Base (Total:{' '}
                     {Object.values(selectedDetail.baseStats).reduce((a, b) => a + b, 0)})
                   </p>
-                  <StatBar label="HP" value={selectedDetail.baseStats.hp} />
-                  <StatBar label="Atk" value={selectedDetail.baseStats.attack} />
-                  <StatBar label="Def" value={selectedDetail.baseStats.defense} />
-                  <StatBar label="SpA" value={selectedDetail.baseStats.specialAttack} />
-                  <StatBar label="SpD" value={selectedDetail.baseStats.specialDefense} />
-                  <StatBar label="Spe" value={selectedDetail.baseStats.speed} />
+                  <StatBar label={STAT_SHORT_LABELS.hp} value={selectedDetail.baseStats.hp} />
+                  <StatBar label={STAT_SHORT_LABELS.attack} value={selectedDetail.baseStats.attack} />
+                  <StatBar label={STAT_SHORT_LABELS.defense} value={selectedDetail.baseStats.defense} />
+                  <StatBar label={STAT_SHORT_LABELS.specialAttack} value={selectedDetail.baseStats.specialAttack} />
+                  <StatBar label={STAT_SHORT_LABELS.specialDefense} value={selectedDetail.baseStats.specialDefense} />
+                  <StatBar label={STAT_SHORT_LABELS.speed} value={selectedDetail.baseStats.speed} />
                 </div>
               </>
             )}

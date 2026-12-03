@@ -11,7 +11,7 @@ interface TeamPreviewStripProps {
 
 /**
  * Exibe exclusivamente os Pokémon inscritos (sprites e nomes das espécies).
- * Golpes, itens, habilidades, Nature, EVs e IVs permanecem ocultos.
+ * Golpes, itens, habilidades, natureza, EVs e IVs permanecem ocultos.
  */
 export const TeamPreviewStrip: React.FC<TeamPreviewStripProps> = ({
   teamPreview = [],
@@ -39,7 +39,7 @@ export const TeamPreviewStrip: React.FC<TeamPreviewStripProps> = ({
       {showPrivacyBadge && (
         <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
           <EyeOff className="w-3 h-3 text-indigo-400" />
-          <span>Team Preview (apenas espécies visíveis • builds ocultas)</span>
+          <span>Prévia da equipe (apenas espécies visíveis • configurações ocultas)</span>
         </div>
       )}
 
