@@ -16,6 +16,10 @@ Aplicação web full-stack para criação e gerenciamento de regulações compet
    ```
    O sistema ficará disponível em `http://localhost:3000` (usando `server/data/db.json` localmente ou `DATABASE_URL` se configurada).
 
+## Desenvolvimento
+
+Consulte [AGENTS.md](./AGENTS.md) para o mapa da arquitetura, convenções e orientações de exploração e validação do código.
+
 ## Banco de dados online gratuito e sem expiração (Neon + Render)
 
 1. Crie uma conta gratuita em **https://neon.tech** (plano Free não expira).

@@ -97,7 +97,11 @@ export const PokedexPage: React.FC = () => {
     [normalizedAbility, allAbilities]
   );
 
-  const { data: abilityIds, isLoading: isLoadingAbility } = useQuery({
+  const {
+    data: abilityIds,
+    isLoading: isLoadingAbility,
+    isError: isAbilityFilterError,
+  } = useQuery({
     queryKey: ['pokemon-ability-ids', normalizedAbility],
     queryFn: () => fetchPokemonIdsByAbility(normalizedAbility),
     enabled: isAbilityValid,
@@ -109,6 +113,7 @@ export const PokedexPage: React.FC = () => {
       queryFn: () => fetchPokemonIdsByMove(moveName, referenceVersionGroup || undefined),
     })),
   });
+  const isMoveFilterError = moveQueries.some((query) => query.isError);
 
   const { data: selectedDetail, isLoading: isLoadingDetail } = useQuery({
     queryKey: ['pokemon-detail', selectedPokemonId],
@@ -397,7 +402,14 @@ export const PokedexPage: React.FC = () => {
         </div>
       )}
 
-      {isFiltering ? (
+      {isAbilityFilterError || isMoveFilterError ? (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-sm"
+        >
+          Não foi possível aplicar o filtro de golpes ou habilidades. Verifique sua conexão e tente novamente.
+        </div>
+      ) : isFiltering ? (
         <div className="space-y-4">
           {isLoadingMoves && (
             <div className="text-xs text-indigo-300 text-center">

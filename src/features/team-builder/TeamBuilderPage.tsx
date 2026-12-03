@@ -198,7 +198,11 @@ export const TeamBuilderPage: React.FC = () => {
     [normalizedAbility, allAbilities]
   );
 
-  const { data: abilityIds, isLoading: isLoadingAbility } = useQuery({
+  const {
+    data: abilityIds,
+    isLoading: isLoadingAbility,
+    isError: isAbilityFilterError,
+  } = useQuery({
     queryKey: ['pokemon-ability-ids', normalizedAbility],
     queryFn: () => fetchPokemonIdsByAbility(normalizedAbility),
     enabled: isAbilityValid,
@@ -212,6 +216,7 @@ export const TeamBuilderPage: React.FC = () => {
       queryFn: () => fetchPokemonIdsByMove(moveName, activeVersionGroup),
     })),
   });
+  const isMoveFilterError = moveQueries.some((query) => query.isError);
 
   const activeMemberIds = useMemo(
     () =>
@@ -1081,7 +1086,14 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
         )}
 
-        {isFiltering ? (
+        {isAbilityFilterError || isMoveFilterError ? (
+          <div
+            role="alert"
+            className="p-4 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-sm"
+          >
+            Não foi possível aplicar o filtro de golpes ou habilidades. Verifique sua conexão e tente novamente.
+          </div>
+        ) : isFiltering ? (
           <div className="py-12 text-center text-sm text-slate-400">
             {isLoadingMoves && currentRegulation
               ? `Verificando Pokémon que aprendem os golpes selecionados em ${getVersionLabel(

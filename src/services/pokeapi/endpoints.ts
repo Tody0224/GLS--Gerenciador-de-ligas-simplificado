@@ -25,7 +25,19 @@ interface RawNamedListResponse {
 
 interface RawPokemonSpeciesResponse {
   evolves_from_species: { name: string; url: string } | null;
+  evolution_chain: { url: string };
 }
+
+interface RawEvolutionChainLink {
+  species: { name: string; url: string };
+  evolves_to: RawEvolutionChainLink[];
+}
+
+interface RawEvolutionChainResponse {
+  chain: RawEvolutionChainLink;
+}
+
+const evolutionFamilyCache = new Map<number, Promise<Set<number>>>();
 
 interface RawPokemonResponse {
   id: number;
@@ -94,6 +106,37 @@ interface RawItemResponse {
 function extractIdFromUrl(url: string): number {
   const parts = url.replace(/\/$/, '').split('/');
   return Number(parts[parts.length - 1]);
+}
+
+function collectEvolutionSpeciesIds(link: RawEvolutionChainLink, ids: Set<number>): void {
+  ids.add(extractIdFromUrl(link.species.url));
+  link.evolves_to.forEach((evolution) => collectEvolutionSpeciesIds(evolution, ids));
+}
+
+async function fetchEvolutionFamilyPokemonIds(pokemonId: number): Promise<Set<number>> {
+  const pokemon = await fetchPokeApi<RawPokemonResponse>(`/pokemon/${pokemonId}`);
+  const species = await fetchPokeApi<RawPokemonSpeciesResponse>(
+    `/pokemon-species/${pokemon.species.name}`
+  );
+  const evolutionChainId = extractIdFromUrl(species.evolution_chain.url);
+  const cachedFamily = evolutionFamilyCache.get(evolutionChainId);
+  if (cachedFamily) return cachedFamily;
+
+  const familyRequest = fetchPokeApi<RawEvolutionChainResponse>(
+    `/evolution-chain/${evolutionChainId}`
+  ).then((evolutionChain) => {
+    const speciesIds = new Set<number>();
+    collectEvolutionSpeciesIds(evolutionChain.chain, speciesIds);
+    return speciesIds;
+  });
+  evolutionFamilyCache.set(evolutionChainId, familyRequest);
+
+  try {
+    return await familyRequest;
+  } catch (error) {
+    evolutionFamilyCache.delete(evolutionChainId);
+    throw error;
+  }
 }
 
 export function getOfficialSpriteUrl(id: number): string {
@@ -215,41 +258,48 @@ export async function fetchPokemonIdsByMove(
     )
   );
 
-  if (!versionGroup) {
-    return new Set(candidateIds);
-  }
-
-  const validIds = new Set<number>();
+  const expandedCandidateIds = new Set(candidateIds);
   const batchSize = 25;
 
   for (let i = 0; i < candidateIds.length; i += batchSize) {
     const batch = candidateIds.slice(i, i + batchSize);
-    const settled = await Promise.allSettled(
-      batch.map((id) => fetchPokemonDetail(id))
-    );
+    const families = await Promise.all(batch.map((id) => fetchEvolutionFamilyPokemonIds(id)));
+    families.forEach((family) => family.forEach((id) => expandedCandidateIds.add(id)));
+  }
 
-    for (const result of settled) {
-      if (result.status === 'fulfilled') {
-        const detail = result.value;
-        let effectiveVersionGroup = versionGroup;
+  const validIds = new Set<number>();
+  const expandedIds = Array.from(expandedCandidateIds);
 
-        if (versionGroup === NATIONAL_DEX_VERSION_GROUP) {
-          effectiveVersionGroup =
-            resolveLatestMainlineVersionGroup(detail.moves.map((m) => m.versionGroup)) ??
-            versionGroup;
-        } else if (versionGroup === CHAMPIONS_VERSION_GROUP) {
-          const hasDirect = detail.moves.some((m) => m.versionGroup === CHAMPIONS_VERSION_GROUP);
-          if (!hasDirect) {
-            effectiveVersionGroup = CHAMPIONS_FALLBACK_VERSION_GROUP;
-          }
-        }
+  for (let i = 0; i < expandedIds.length; i += batchSize) {
+    const batch = expandedIds.slice(i, i + batchSize);
+    const details = await Promise.all(batch.map((id) => fetchPokemonDetail(id)));
 
-        const learnsInVersion = detail.moves.some(
-          (m) => m.moveName === normalizedMove && m.versionGroup === effectiveVersionGroup
-        );
-        if (learnsInVersion) {
+    for (const detail of details) {
+      if (!versionGroup) {
+        if (detail.moves.some((m) => m.moveName === normalizedMove)) {
           validIds.add(detail.id);
         }
+        continue;
+      }
+
+      let effectiveVersionGroup = versionGroup;
+
+      if (versionGroup === NATIONAL_DEX_VERSION_GROUP) {
+        effectiveVersionGroup =
+          resolveLatestMainlineVersionGroup(detail.moves.map((m) => m.versionGroup)) ??
+          versionGroup;
+      } else if (versionGroup === CHAMPIONS_VERSION_GROUP) {
+        const hasDirect = detail.moves.some((m) => m.versionGroup === CHAMPIONS_VERSION_GROUP);
+        if (!hasDirect) {
+          effectiveVersionGroup = CHAMPIONS_FALLBACK_VERSION_GROUP;
+        }
+      }
+
+      const learnsInVersion = detail.moves.some(
+        (m) => m.moveName === normalizedMove && m.versionGroup === effectiveVersionGroup
+      );
+      if (learnsInVersion) {
+        validIds.add(detail.id);
       }
     }
   }
