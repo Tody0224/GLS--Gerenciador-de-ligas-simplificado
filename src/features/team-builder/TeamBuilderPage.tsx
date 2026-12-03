@@ -1028,6 +1028,7 @@ export const TeamBuilderPage: React.FC = () => {
       ) : activeViewTab === 'damage' ? (
         <DamageCalculatorView
           activeTeam={activeTeam}
+          regulations={userRegulations}
           activeRegulation={currentRegulation}
         />
       ) : (

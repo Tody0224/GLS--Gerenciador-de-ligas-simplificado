@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
@@ -10,14 +10,23 @@ import {
   LoaderCircle,
   Search,
   Shield,
+  ShieldCheck,
   Sparkles,
   Swords,
   X,
 } from 'lucide-react';
 import { CompetitiveTeam, TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
-import { BaseStats, MoveDetail, PokemonDetail, StatKey } from '../../../domain/models/pokemon';
+import { BaseStats, MoveDetail, StatKey } from '../../../domain/models/pokemon';
 import { NATURES, STAT_SHORT_LABELS } from '../../../domain/constants/natures';
+import { COMPETITIVE_ITEM_SLUGS } from '../../../domain/constants/competitiveItems';
+import {
+  CHAMPIONS_FALLBACK_VERSION_GROUP,
+  CHAMPIONS_VERSION_GROUP,
+  NATIONAL_DEX_VERSION_GROUP,
+  resolveLatestMainlineVersionGroup,
+} from '../../../domain/constants/versionGroups';
+import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
 import {
   BattleTerrain,
   BattleWeather,
@@ -38,19 +47,8 @@ import { TypeBadge } from '../../../components/pokemon/TypeBadge';
 
 interface DamageCalculatorViewProps {
   activeTeam: CompetitiveTeam;
+  regulations: Regulation[];
   activeRegulation: Regulation | null;
-}
-
-interface MetaBenchmarkPreset {
-  id: string;
-  label: string;
-  pokemonId: number;
-  speciesName: string;
-  nature: string;
-  ability: string;
-  heldItem: string | null;
-  evs: BaseStats;
-  sampleMoves: string[];
 }
 
 const DEFAULT_IVS: BaseStats = {
@@ -71,101 +69,11 @@ const ZERO_EVS: BaseStats = {
   speed: 0,
 };
 
-const META_BENCHMARKS: MetaBenchmarkPreset[] = [
-  {
-    id: 'incineroar-bulky',
-    label: 'Incineroar (252 HP / 188+ Def)',
-    pokemonId: 727,
-    speciesName: 'Incineroar',
-    nature: 'Impish',
-    ability: 'intimidate',
-    heldItem: 'sitrus-berry',
-    evs: { hp: 252, attack: 0, defense: 188, specialAttack: 0, specialDefense: 68, speed: 0 },
-    sampleMoves: ['flare-blitz', 'knock-off', 'fake-out', 'u-turn'],
-  },
-  {
-    id: 'urshifu-rapid',
-    label: 'Urshifu-Rapid-Strike (252+ Atk)',
-    pokemonId: 892,
-    speciesName: 'Urshifu-Rapid-Strike',
-    nature: 'Adamant',
-    ability: 'unseen-fist',
-    heldItem: 'mystic-water',
-    evs: { hp: 4, attack: 252, defense: 0, specialAttack: 0, specialDefense: 0, speed: 252 },
-    sampleMoves: ['surging-strikes', 'close-combat', 'aqua-jet', 'u-turn'],
-  },
-  {
-    id: 'flutter-mane',
-    label: 'Flutter Mane (252 SpA / 252+ Spe)',
-    pokemonId: 987,
-    speciesName: 'Flutter Mane',
-    nature: 'Timid',
-    ability: 'protosynthesis',
-    heldItem: 'booster-energy',
-    evs: { hp: 4, attack: 0, defense: 0, specialAttack: 252, specialDefense: 0, speed: 252 },
-    sampleMoves: ['moonblast', 'shadow-ball', 'dazzling-gleam', 'icy-wind'],
-  },
-  {
-    id: 'rillaboom-av',
-    label: 'Rillaboom (252 HP / 116+ Atk AV)',
-    pokemonId: 812,
-    speciesName: 'Rillaboom',
-    nature: 'Adamant',
-    ability: 'grassy-surge',
-    heldItem: 'assault-vest',
-    evs: { hp: 252, attack: 116, defense: 4, specialAttack: 0, specialDefense: 132, speed: 4 },
-    sampleMoves: ['grassy-glide', 'wood-hammer', 'high-horsepower', 'fake-out'],
-  },
-  {
-    id: 'amoonguss',
-    label: 'Amoonguss (244 HP / 156+ Def)',
-    pokemonId: 591,
-    speciesName: 'Amoonguss',
-    nature: 'Bold',
-    ability: 'regenerator',
-    heldItem: 'rocky-helmet',
-    evs: { hp: 244, attack: 0, defense: 156, specialAttack: 0, specialDefense: 108, speed: 0 },
-    sampleMoves: ['pollen-puff', 'clear-smog', 'foul-play', 'sludge-bomb'],
-  },
-  {
-    id: 'gholdengo',
-    label: 'Gholdengo (252+ SpA Specs)',
-    pokemonId: 1000,
-    speciesName: 'Gholdengo',
-    nature: 'Modest',
-    ability: 'good-as-gold',
-    heldItem: 'choice-specs',
-    evs: { hp: 4, attack: 0, defense: 0, specialAttack: 252, specialDefense: 0, speed: 252 },
-    sampleMoves: ['make-it-rain', 'shadow-ball', 'thunderbolt', 'power-gem'],
-  },
-  {
-    id: 'heatran',
-    label: 'Heatran (252 HP / 252+ SpA)',
-    pokemonId: 485,
-    speciesName: 'Heatran',
-    nature: 'Modest',
-    ability: 'flash-fire',
-    heldItem: 'leftovers',
-    evs: { hp: 252, attack: 0, defense: 0, specialAttack: 252, specialDefense: 4, speed: 0 },
-    sampleMoves: ['heat-wave', 'earth-power', 'flash-cannon', 'tera-blast'],
-  },
-  {
-    id: 'dondozo',
-    label: 'Dondozo (252 HP / 252+ Def)',
-    pokemonId: 977,
-    speciesName: 'Dondozo',
-    nature: 'Impish',
-    ability: 'unaware',
-    heldItem: 'leftovers',
-    evs: { hp: 252, attack: 4, defense: 252, specialAttack: 0, specialDefense: 0, speed: 0 },
-    sampleMoves: ['wave-crash', 'order-up', 'body-press', 'earthquake'],
-  },
-];
-
 const STAGE_OPTIONS = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
 
 export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
   activeTeam,
+  regulations,
   activeRegulation,
 }) => {
   const activeMembers = useMemo(
@@ -173,10 +81,37 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     [activeTeam.members]
   );
 
+  const [selectedRegulationId, setSelectedRegulationId] = useState<string>('');
   const [direction, setDirection] = useState<'team-attacks' | 'team-defends'>('team-attacks');
   const [selectedTeamSlot, setSelectedTeamSlot] = useState<number>(
     activeMembers[0]?.slot ?? 0
   );
+
+  useEffect(() => {
+    if (activeTeam?.regulationId) {
+      setSelectedRegulationId(activeTeam.regulationId);
+    } else if (activeRegulation?.id) {
+      setSelectedRegulationId(activeRegulation.id);
+    } else if (regulations[0]?.id) {
+      setSelectedRegulationId(regulations[0].id);
+    }
+  }, [activeTeam?.id, activeTeam?.regulationId, activeRegulation?.id, regulations]);
+
+  useEffect(() => {
+    if (!activeMembers.some((m) => m.slot === selectedTeamSlot)) {
+      setSelectedTeamSlot(activeMembers[0]?.slot ?? 0);
+    }
+  }, [activeMembers, selectedTeamSlot]);
+
+  const currentRegulation = useMemo(() => {
+    return (
+      regulations.find((r) => r.id === selectedRegulationId) ??
+      regulations.find((r) => r.id === activeTeam?.regulationId) ??
+      activeRegulation ??
+      regulations[0] ??
+      null
+    );
+  }, [regulations, selectedRegulationId, activeTeam?.regulationId, activeRegulation]);
 
   // Estado editável do Pokémon da equipe
   const [teamStageAtk, setTeamStageAtk] = useState(0);
@@ -186,12 +121,12 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
   const [teamStatus, setTeamStatus] = useState<NonVolatileStatus>('none');
   const [teamFullHp, setTeamFullHp] = useState(true);
 
-  // Estado do oponente / alvo
-  const [opponentPokemonId, setOpponentPokemonId] = useState<number>(META_BENCHMARKS[0].pokemonId);
-  const [opponentNature, setOpponentNature] = useState<string>(META_BENCHMARKS[0].nature);
-  const [opponentAbility, setOpponentAbility] = useState<string>(META_BENCHMARKS[0].ability);
-  const [opponentItem, setOpponentItem] = useState<string>(META_BENCHMARKS[0].heldItem ?? '');
-  const [opponentEvs, setOpponentEvs] = useState<BaseStats>(META_BENCHMARKS[0].evs);
+  // Estado do oponente / alvo da regulation
+  const [opponentPokemonId, setOpponentPokemonId] = useState<number | null>(null);
+  const [opponentNature, setOpponentNature] = useState<string>('Serious');
+  const [opponentAbility, setOpponentAbility] = useState<string>('');
+  const [opponentItem, setOpponentItem] = useState<string>('');
+  const [opponentEvs, setOpponentEvs] = useState<BaseStats>({ ...ZERO_EVS });
   const [opponentStages, setOpponentStages] = useState<
     Record<Exclude<StatKey, 'hp'>, number>
   >({
@@ -203,12 +138,17 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
   });
   const [opponentStatus, setOpponentStatus] = useState<NonVolatileStatus>('none');
   const [opponentFullHp, setOpponentFullHp] = useState(true);
-  const [opponentMoves, setOpponentMoves] = useState<string[]>(META_BENCHMARKS[0].sampleMoves);
+  const [opponentMoves, setOpponentMoves] = useState<(string | null)[]>([
+    null,
+    null,
+    null,
+    null,
+  ]);
   const [opponentSearch, setOpponentSearch] = useState('');
 
   // Condições de campo
   const [field, setField] = useState<DamageFieldConditions>({
-    isDoubles: (activeRegulation?.battleFormat ?? 'doubles') === 'doubles',
+    isDoubles: (currentRegulation?.battleFormat ?? 'doubles') === 'doubles',
     isSpreadMove: false,
     isCriticalHit: false,
     weather: 'none',
@@ -217,6 +157,15 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     lightScreen: false,
     auroraVeil: false,
   });
+
+  useEffect(() => {
+    const isDoublesFormat = (currentRegulation?.battleFormat ?? 'doubles') === 'doubles';
+    setField((prev) => ({
+      ...prev,
+      isDoubles: isDoublesFormat,
+      isSpreadMove: isDoublesFormat ? prev.isSpreadMove : false,
+    }));
+  }, [currentRegulation?.id, currentRegulation?.battleFormat]);
 
   // Golpe avulso para teste rápido
   const [customMoveInput, setCustomMoveInput] = useState('');
@@ -229,7 +178,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     [activeMembers, selectedTeamSlot]
   );
 
-  const { data: pokemonIndex = [] } = useQuery({
+  const { data: pokemonIndex = [], isLoading: isLoadingPokemonIndex } = useQuery({
     queryKey: ['pokemon-index'],
     queryFn: fetchAllPokemonIndex,
     staleTime: 1000 * 60 * 60,
@@ -241,6 +190,25 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     staleTime: 1000 * 60 * 60,
   });
 
+  // Filtra apenas os Pokémon permitidos na regulation selecionada
+  const allowedRegulationPokemon = useMemo(() => {
+    return pokemonIndex.filter((p) => isPokemonAllowedInRegulation(p.id, currentRegulation));
+  }, [pokemonIndex, currentRegulation]);
+
+  // Garante que o oponente selecionado pertence à regulation ativa
+  useEffect(() => {
+    if (allowedRegulationPokemon.length === 0) {
+      setOpponentPokemonId(null);
+      return;
+    }
+    const isCurrentAllowed =
+      opponentPokemonId !== null &&
+      allowedRegulationPokemon.some((p) => p.id === opponentPokemonId);
+    if (!isCurrentAllowed) {
+      setOpponentPokemonId(allowedRegulationPokemon[0].id);
+    }
+  }, [allowedRegulationPokemon, opponentPokemonId]);
+
   const { data: teamPokemonDetail } = useQuery({
     queryKey: ['pokemon-detail', selectedMember?.pokemonId],
     queryFn: () => fetchPokemonDetail(selectedMember!.pokemonId),
@@ -248,20 +216,90 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     staleTime: 1000 * 60 * 30,
   });
 
-  const { data: opponentPokemonDetail } = useQuery({
+  const { data: opponentPokemonDetail, isLoading: isLoadingOpponentDetail } = useQuery({
     queryKey: ['pokemon-detail', opponentPokemonId],
-    queryFn: () => fetchPokemonDetail(opponentPokemonId),
+    queryFn: () => fetchPokemonDetail(opponentPokemonId!),
     enabled: Boolean(opponentPokemonId),
     staleTime: 1000 * 60 * 30,
   });
 
+  // Golpes aprendíveis pelo oponente dentro da versão/geração da regulation
+  const opponentLearnableMoves = useMemo(() => {
+    if (!opponentPokemonDetail) return [];
+    const versionGroup = currentRegulation?.versionGroup ?? NATIONAL_DEX_VERSION_GROUP;
+    const rawMoves = opponentPokemonDetail.moves;
+
+    if (versionGroup === NATIONAL_DEX_VERSION_GROUP) {
+      const latestVg = resolveLatestMainlineVersionGroup(rawMoves.map((m) => m.versionGroup));
+      if (latestVg) {
+        const filtered = Array.from(
+          new Set(rawMoves.filter((m) => m.versionGroup === latestVg).map((m) => m.moveName))
+        ).sort();
+        if (filtered.length > 0) return filtered;
+      }
+    } else {
+      const direct = Array.from(
+        new Set(rawMoves.filter((m) => m.versionGroup === versionGroup).map((m) => m.moveName))
+      ).sort();
+      if (direct.length > 0) return direct;
+
+      if (versionGroup === CHAMPIONS_VERSION_GROUP) {
+        const fallback = Array.from(
+          new Set(
+            rawMoves
+              .filter((m) => m.versionGroup === CHAMPIONS_FALLBACK_VERSION_GROUP)
+              .map((m) => m.moveName)
+          )
+        ).sort();
+        if (fallback.length > 0) return fallback;
+      }
+    }
+
+    return Array.from(new Set(rawMoves.map((m) => m.moveName))).sort();
+  }, [opponentPokemonDetail, currentRegulation?.versionGroup]);
+
+  // Atualiza habilidade e golpes iniciais quando troca o Pokémon oponente
+  useEffect(() => {
+    if (!opponentPokemonDetail) return;
+    setOpponentAbility(opponentPokemonDetail.abilities[0]?.name ?? '');
+    setOpponentStages({
+      attack: 0,
+      defense: 0,
+      specialAttack: 0,
+      specialDefense: 0,
+      speed: 0,
+    });
+    setOpponentStatus('none');
+    setOpponentFullHp(true);
+  }, [opponentPokemonDetail?.id]);
+
+  useEffect(() => {
+    if (!opponentPokemonDetail) return;
+    const pool =
+      opponentLearnableMoves.length > 0
+        ? opponentLearnableMoves
+        : Array.from(new Set(opponentPokemonDetail.moves.map((m) => m.moveName))).sort();
+
+    setOpponentMoves([
+      pool[0] ?? null,
+      pool[1] ?? null,
+      pool[2] ?? null,
+      pool[3] ?? null,
+    ]);
+  }, [opponentPokemonDetail?.id, opponentLearnableMoves]);
+
   const filteredOpponentSuggestions = useMemo(() => {
     const q = opponentSearch.trim().toLowerCase();
     if (!q) return [];
-    return pokemonIndex
-      .filter((p) => p.name.includes(q) || String(p.id) === q)
-      .slice(0, 8);
-  }, [pokemonIndex, opponentSearch]);
+    return allowedRegulationPokemon
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          formatPokeApiSlugToShowdown(p.name).toLowerCase().includes(q) ||
+          String(p.id) === q
+      )
+      .slice(0, 12);
+  }, [allowedRegulationPokemon, opponentSearch]);
 
   const filteredMoveSuggestions = useMemo(() => {
     const q = customMoveInput.trim().toLowerCase().replace(/\s+/g, '-');
@@ -273,7 +311,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     const baseMoves =
       direction === 'team-attacks'
         ? (selectedMember?.moves.filter((m): m is string => Boolean(m)) ?? [])
-        : opponentMoves;
+        : opponentMoves.filter((m): m is string => Boolean(m));
     const list = [...baseMoves];
     if (selectedCustomMove && !list.includes(selectedCustomMove)) {
       list.push(selectedCustomMove);
@@ -296,38 +334,6 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
         .filter((m): m is MoveDetail => Boolean(m)),
     [moveQueries]
   );
-
-  const applyMetaBenchmark = (preset: MetaBenchmarkPreset) => {
-    setOpponentPokemonId(preset.pokemonId);
-    setOpponentNature(preset.nature);
-    setOpponentAbility(preset.ability);
-    setOpponentItem(preset.heldItem ?? '');
-    setOpponentEvs({ ...preset.evs });
-    setOpponentStages({
-      attack: 0,
-      defense: 0,
-      specialAttack: 0,
-      specialDefense: 0,
-      speed: 0,
-    });
-    setOpponentStatus('none');
-    setOpponentFullHp(true);
-    setOpponentMoves(preset.sampleMoves);
-    setOpponentSearch('');
-  };
-
-  const selectCustomOpponent = async (pokemonId: number) => {
-    setOpponentPokemonId(pokemonId);
-    setOpponentSearch('');
-    const detail: PokemonDetail = await fetchPokemonDetail(pokemonId);
-    setOpponentAbility(detail.abilities[0]?.name ?? '');
-    const defaultMoves = detail.moves
-      .slice(0, 4)
-      .map((m) => m.moveName);
-    if (defaultMoves.length > 0) {
-      setOpponentMoves(defaultMoves);
-    }
-  };
 
   const teamCombatant: DamageCombatantInput | null = useMemo(() => {
     if (!selectedMember || !teamPokemonDetail) return null;
@@ -374,7 +380,9 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
       evs: opponentEvs,
       ivs: DEFAULT_IVS,
       ability: opponentAbility || opponentPokemonDetail.abilities[0]?.name || '',
-      heldItem: opponentItem.trim() ? opponentItem.trim().toLowerCase().replace(/\s+/g, '-') : null,
+      heldItem: opponentItem.trim()
+        ? opponentItem.trim().toLowerCase().replace(/\s+/g, '-')
+        : null,
       status: opponentStatus,
       statStages: opponentStages,
       isFullHp: opponentFullHp,
@@ -411,7 +419,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
         <Calculator className="w-8 h-8 text-indigo-400 mx-auto" />
         <h3 className="text-base font-bold text-white">Nenhum Pokémon na equipe</h3>
         <p className="text-xs text-slate-400 max-w-md mx-auto">
-          Adicione pelo menos um Pokémon na aba <strong>Montar Equipe</strong> para simular cálculos de dano ofensivos e defensivos.
+          Adicione pelo menos um Pokémon na aba <strong>Montar Equipe</strong> para simular cálculos de dano contra os Pokémon da regulation.
         </p>
       </div>
     );
@@ -419,21 +427,44 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Cabeçalho e seletor de direção */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Cabeçalho, Regulation ativa e seletor de direção */}
+      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Calculator className="w-5 h-5 text-indigo-400" />
             <h2 className="text-base sm:text-lg font-bold text-white">
               Calculadora de Dano Competitivo
             </h2>
+            {currentRegulation && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-950/80 border border-indigo-700/60 text-[11px] font-semibold text-indigo-200">
+                <ShieldCheck className="w-3 h-3 text-indigo-400" />
+                <span>
+                  {currentRegulation.name} ({allowedRegulationPokemon.length} permitidos)
+                </span>
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-400">
-            Simule os 16 <em>damage rolls</em>, chances de KO e modificadores de campo usando os EVs reais da sua equipe.
+            Simule os 16 <em>damage rolls</em> e chances de KO contra os Pokémon permitidos na regulation selecionada.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {regulations.length > 0 && (
+            <select
+              aria-label="Selecionar regulation da calculadora"
+              value={currentRegulation?.id ?? ''}
+              onChange={(e) => setSelectedRegulationId(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200"
+            >
+              {regulations.map((reg) => (
+                <option key={reg.id} value={reg.id}>
+                  Regulation: {reg.name}
+                </option>
+              ))}
+            </select>
+          )}
+
           <button
             type="button"
             onClick={() => setDirection('team-attacks')}
@@ -612,7 +643,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
         </div>
       </div>
 
-      {/* Painéis lado a lado: Pokémon da Equipe vs Oponente */}
+      {/* Painéis lado a lado: Pokémon da Equipe vs Pokémon da Regulation */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Card do Pokémon da Equipe */}
         <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-4">
@@ -649,7 +680,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                     className="w-10 h-10 object-contain"
                   />
                   <span className="text-[10px] font-semibold truncate w-full text-center capitalize">
-                    {m.speciesName}
+                    {formatPokeApiSlugToShowdown(m.speciesName)}
                   </span>
                 </button>
               );
@@ -666,8 +697,8 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                     className="w-12 h-12 object-contain"
                   />
                   <div>
-                    <div className="text-sm font-bold text-white capitalize">
-                      {selectedMember.speciesName} (Nv. {selectedMember.level})
+                    <div className="text-sm font-bold text-white">
+                      {formatPokeApiSlugToShowdown(selectedMember.speciesName)} (Nv. {selectedMember.level})
                     </div>
                     <div className="flex items-center gap-1.5 mt-1">
                       {teamPokemonDetail?.types.map((t) => (
@@ -788,7 +819,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           )}
         </div>
 
-        {/* Card do Oponente / Benchmark */}
+        {/* Card do Pokémon da Regulation */}
         <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
@@ -798,27 +829,38 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   : 'bg-indigo-950 text-indigo-300 border border-indigo-700/60'
               }`}
             >
-              {direction === 'team-attacks' ? 'Defensor • Alvo / Meta' : 'Atacante • Ameaça / Meta'}
+              {direction === 'team-attacks'
+                ? 'Defensor • Pokémon da Regulation'
+                : 'Atacante • Pokémon da Regulation'}
             </span>
 
+            {/* Lista direta dos Pokémon permitidos na regulation */}
             <select
-              aria-label="Selecionar benchmark competitivo"
+              aria-label="Selecionar Pokémon da regulation"
+              value={opponentPokemonId ?? ''}
               onChange={(e) => {
-                const found = META_BENCHMARKS.find((b) => b.id === e.target.value);
-                if (found) applyMetaBenchmark(found);
+                const nextId = Number(e.target.value);
+                if (nextId > 0) {
+                  setOpponentPokemonId(nextId);
+                  setOpponentSearch('');
+                }
               }}
-              defaultValue={META_BENCHMARKS[0].id}
-              className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-indigo-300 font-semibold"
+              disabled={isLoadingPokemonIndex || allowedRegulationPokemon.length === 0}
+              className="max-w-xs px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-indigo-200 font-semibold"
             >
-              {META_BENCHMARKS.map((b) => (
-                <option key={b.id} value={b.id}>
-                  Preset: {b.label}
-                </option>
-              ))}
+              {allowedRegulationPokemon.length === 0 ? (
+                <option value="">Nenhum Pokémon na regulation</option>
+              ) : (
+                allowedRegulationPokemon.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    #{String(p.id).padStart(4, '0')} — {formatPokeApiSlugToShowdown(p.name)}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
-          {/* Busca livre de qualquer Pokémon */}
+          {/* Busca rápida restrita aos Pokémon permitidos na regulation */}
           <div className="relative">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 focus-within:border-indigo-500">
               <Search className="w-3.5 h-3.5 text-slate-400" />
@@ -826,35 +868,69 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 type="text"
                 value={opponentSearch}
                 onChange={(e) => setOpponentSearch(e.target.value)}
-                placeholder="Buscar outro oponente na Pokédex (ex: miraidon, pelipper)..."
+                placeholder={
+                  currentRegulation
+                    ? `Filtrar entre os ${allowedRegulationPokemon.length} Pokémon de ${currentRegulation.name}...`
+                    : 'Buscar Pokémon da regulation por nome ou #ID...'
+                }
                 className="w-full bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none"
               />
+              {opponentSearch && (
+                <button
+                  type="button"
+                  onClick={() => setOpponentSearch('')}
+                  className="text-slate-400 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
-            {filteredOpponentSuggestions.length > 0 && (
-              <div className="absolute z-20 mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 shadow-xl max-h-48 overflow-y-auto">
-                {filteredOpponentSuggestions.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => void selectCustomOpponent(item.id)}
-                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-800 text-left text-xs text-slate-200"
-                  >
-                    <img
-                      src={getOfficialSpriteUrl(item.id)}
-                      alt={item.name}
-                      className="w-6 h-6 object-contain"
-                    />
-                    <span className="capitalize font-medium">{item.name}</span>
-                  </button>
-                ))}
+            {opponentSearch.trim().length > 0 && (
+              <div className="absolute z-20 mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 shadow-xl max-h-52 overflow-y-auto">
+                {filteredOpponentSuggestions.length === 0 ? (
+                  <div className="px-3 py-2.5 text-xs text-slate-400">
+                    Nenhum Pokémon permitido nesta regulation corresponde a "{opponentSearch}".
+                  </div>
+                ) : (
+                  filteredOpponentSuggestions.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setOpponentPokemonId(item.id);
+                        setOpponentSearch('');
+                      }}
+                      className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-800 text-left text-xs text-slate-200"
+                    >
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={getOfficialSpriteUrl(item.id)}
+                          alt={item.name}
+                          className="w-6 h-6 object-contain"
+                        />
+                        <span className="font-medium">
+                          {formatPokeApiSlugToShowdown(item.name)}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-400">
+                        #{String(item.id).padStart(4, '0')}
+                      </span>
+                    </button>
+                  ))
+                )}
               </div>
             )}
           </div>
 
-          {opponentPokemonDetail && (
+          {isLoadingOpponentDetail ? (
+            <div className="rounded-xl bg-slate-950 border border-slate-800 p-4 flex items-center gap-2 text-xs text-slate-400">
+              <LoaderCircle className="w-4 h-4 animate-spin text-indigo-400" />
+              <span>Carregando dados do Pokémon da regulation...</span>
+            </div>
+          ) : opponentPokemonDetail ? (
             <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <img
                     src={getOfficialSpriteUrl(opponentPokemonDetail.id)}
@@ -862,8 +938,9 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                     className="w-12 h-12 object-contain"
                   />
                   <div>
-                    <div className="text-sm font-bold text-white capitalize">
-                      {opponentPokemonDetail.name} (Nv. {selectedMember?.level ?? 50})
+                    <div className="text-sm font-bold text-white">
+                      {formatPokeApiSlugToShowdown(opponentPokemonDetail.name)} (Nv.{' '}
+                      {selectedMember?.level ?? 50})
                     </div>
                     <div className="flex items-center gap-1.5 mt-1">
                       {opponentPokemonDetail.types.map((t) => (
@@ -873,8 +950,18 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   </div>
                 </div>
 
-                {/* Atalhos rápidos de spread para o oponente */}
+                {/* Atalhos rápidos de distribuição de EVs */}
                 <div className="flex flex-wrap gap-1 justify-end text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpponentNature('Serious');
+                      setOpponentEvs({ ...ZERO_EVS });
+                    }}
+                    className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300"
+                  >
+                    0 EV
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -918,7 +1005,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 </div>
               </div>
 
-              {/* Nature, Habilidade e Item do Oponente */}
+              {/* Nature, Habilidade e Item */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div>
                   <label className="block text-[10px] text-slate-400 mb-0.5">Nature</label>
@@ -954,15 +1041,21 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   <label className="block text-[10px] text-slate-400 mb-0.5">Item</label>
                   <input
                     type="text"
+                    list="gls-competitive-items-list"
                     value={opponentItem}
                     onChange={(e) => setOpponentItem(e.target.value)}
                     placeholder="ex: assault-vest, life-orb"
                     className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
                   />
+                  <datalist id="gls-competitive-items-list">
+                    {Array.from(COMPETITIVE_ITEM_SLUGS).sort().map((slug) => (
+                      <option key={slug} value={slug} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
 
-              {/* EVs e Estágios do Oponente */}
+              {/* EVs e Estágios */}
               <div className="grid grid-cols-5 gap-1.5 text-[11px]">
                 {(['hp', 'attack', 'defense', 'specialAttack', 'specialDefense'] as StatKey[]).map(
                   (key) => (
@@ -1006,6 +1099,40 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 )}
               </div>
 
+              {/* Golpes do Pokémon da regulation (editáveis a partir do learnset da regulation) */}
+              {direction === 'team-defends' && (
+                <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Golpes de {formatPokeApiSlugToShowdown(opponentPokemonDetail.name)} na Regulation
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                    {[0, 1, 2, 3].map((slotIdx) => (
+                      <select
+                        key={slotIdx}
+                        aria-label={`Golpe ${slotIdx + 1} do oponente`}
+                        value={opponentMoves[slotIdx] ?? ''}
+                        onChange={(e) => {
+                          const val = e.target.value || null;
+                          setOpponentMoves((prev) => {
+                            const next = [...prev];
+                            next[slotIdx] = val;
+                            return next;
+                          });
+                        }}
+                        className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200 capitalize"
+                      >
+                        <option value="">— Vazio —</option>
+                        {opponentLearnableMoves.map((mv) => (
+                          <option key={mv} value={mv}>
+                            {mv.replace(/-/g, ' ')}
+                          </option>
+                        ))}
+                      </select>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <select
                   value={opponentStatus}
@@ -1029,7 +1156,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 </label>
               </div>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -1039,11 +1166,23 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           <div>
             <h3 className="text-sm font-bold text-white">
               {direction === 'team-attacks'
-                ? `Golpes de ${selectedMember?.speciesName ?? 'Atacante'} vs. ${opponentPokemonDetail?.name ?? 'Alvo'}`
-                : `Golpes de ${opponentPokemonDetail?.name ?? 'Ameaça'} vs. ${selectedMember?.speciesName ?? 'Defensor'}`}
+                ? `Golpes de ${
+                    selectedMember ? formatPokeApiSlugToShowdown(selectedMember.speciesName) : 'Atacante'
+                  } vs. ${
+                    opponentPokemonDetail
+                      ? formatPokeApiSlugToShowdown(opponentPokemonDetail.name)
+                      : 'Alvo'
+                  }`
+                : `Golpes de ${
+                    opponentPokemonDetail
+                      ? formatPokeApiSlugToShowdown(opponentPokemonDetail.name)
+                      : 'Atacante'
+                  } vs. ${
+                    selectedMember ? formatPokeApiSlugToShowdown(selectedMember.speciesName) : 'Defensor'
+                  }`}
             </h3>
             <p className="text-xs text-slate-400">
-              Inclui os 4 golpes equipados e qualquer golpe adicional pesquisado abaixo.
+              Inclui os golpes selecionados e qualquer golpe adicional pesquisado abaixo.
             </p>
           </div>
 
@@ -1098,7 +1237,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           </div>
         ) : calculatedResults.length === 0 ? (
           <div className="rounded-xl bg-slate-950 border border-slate-800 p-4 text-xs text-slate-400">
-            Nenhum golpe equipado neste Pokémon. Adicione golpes no editor ou use o campo acima para simular.
+            Nenhum golpe equipado neste Pokémon. Selecione golpes acima ou use o campo de golpe extra para simular.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
