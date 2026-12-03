@@ -86,7 +86,7 @@ export interface Tournament {
   topCutSize: TopCutSize;
   totalSwissRounds: number;
   currentSwissRound: number;
-  /** Cópia congelada (snapshot) das regras da regulação no momento da criação */
+  /** Cópia das regras da regulação, sincronizada quando o organizador a altera */
   regulationSnapshot: Regulation;
   participants: TournamentParticipant[];
   matches: TournamentMatch[];

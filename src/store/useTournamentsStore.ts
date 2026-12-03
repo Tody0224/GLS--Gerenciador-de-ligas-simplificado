@@ -95,6 +95,7 @@ interface TournamentsState {
   tournaments: Tournament[];
   isSyncing: boolean;
   syncTournamentsFromServer: () => Promise<void>;
+  updateTournamentRegulation: (regulation: Regulation) => void;
   createTournament: (params: CreateTournamentParams) => Tournament;
   updateTournamentConfig: (
     tournamentId: string,
@@ -158,6 +159,26 @@ export const useTournamentsStore = create<TournamentsState>()(
           // fallback local
         }
         set({ isSyncing: false });
+      },
+
+      updateTournamentRegulation: (regulation) => {
+        set((state) => ({
+          tournaments: state.tournaments.map((tournament) =>
+            tournament.regulationSnapshot.id === regulation.id
+              ? {
+                  ...tournament,
+                  regulationSnapshot: cloneRegulationSnapshot(regulation),
+                  updatedAt: new Date().toISOString(),
+                }
+              : tournament
+          ),
+        }));
+
+        get()
+          .tournaments.filter(
+            (tournament) => tournament.regulationSnapshot.id === regulation.id
+          )
+          .forEach((tournament) => void pushTournamentToServer(tournament));
       },
 
       createTournament: ({

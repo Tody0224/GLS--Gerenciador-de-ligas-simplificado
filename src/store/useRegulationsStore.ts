@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { Regulation } from '../domain/models/regulation';
 import { PortableRegulationInput } from '../domain/serializers/regulationSerializer';
 import { useAuthStore } from './useAuthStore';
+import { useTournamentsStore } from './useTournamentsStore';
 
 interface RegulationsState {
   regulations: Regulation[];
@@ -80,6 +81,10 @@ export const useRegulationsStore = create<RegulationsState>()(
             reg.id === id ? { ...reg, ...patch, updatedAt: new Date().toISOString() } : reg
           ),
         }));
+        const updatedRegulation = get().regulations.find((reg) => reg.id === id);
+        if (updatedRegulation) {
+          useTournamentsStore.getState().updateTournamentRegulation(updatedRegulation);
+        }
       },
 
       deleteRegulation: (id) => {
@@ -145,6 +150,10 @@ export const useRegulationsStore = create<RegulationsState>()(
             };
           }),
         }));
+        const updatedRegulation = get().regulations.find((reg) => reg.id === regulationId);
+        if (updatedRegulation) {
+          useTournamentsStore.getState().updateTournamentRegulation(updatedRegulation);
+        }
       },
     }),
     {
