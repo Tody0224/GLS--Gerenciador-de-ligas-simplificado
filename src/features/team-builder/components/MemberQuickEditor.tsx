@@ -3,7 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Sliders, Trash2, Sparkles } from 'lucide-react';
 import { TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
-import { NATURES, STAT_SHORT_LABELS } from '../../../domain/constants/natures';
+import {
+  formatNatureEffectLabel,
+  NATURES,
+  STAT_SHORT_LABELS,
+} from '../../../domain/constants/natures';
 import { fetchPokemonDetail } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
 import { StatBar } from '../../../components/pokemon/StatBar';
@@ -157,10 +161,7 @@ export const MemberQuickEditor: React.FC<MemberQuickEditorProps> = ({
               >
                 {NATURES.map((nat) => (
                   <option key={nat.name} value={nat.name}>
-                    {nat.name}
-                    {nat.increased && nat.decreased
-                      ? ` (+${STAT_SHORT_LABELS[nat.increased]}, -${STAT_SHORT_LABELS[nat.decreased]})`
-                      : ' (Neutra)'}
+                    {formatNatureEffectLabel(nat)}
                   </option>
                 ))}
               </select>

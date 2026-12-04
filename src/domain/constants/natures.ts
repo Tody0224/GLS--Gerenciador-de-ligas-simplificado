@@ -44,6 +44,12 @@ export function formatNatureLabel(nature: NatureModifier): string {
   return match ? `${match[1]} (${nature.name})` : nature.localizedName;
 }
 
+export function formatNatureEffectLabel(nature: NatureModifier): string {
+  return nature.increased && nature.decreased
+    ? `${nature.name} (+${STAT_SHORT_LABELS[nature.increased]}, -${STAT_SHORT_LABELS[nature.decreased]})`
+    : `${nature.name} (Neutra)`;
+}
+
 export const STAT_SHORT_LABELS: Record<StatKey, string> = {
   hp: 'PS',
   attack: 'ATQ',

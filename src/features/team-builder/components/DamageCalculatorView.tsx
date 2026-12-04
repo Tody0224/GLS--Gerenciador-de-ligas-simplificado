@@ -23,7 +23,11 @@ import {
 import { CompetitiveTeam, TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
 import { BaseStats, MoveDetail, PokemonDetail, StatKey } from '../../../domain/models/pokemon';
-import { NATURES, STAT_SHORT_LABELS } from '../../../domain/constants/natures';
+import {
+  formatNatureEffectLabel,
+  NATURES,
+  STAT_SHORT_LABELS,
+} from '../../../domain/constants/natures';
 import { COMPETITIVE_ITEM_SLUGS } from '../../../domain/constants/competitiveItems';
 import {
   CHAMPIONS_FALLBACK_VERSION_GROUP,
@@ -1421,7 +1425,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   >
                     {NATURES.map((n) => (
                       <option key={n.name} value={n.name}>
-                        {n.name}
+                        {formatNatureEffectLabel(n)}
                       </option>
                     ))}
                   </select>

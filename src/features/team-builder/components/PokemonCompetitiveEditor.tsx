@@ -16,7 +16,11 @@ import {
 import { StatSpread, TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
 import { StatKey } from '../../../domain/models/pokemon';
-import { NATURES, STAT_SHORT_LABELS } from '../../../domain/constants/natures';
+import {
+  formatNatureEffectLabel,
+  NATURES,
+  STAT_SHORT_LABELS,
+} from '../../../domain/constants/natures';
 import { getVersionLabel } from '../../../domain/constants/versionGroups';
 import {
   calculateFinalStats,
@@ -569,7 +573,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 >
                   {NATURES.map((nat) => (
                     <option key={nat.name} value={nat.name}>
-                      {nat.name}
+                      {formatNatureEffectLabel(nat)}
                     </option>
                   ))}
                 </select>
