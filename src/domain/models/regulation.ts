@@ -4,6 +4,7 @@ export type BattleFormat = 'singles' | 'doubles';
 export interface Regulation {
   id: string;
   ownerUserId?: string;
+  sourceTournamentId?: string;
   name: string;
   description: string;
   generation: number;

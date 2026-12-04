@@ -5,6 +5,7 @@ vi.mock('./client', () => ({
 }));
 
 import { fetchPokeApi } from './client';
+import { resolveLatestMainlineVersionGroup } from '../../domain/constants/versionGroups';
 import {
   fetchPokemonDetail,
   fetchPokemonIdsByAbility,
@@ -75,6 +76,80 @@ afterEach(() => {
 });
 
 describe('PokéAPI learnset and filters', () => {
+  it('retains Dachsbun Body Press and inherited Yawn for Scarlet and Violet', async () => {
+    mockApi({
+      '/pokemon/dachsbun': pokemonResponse(927, 'dachsbun', [
+        { name: 'body-press', versionGroups: ['scarlet-violet'], method: 'machine' },
+        { name: 'tackle', versionGroups: ['scarlet-violet', 'legends-za'], method: 'level-up' },
+      ]),
+      '/pokemon-species/dachsbun': speciesResponse('fidough', 305),
+      '/pokemon/fidough': pokemonResponse(926, 'fidough', [
+        { name: 'yawn', versionGroups: ['scarlet-violet'], method: 'egg' },
+      ]),
+      '/pokemon-species/fidough': speciesResponse(null, 305),
+      '/evolution-chain/305': {
+        chain: {
+          species: { name: 'fidough', url: 'https://pokeapi.co/api/v2/pokemon-species/926/' },
+          evolves_to: [{
+            species: { name: 'dachsbun', url: 'https://pokeapi.co/api/v2/pokemon-species/927/' },
+            evolves_to: [],
+          }],
+        },
+      },
+    });
+
+    const detail = await fetchPokemonDetail('dachsbun');
+    const scarletVioletMoves = detail.moves.filter((move) => move.versionGroup === 'scarlet-violet');
+    expect(scarletVioletMoves).toEqual(expect.arrayContaining([
+      expect.objectContaining({ moveName: 'body-press', learnMethod: 'machine' }),
+      expect.objectContaining({ moveName: 'yawn', learnMethod: 'egg' }),
+    ]));
+    expect(resolveLatestMainlineVersionGroup(detail.moves.map((move) => move.versionGroup))).toBe('scarlet-violet');
+  });
+
+  it('includes Sewaddle Sticky Web, tutor and reminder moves for Leavanny in its latest mainline game', async () => {
+    mockApi({
+      '/pokemon/leavanny': pokemonResponse(542, 'leavanny', [
+        { name: 'leaf-blade', versionGroups: ['scarlet-violet'], method: 'level-up' },
+        { name: 'bug-bite', versionGroups: ['scarlet-violet'], method: 'reminder' },
+        { name: 'tutor-move', versionGroups: ['scarlet-violet'], method: 'tutor' },
+      ]),
+      '/pokemon-species/leavanny': speciesResponse('swadloon', 304),
+      '/pokemon/swadloon': pokemonResponse(541, 'swadloon', [
+        { name: 'tackle', versionGroups: ['scarlet-violet'], method: 'level-up' },
+      ]),
+      '/pokemon-species/swadloon': speciesResponse('sewaddle', 304),
+      '/pokemon/sewaddle': pokemonResponse(540, 'sewaddle', [
+        { name: 'sticky-web', versionGroups: ['scarlet-violet'], method: 'level-up' },
+        { name: 'old-move', versionGroups: ['black-white'], method: 'tutor' },
+      ]),
+      '/pokemon-species/sewaddle': speciesResponse(null, 304),
+      '/evolution-chain/304': {
+        chain: {
+          species: { name: 'sewaddle', url: 'https://pokeapi.co/api/v2/pokemon-species/540/' },
+          evolves_to: [{
+            species: { name: 'swadloon', url: 'https://pokeapi.co/api/v2/pokemon-species/541/' },
+            evolves_to: [{
+              species: { name: 'leavanny', url: 'https://pokeapi.co/api/v2/pokemon-species/542/' },
+              evolves_to: [],
+            }],
+          }],
+        },
+      },
+    });
+
+    const detail = await fetchPokemonDetail('leavanny');
+    const latest = resolveLatestMainlineVersionGroup(detail.moves.map((move) => move.versionGroup));
+    const latestMoves = detail.moves.filter((move) => move.versionGroup === latest);
+    expect(latest).toBe('scarlet-violet');
+    expect(latestMoves).toEqual(expect.arrayContaining([
+      expect.objectContaining({ moveName: 'sticky-web', learnMethod: 'level-up' }),
+      expect.objectContaining({ moveName: 'bug-bite', learnMethod: 'reminder' }),
+      expect.objectContaining({ moveName: 'tutor-move', learnMethod: 'tutor' }),
+    ]));
+    expect(detail.moves.some((move) => move.moveName === 'old-move')).toBe(false);
+  });
+
   it('inherits an ancestor move only for version groups supported by the Pokémon', async () => {
     mockApi({
       '/pokemon/swellow': pokemonResponse(
@@ -83,6 +158,15 @@ describe('PokéAPI learnset and filters', () => {
         [{ name: 'aerial-ace', versionGroups: ['scarlet-violet'] }]
       ),
       '/pokemon-species/swellow': speciesResponse('taillow', 101),
+      '/evolution-chain/101': {
+        chain: {
+          species: { name: 'taillow', url: 'https://pokeapi.co/api/v2/pokemon-species/276/' },
+          evolves_to: [{
+            species: { name: 'swellow', url: 'https://pokeapi.co/api/v2/pokemon-species/277/' },
+            evolves_to: [],
+          }],
+        },
+      },
       '/pokemon/taillow': pokemonResponse(276, 'taillow', [
         {
           name: 'boomburst',
@@ -109,6 +193,53 @@ describe('PokéAPI learnset and filters', () => {
       )
     ).toBe(false);
   });
+
+  it('preserves tutor and reminder moves in the selected version', async () => {
+    mockApi({
+      '/pokemon/example': pokemonResponse(999, 'example', [
+        { name: 'tutor-move', versionGroups: ['scarlet-violet'], method: 'tutor' },
+        { name: 'remembered-move', versionGroups: ['scarlet-violet'], method: 'reminder' },
+      ]),
+      '/pokemon-species/example': speciesResponse(null, 404),
+    });
+
+    const detail = await fetchPokemonDetail('example');
+    expect(detail.moves).toEqual(expect.arrayContaining([
+      expect.objectContaining({ moveName: 'tutor-move', learnMethod: 'tutor', versionGroup: 'scarlet-violet' }),
+      expect.objectContaining({ moveName: 'remembered-move', learnMethod: 'reminder', versionGroup: 'scarlet-violet' }),
+    ]));
+  });
+
+  it('inherits from the required regional form rather than an incompatible ancestor', async () => {
+      mockApi({
+        '/pokemon/obstagoon': pokemonResponse(862, 'obstagoon', [
+          { name: 'obstruct', versionGroups: ['sword-shield'], method: 'level-up' },
+        ]),
+        '/pokemon-species/obstagoon': speciesResponse('linoone', 505),
+        '/evolution-chain/505': {
+          chain: {
+            species: { name: 'linoone', url: 'https://pokeapi.co/api/v2/pokemon-species/264/' },
+            evolves_to: [{
+              species: { name: 'obstagoon', url: 'https://pokeapi.co/api/v2/pokemon-species/862/' },
+              evolution_details: [{
+                required_pokemon_form: { name: 'linoone-galar' },
+                evolved_pokemon_form: null,
+              }],
+              evolves_to: [],
+            }],
+          },
+        },
+        '/pokemon-form/linoone-galar': { pokemon: { name: 'linoone-galar' } },
+        '/pokemon/linoone-galar': pokemonResponse(10175, 'linoone-galar', [
+          { name: 'parting-shot', versionGroups: ['sword-shield'], method: 'level-up' },
+        ], 'linoone'),
+        '/pokemon-species/linoone': speciesResponse(null, 505),
+      });
+
+      const detail = await fetchPokemonDetail('obstagoon');
+      expect(detail.moves).toContainEqual(expect.objectContaining({ moveName: 'parting-shot' }));
+      expect(fetchPokeApiMock).not.toHaveBeenCalledWith('/pokemon/linoone');
+    });
 
   it('includes an evolution in move results when its ancestor learns the move', async () => {
     mockApi({
@@ -151,6 +282,37 @@ describe('PokéAPI learnset and filters', () => {
 
     expect(matchingIds).toEqual(new Set([190, 424]));
   });
+
+  it('finds Sticky Web on Leavanny through Swadloon when candidates are restricted', async () => {
+      mockApi({
+        '/move/sticky-web': {
+          learned_by_pokemon: [{ name: 'swadloon', url: 'https://pokeapi.co/api/v2/pokemon/541/' }],
+        },
+        '/pokemon/541': pokemonResponse(541, 'swadloon', [
+          { name: 'sticky-web', versionGroups: ['scarlet-violet'], method: 'level-up' },
+        ]),
+        '/pokemon-species/swadloon': speciesResponse(null, 303),
+        '/evolution-chain/303': {
+          chain: {
+            species: { name: 'swadloon', url: 'https://pokeapi.co/api/v2/pokemon-species/541/' },
+            evolves_to: [{
+              species: { name: 'leavanny', url: 'https://pokeapi.co/api/v2/pokemon-species/542/' },
+              evolves_to: [],
+            }],
+          },
+        },
+        '/pokemon/542': pokemonResponse(542, 'leavanny', [
+          { name: 'leaf-blade', versionGroups: ['scarlet-violet'], method: 'level-up' },
+        ]),
+        '/pokemon/swadloon': pokemonResponse(541, 'swadloon', [
+          { name: 'sticky-web', versionGroups: ['scarlet-violet'], method: 'level-up' },
+        ]),
+        '/pokemon-species/leavanny': speciesResponse('swadloon', 303),
+      });
+
+      await expect(fetchPokemonIdsByMove('sticky web', 'scarlet-violet', new Set([542])))
+        .resolves.toEqual(new Set([542]));
+    });
 
   it('returns Pokémon indexed under a matching ability', async () => {
     mockApi({

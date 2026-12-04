@@ -2,37 +2,47 @@ import { StatKey } from '../models/pokemon';
 
 export interface NatureModifier {
   name: string;
+  localizedName: string;
   increased: Exclude<StatKey, 'hp'> | null;
   decreased: Exclude<StatKey, 'hp'> | null;
 }
 
-export const NATURES: NatureModifier[] = [
-  { name: 'Hardy', increased: null, decreased: null },
-  { name: 'Lonely', increased: 'attack', decreased: 'defense' },
-  { name: 'Brave', increased: 'attack', decreased: 'speed' },
-  { name: 'Adamant', increased: 'attack', decreased: 'specialAttack' },
-  { name: 'Naughty', increased: 'attack', decreased: 'specialDefense' },
-  { name: 'Bold', increased: 'defense', decreased: 'attack' },
-  { name: 'Docile', increased: null, decreased: null },
-  { name: 'Relaxed', increased: 'defense', decreased: 'speed' },
-  { name: 'Impish', increased: 'defense', decreased: 'specialAttack' },
-  { name: 'Lax', increased: 'defense', decreased: 'specialDefense' },
-  { name: 'Timid', increased: 'speed', decreased: 'attack' },
-  { name: 'Hasty', increased: 'speed', decreased: 'defense' },
-  { name: 'Serious', increased: null, decreased: null },
-  { name: 'Jolly', increased: 'speed', decreased: 'specialAttack' },
-  { name: 'Naive', increased: 'speed', decreased: 'specialDefense' },
-  { name: 'Modest', increased: 'specialAttack', decreased: 'attack' },
-  { name: 'Mild', increased: 'specialAttack', decreased: 'defense' },
-  { name: 'Quiet', increased: 'specialAttack', decreased: 'speed' },
-  { name: 'Bashful', increased: null, decreased: null },
-  { name: 'Rash', increased: 'specialAttack', decreased: 'specialDefense' },
-  { name: 'Calm', increased: 'specialDefense', decreased: 'attack' },
-  { name: 'Gentle', increased: 'specialDefense', decreased: 'defense' },
-  { name: 'Sassy', increased: 'specialDefense', decreased: 'speed' },
-  { name: 'Careful', increased: 'specialDefense', decreased: 'specialAttack' },
-  { name: 'Quirky', increased: null, decreased: null },
-];
+export const NATURES: NatureModifier[] = ([
+  { name: 'Adamant', localizedName: 'Adamant (Rígida)', increased: 'attack', decreased: 'specialAttack' },
+  { name: 'Bashful', localizedName: 'Bashful (Vergonhosa)', increased: null, decreased: null },
+  { name: 'Bold', localizedName: 'Bold (Ousada)', increased: 'defense', decreased: 'attack' },
+  { name: 'Brave', localizedName: 'Brave (Brava)', increased: 'attack', decreased: 'speed' },
+  { name: 'Calm', localizedName: 'Calm (Calma)', increased: 'specialDefense', decreased: 'attack' },
+  { name: 'Careful', localizedName: 'Careful (Cuidadosa)', increased: 'specialDefense', decreased: 'specialAttack' },
+  { name: 'Docile', localizedName: 'Docile (Dócil)', increased: null, decreased: null },
+  { name: 'Gentle', localizedName: 'Gentle (Gentil)', increased: 'specialDefense', decreased: 'defense' },
+  { name: 'Hardy', localizedName: 'Hardy (Resistente)', increased: null, decreased: null },
+  { name: 'Hasty', localizedName: 'Hasty (Apressada)', increased: 'speed', decreased: 'defense' },
+  { name: 'Impish', localizedName: 'Impish (Travessa)', increased: 'defense', decreased: 'specialAttack' },
+  { name: 'Jolly', localizedName: 'Jolly (Alegre)', increased: 'speed', decreased: 'specialAttack' },
+  { name: 'Lax', localizedName: 'Lax (Relaxada)', increased: 'defense', decreased: 'specialDefense' },
+  { name: 'Lonely', localizedName: 'Lonely (Solitária)', increased: 'attack', decreased: 'defense' },
+  { name: 'Mild', localizedName: 'Mild (Suave)', increased: 'specialAttack', decreased: 'defense' },
+  { name: 'Modest', localizedName: 'Modest (Modesta)', increased: 'specialAttack', decreased: 'attack' },
+  { name: 'Naive', localizedName: 'Naive (Ingênua)', increased: 'speed', decreased: 'specialDefense' },
+  { name: 'Naughty', localizedName: 'Naughty (Malvada)', increased: 'attack', decreased: 'specialDefense' },
+  { name: 'Quiet', localizedName: 'Quiet (Quieta)', increased: 'specialAttack', decreased: 'speed' },
+  { name: 'Quirky', localizedName: 'Quirky (Exótica)', increased: null, decreased: null },
+  { name: 'Rash', localizedName: 'Rash (Impetuosa)', increased: 'specialAttack', decreased: 'specialDefense' },
+  { name: 'Relaxed', localizedName: 'Relaxed (Relaxada)', increased: 'defense', decreased: 'speed' },
+  { name: 'Sassy', localizedName: 'Sassy (Atrevida)', increased: 'specialDefense', decreased: 'speed' },
+  { name: 'Serious', localizedName: 'Serious (Séria)', increased: null, decreased: null },
+  { name: 'Timid', localizedName: 'Timid (Tímida)', increased: 'speed', decreased: 'attack' },
+] satisfies NatureModifier[]).sort((a, b) => {
+  const portugueseName = (nature: NatureModifier) =>
+    nature.localizedName.match(/\(([^)]+)\)/)?.[1] ?? nature.localizedName;
+  return portugueseName(a).localeCompare(portugueseName(b), 'pt-BR') || a.name.localeCompare(b.name);
+});
+
+export function formatNatureLabel(nature: NatureModifier): string {
+  const match = nature.localizedName.match(/\(([^)]+)\)/);
+  return match ? `${match[1]} (${nature.name})` : nature.localizedName;
+}
 
 export const STAT_SHORT_LABELS: Record<StatKey, string> = {
   hp: 'PS',

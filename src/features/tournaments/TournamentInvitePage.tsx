@@ -33,7 +33,7 @@ export const TournamentInvitePage: React.FC = () => {
   const navigate = useNavigate();
 
   const session = useAuthStore((s) => s.session);
-  const { regulations, addRegulation, setActiveRegulationId } = useRegulationsStore();
+  const { regulations, ensureTournamentRegulation, setActiveRegulationId } = useRegulationsStore();
   const { teams } = useTeamsStore();
   const {
     tournaments,
@@ -141,30 +141,11 @@ export const TournamentInvitePage: React.FC = () => {
   );
 
   const existingImportedReg = userRegulations.find(
-    (r) =>
-      r.name === tournament.regulationSnapshot.name &&
-      r.versionGroup === tournament.regulationSnapshot.versionGroup &&
-      r.battleFormat === tournament.regulationSnapshot.battleFormat &&
-      r.ruleType === tournament.regulationSnapshot.ruleType
+    (r) => r.id === tournament.regulationSnapshot.id || r.sourceTournamentId === tournament.id
   );
 
   const ensureRegulationInAccount = () => {
-    if (existingImportedReg) {
-      setActiveRegulationId(existingImportedReg.id);
-      return existingImportedReg;
-    }
-
-    const snap = tournament.regulationSnapshot;
-    const imported = addRegulation({
-      name: snap.name,
-      description: snap.description,
-      generation: snap.generation,
-      versionGroup: snap.versionGroup,
-      battleFormat: snap.battleFormat,
-      ruleType: snap.ruleType,
-      allowedPokemonIds: [...snap.allowedPokemonIds],
-      bannedPokemonIds: [...snap.bannedPokemonIds],
-    });
+    const imported = ensureTournamentRegulation(tournament.id, tournament.regulationSnapshot);
     setActiveRegulationId(imported.id);
     return imported;
   };

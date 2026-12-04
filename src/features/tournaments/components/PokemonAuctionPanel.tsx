@@ -108,6 +108,13 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
   const minimumBid = activeLot && auction
     ? activeLot.highestBid + auction.minBidIncrement
     : 0;
+  const recentLots = auction?.lots
+    .filter((lot) => lot.status === 'sold')
+    .slice(-4)
+    .reverse() ?? [];
+  const currentNominator = tournament.participants.find(
+    (participant) => participant.userId === auction?.currentNominatorUserId
+  );
 
   useEffect(() => {
     if (!activeLot) return;
@@ -263,6 +270,11 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
                 <Coins className="h-3 w-3" />
                 {auction.balances[participant.userId] ?? auction.initialBudget}
               </span>
+              {auction.currentNominatorUserId === participant.userId && (
+                <span className="mt-2 inline-flex rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-300">
+                  Próxima indicação
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -335,6 +347,14 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
           </div>
         ) : auction.currentNominatorUserId ? (
           <div className="rounded-xl border border-indigo-700/40 bg-indigo-950/20 p-4 space-y-3">
+            {currentNominator && (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                  Vez de indicar
+                </span>
+                <strong className="text-sm text-white">{currentNominator.username}</strong>
+              </div>
+            )}
             <p className="text-sm text-slate-200">
               Próxima indicação:{' '}
               <strong className="text-white">
@@ -398,6 +418,29 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
           </div>
         ) : null}
       </section>
+
+      {recentLots.length > 0 && (
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
+            <Clock className="h-4 w-4 text-amber-400" />
+            Últimos arremates
+          </h3>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {recentLots.map((lot) => (
+              <div key={lot.id} className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
+                <p className="truncate font-bold capitalize text-slate-200">
+                  {pokemonById.get(lot.pokemonId)?.name.replace(/-/g, ' ') ?? `#${lot.pokemonId}`}
+                </p>
+                <p className="mt-1 truncate text-slate-500">
+                  {tournament.participants.find((participant) => participant.userId === lot.winnerUserId)?.username ??
+                    lot.winnerUserId}
+                </p>
+                <p className="mt-2 font-bold text-amber-300">{lot.finalPrice ?? lot.highestBid} créditos</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {auction.status === 'completed' && (
         <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">

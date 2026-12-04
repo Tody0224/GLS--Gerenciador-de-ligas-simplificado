@@ -47,6 +47,7 @@ import { SwissStandingsAndRounds } from './components/SwissStandingsAndRounds';
 import { TopCutBracketView } from './components/TopCutBracketView';
 import { SnakeDraftPanel } from './components/SnakeDraftPanel';
 import { PokemonAuctionPanel } from './components/PokemonAuctionPanel';
+import { TournamentPhaseTimeline } from './components/TournamentPhaseTimeline';
 
 type DetailTab = 'draft' | 'auction' | 'swiss' | 'top_cut' | 'participants';
 
@@ -56,7 +57,7 @@ export const TournamentDetailPage: React.FC = () => {
 
   const session = useAuthStore((s) => s.session);
   const pushToast = useToastStore((s) => s.pushToast);
-  const { regulations, addRegulation, setActiveRegulationId } = useRegulationsStore();
+  const { regulations, ensureTournamentRegulation, setActiveRegulationId } = useRegulationsStore();
   const { teams } = useTeamsStore();
   const {
     tournaments,
@@ -179,23 +180,20 @@ export const TournamentDetailPage: React.FC = () => {
   const inviteUrl = `${window.location.origin}${window.location.pathname}#/campeonatos/convite/${tournament.inviteCode}`;
 
   const liveOrganizerRegulation = userRegulations.find(
-    (r) =>
-      r.id === tournament.regulationSnapshot.id ||
-      r.name === tournament.regulationSnapshot.name
+    (r) => r.id === tournament.regulationSnapshot.id
   );
 
   const existingImportedReg = userRegulations.find(
-    (r) =>
-      r.id === tournament.regulationSnapshot.id ||
-      (r.name === tournament.regulationSnapshot.name &&
-        r.versionGroup === tournament.regulationSnapshot.versionGroup &&
-        r.battleFormat === tournament.regulationSnapshot.battleFormat &&
-        r.ruleType === tournament.regulationSnapshot.ruleType)
+    (r) => r.id === tournament.regulationSnapshot.id || r.sourceTournamentId === tournament.id
   );
 
-  const handleRefreshTournamentRegulation = () => {
+  const handleRefreshTournamentRegulation = async () => {
     if (!liveOrganizerRegulation) return;
-    refreshTournamentRegulationSnapshot(tournament.id, liveOrganizerRegulation);
+    const result = await refreshTournamentRegulationSnapshot(tournament.id, liveOrganizerRegulation);
+    if (!result.ok) {
+      pushToast({ variant: 'error', title: 'Falha ao atualizar regulação', description: result.error });
+      return;
+    }
     setRegRefreshedNotice(true);
     pushToast({
       variant: 'success',
@@ -206,21 +204,7 @@ export const TournamentDetailPage: React.FC = () => {
   };
 
   const ensureRegulationImported = () => {
-    if (existingImportedReg) {
-      setActiveRegulationId(existingImportedReg.id);
-      return existingImportedReg;
-    }
-    const snap = tournament.regulationSnapshot;
-    const imported = addRegulation({
-      name: snap.name,
-      description: snap.description,
-      generation: snap.generation,
-      versionGroup: snap.versionGroup,
-      battleFormat: snap.battleFormat,
-      ruleType: snap.ruleType,
-      allowedPokemonIds: [...snap.allowedPokemonIds],
-      bannedPokemonIds: [...snap.bannedPokemonIds],
-    });
+    const imported = ensureTournamentRegulation(tournament.id, tournament.regulationSnapshot);
     setActiveRegulationId(imported.id);
     return imported;
   };
@@ -390,8 +374,10 @@ export const TournamentDetailPage: React.FC = () => {
           )}
       </div>
 
-      {/* Cabeçalho do Torneio com Logo */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1 custom-scrollbar">
+        <div className="space-y-4 pb-8">
+          {/* Cabeçalho do Torneio com Logo */}
+          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="flex items-start gap-4">
             <div className="shrink-0">
@@ -521,8 +507,8 @@ export const TournamentDetailPage: React.FC = () => {
             {isOrganizer && canEditTournamentConfig && liveOrganizerRegulation && (
               <button
                 type="button"
-                onClick={handleRefreshTournamentRegulation}
-                title="Sincronizar o campeonato com as alterações mais recentes desta regulação (F5)"
+                onClick={() => void handleRefreshTournamentRegulation()}
+                title="Sincronizar o campeonato com as alterações mais recentes desta regulação"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/50 text-xs font-semibold text-indigo-200 hover:text-white transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${regRefreshedNotice ? 'text-emerald-300' : ''}`} />
@@ -550,6 +536,8 @@ export const TournamentDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <TournamentPhaseTimeline tournament={tournament} />
 
       {/* Painel do Participante Inscrito (Envio / Troca de Equipe antes do início) */}
       {isParticipant &&
@@ -799,7 +787,7 @@ export const TournamentDetailPage: React.FC = () => {
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
+      <div className="space-y-5">
       {isSnakeDraft && activeTab === 'draft' && (
         <SnakeDraftPanel
           tournament={tournament}
@@ -1142,6 +1130,8 @@ export const TournamentDetailPage: React.FC = () => {
           </div>
         </div>
       )}
+        </div>
+      </div>
       </div>
     </div>
   );

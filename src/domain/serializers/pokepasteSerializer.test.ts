@@ -268,4 +268,19 @@ Adamant Nature
     expect(parsed.sets).toHaveLength(6);
     expect(parsed.warnings[0]).toContain('apenas os 6 primeiros');
   });
+
+  it('round-trips Showdown gender with a nickname and rejects incompatible genders', async () => {
+    const resolve = (text: string, genderRate: number) => resolvePokePasteToTeamMembers({
+      parsed: parsePokePasteText(text),
+      catalog: MOCK_CATALOG,
+      fetchPokemonDetailFn: async (id) => ({ ...MOCK_DETAILS[Number(id)], genderRate }),
+    });
+
+    const result = await resolve('Amiga (Indeedee) (F) @ Psychic Seed\nBold Nature', 4);
+    expect(result.members[0]).toMatchObject({ speciesName: 'indeedee-female', gender: 'F', nickname: 'Amiga' });
+    expect(exportMemberToPokePaste(result.members[0])).toContain('Amiga (Indeedee-F) (F) @ Psychic Seed');
+    const invalid = await resolve('Chi-Yu (M)', -1);
+    expect(invalid.members[0].gender).toBeUndefined();
+    expect(invalid.warnings.join(' ')).toContain('gênero incompatível');
+  });
 });

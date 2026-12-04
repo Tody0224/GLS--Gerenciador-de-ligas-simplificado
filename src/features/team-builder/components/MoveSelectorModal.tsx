@@ -8,10 +8,12 @@ import {
   CHAMPIONS_VERSION_GROUP,
   NATIONAL_DEX_VERSION_GROUP,
   getVersionLabel,
+  normalizeVersionGroup,
   resolveLatestMainlineVersionGroup,
 } from '../../../domain/constants/versionGroups';
 import { fetchMoveDetail } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
+import { useEscapeKey } from '../../../hooks/useEscapeKey';
 
 interface MoveSelectorModalProps {
   isOpen: boolean;
@@ -40,6 +42,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
   const [minPower, setMinPower] = useState<string>('');
   const [minAccuracy, setMinAccuracy] = useState<string>('');
   const [includeAllGames, setIncludeAllGames] = useState(false);
+  useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {
@@ -65,7 +68,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
 
   const directVersionMoveNames = useMemo(() => {
     if (versionGroup === NATIONAL_DEX_VERSION_GROUP) return [];
-    const filtered = learnableMoves.filter((m) => m.versionGroup === versionGroup);
+    const filtered = learnableMoves.filter((m) => m.versionGroup === normalizeVersionGroup(versionGroup));
     return Array.from(new Set(filtered.map((m) => m.moveName))).sort();
   }, [learnableMoves, versionGroup]);
 
@@ -83,7 +86,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
 
   const { activeMoveNames, fallbackMode } = useMemo(() => {
     if (includeAllGames) {
-      return { activeMoveNames: allVersionsMoveNames, fallbackMode: 'all_games' as const };
+      return { activeMoveNames: [], fallbackMode: 'unavailable' as const };
     }
     if (versionGroup === NATIONAL_DEX_VERSION_GROUP && nationalDexLatestMoveNames.length > 0) {
       return {
@@ -154,11 +157,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
 
   if (!isOpen) return null;
 
-  const canRestoreFilteredView =
-    includeAllGames &&
-    (nationalDexLatestMoveNames.length > 0 ||
-      directVersionMoveNames.length > 0 ||
-      championsSvFallbackMoveNames.length > 0);
+  const canRestoreFilteredView = includeAllGames;
 
   return (
     <div
@@ -232,13 +231,10 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
           </div>
         )}
 
-        {fallbackMode === 'all_games' &&
-          directVersionMoveNames.length === 0 &&
-          nationalDexLatestMoveNames.length === 0 &&
-          !includeAllGames && (
+        {fallbackMode === 'unavailable' && (
             <div className="px-6 py-2.5 bg-amber-950/50 border-b border-amber-800/60 text-xs text-amber-200">
               Este Pokémon não possui uma lista exclusiva de golpes registrada em{' '}
-              <strong>{getVersionLabel(versionGroup)}</strong> na PokéAPI. Exibindo golpes disponíveis de outras gerações.
+              <strong>{getVersionLabel(versionGroup)}</strong> na PokéAPI. A legalidade dos golpes não pode ser verificada.
             </div>
           )}
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, ShieldCheck, Ban, CheckCircle2 } from 'lucide-react';
 import { BattleFormat, Regulation, RegulationRuleType } from '../../../domain/models/regulation';
 import { GAME_VERSION_OPTIONS } from '../../../domain/constants/versionGroups';
+import { useEscapeKey } from '../../../hooks/useEscapeKey';
 
 export interface RegulationFormValues {
   name: string;
@@ -31,6 +32,7 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
   const [battleFormat, setBattleFormat] = useState<BattleFormat>('doubles');
   const [ruleType, setRuleType] = useState<RegulationRuleType>('allow_all_except_banned');
   const [error, setError] = useState('');
+  useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {
@@ -142,7 +144,9 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
                 onChange={(e) => setVersionGroup(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
               >
-                {GAME_VERSION_OPTIONS.map((opt) => (
+                {GAME_VERSION_OPTIONS.filter(
+                  (opt) => opt.versionGroup !== 'legends-za' || initialData?.versionGroup === 'legends-za'
+                ).map((opt) => (
                   <option key={opt.versionGroup} value={opt.versionGroup}>
                     {opt.label}
                   </option>

@@ -6,6 +6,7 @@ import {
   StatKey,
 } from '../models/pokemon';
 import { CompetitiveTeam, StatSpread, TeamMember } from '../models/team';
+import { getAvailablePokemonGenders } from '../validators/pokemonGender';
 
 export interface ExportPokePasteOptions {
   /**
@@ -244,7 +245,10 @@ export function exportMemberToPokePaste(
     trimmedNick.length > 0 &&
     trimmedNick.toLowerCase() !== displaySpecies.toLowerCase();
 
-  const headerBase = hasDistinctNick ? `${trimmedNick} (${displaySpecies})` : displaySpecies;
+  let headerBase = hasDistinctNick ? `${trimmedNick} (${displaySpecies})` : displaySpecies;
+  if (member.gender === 'M' || member.gender === 'F') {
+    headerBase = `${headerBase} (${member.gender})`;
+  }
   lines.push(displayItem ? `${headerBase} @ ${displayItem}` : headerBase);
 
   if (member.ability) {
@@ -624,6 +628,14 @@ export async function resolvePokePasteToTeamMembers(params: {
       speed: set.ivs.speed ?? maxIv,
     };
 
+    const availableGenders = detail ? getAvailablePokemonGenders(detail) : [];
+    const gender = set.gender && availableGenders.length > 0 && !availableGenders.includes(set.gender)
+      ? undefined
+      : set.gender;
+    if (set.gender && !gender) {
+      warnings.push(`${formatPokeApiSlugToShowdown(speciesItem.name)}: gênero incompatível com a espécie ou forma.`);
+    }
+
     members.push({
       slot: members.length + 1,
       pokemonId: speciesItem.id,
@@ -634,6 +646,7 @@ export async function resolvePokePasteToTeamMembers(params: {
       ability,
       isHiddenAbility,
       nature: set.nature ?? 'Hardy',
+      ...(gender ? { gender } : {}),
       evs,
       ivs,
       moves,

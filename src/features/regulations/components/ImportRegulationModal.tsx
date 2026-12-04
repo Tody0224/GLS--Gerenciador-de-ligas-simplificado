@@ -6,6 +6,7 @@ import {
 } from '../../../domain/serializers/regulationSerializer';
 import { getVersionLabel } from '../../../domain/constants/versionGroups';
 import { getRuleTypeLabel } from '../../../domain/validators/regulationValidator';
+import { useEscapeKey } from '../../../hooks/useEscapeKey';
 
 interface ImportRegulationModalProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [previewList, setPreviewList] = useState<PortableRegulationInput[]>([]);
   const [isDragging, setIsDragging] = useState(false);
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 

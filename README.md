@@ -10,6 +10,12 @@ Aplicação web full-stack para criação e gerenciamento de regulações compet
 
 Depois do draft ou do leilão, o organizador inicia a fase Suíça assim que todos os elencos/equipes estiverem concluídos.
 
+## Team Builder e regulações de campeonatos
+
+- O gênero disponível depende da espécie e da forma; a importação e a exportação usam os marcadores `(M)` e `(F)` do Pokémon Showdown.
+- Na Pokédex Nacional, o jogo de referência é o grupo principal mais recente disponível na PokéAPI, desconsiderando Legends: Z-A. A lista inclui tutor, lembrança e golpes de pré-evoluções. A disponibilidade individual não garante a legalidade de todas as combinações de golpes.
+- Regulações importadas de campeonatos ficam vinculadas ao snapshot e são atualizadas com os bans recebidos do campeonato. Para editar uma versão independente, duplique a regulação.
+
 ## Como rodar localmente
 
 1. Instale as dependências:

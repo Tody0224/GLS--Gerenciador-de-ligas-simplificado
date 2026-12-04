@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, KeyRound, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {

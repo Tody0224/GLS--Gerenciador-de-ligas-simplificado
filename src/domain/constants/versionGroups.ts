@@ -8,12 +8,12 @@ export const NATIONAL_DEX_VERSION_GROUP = 'national-dex-latest';
 export const CHAMPIONS_VERSION_GROUP = 'champions';
 export const CHAMPIONS_FALLBACK_VERSION_GROUP = 'scarlet-violet';
 
-// Ordem cronológica dos jogos principais (do mais recente para o mais antigo)
+// Ordem dos jogos de referência da Pokédex Nacional (do mais recente para o mais antigo)
 export const MAINLINE_VERSION_PRIORITY: string[] = [
   'scarlet-violet',
-  'sword-shield',
-  'brilliant-diamond-and-shining-pearl',
   'legends-arceus',
+  'brilliant-diamond-shining-pearl',
+  'sword-shield',
   'ultra-sun-ultra-moon',
   'sun-moon',
   'omega-ruby-alpha-sapphire',
@@ -38,12 +38,13 @@ export const GAME_VERSION_OPTIONS: GameVersionOption[] = [
     versionGroup: NATIONAL_DEX_VERSION_GROUP,
     label: 'Pokédex Nacional — lista de golpes mais recente (Geração 9)',
   },
+  { generation: 9, versionGroup: 'legends-za', label: 'Geração 9 — Pokémon Legends: Z-A' },
   { generation: 9, versionGroup: 'champions', label: 'Geração 9 — Pokémon Champions' },
   { generation: 9, versionGroup: 'scarlet-violet', label: 'Geração 9 — Pokémon Scarlet & Violet' },
   { generation: 8, versionGroup: 'sword-shield', label: 'Geração 8 — Pokémon Sword & Shield' },
   {
     generation: 8,
-    versionGroup: 'brilliant-diamond-and-shining-pearl',
+    versionGroup: 'brilliant-diamond-shining-pearl',
     label: 'Geração 8 — Brilliant Diamond & Shining Pearl',
   },
   { generation: 7, versionGroup: 'ultra-sun-ultra-moon', label: 'Geração 7 — Ultra Sun & Ultra Moon' },
@@ -60,7 +61,13 @@ export const GAME_VERSION_OPTIONS: GameVersionOption[] = [
 ];
 
 export function getVersionLabel(versionGroup: string): string {
-  return GAME_VERSION_OPTIONS.find((v) => v.versionGroup === versionGroup)?.label ?? versionGroup;
+  return GAME_VERSION_OPTIONS.find((v) => v.versionGroup === normalizeVersionGroup(versionGroup))?.label ?? versionGroup;
+}
+
+export function normalizeVersionGroup(versionGroup: string): string {
+  return versionGroup === 'brilliant-diamond-and-shining-pearl'
+    ? 'brilliant-diamond-shining-pearl'
+    : versionGroup;
 }
 
 /**
@@ -70,12 +77,11 @@ export function getVersionLabel(versionGroup: string): string {
 export function resolveLatestMainlineVersionGroup(
   availableVersionGroups: Iterable<string>
 ): string | null {
-  const availableSet = new Set(availableVersionGroups);
+  const availableSet = new Set(Array.from(availableVersionGroups, normalizeVersionGroup));
   for (const vg of MAINLINE_VERSION_PRIORITY) {
     if (availableSet.has(vg)) {
       return vg;
     }
   }
-  const firstFallback = availableSet.values().next();
-  return firstFallback.done ? null : firstFallback.value;
+  return null;
 }

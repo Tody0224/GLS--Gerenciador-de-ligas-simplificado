@@ -24,8 +24,9 @@ export function buildTeamPreview(team: CompetitiveTeam): TeamPreviewPokemon[] {
 }
 
 export function cloneRegulationSnapshot(regulation: Regulation): Regulation {
+  const { sourceTournamentId: _sourceTournamentId, ...snapshot } = regulation;
   return {
-    ...regulation,
+    ...snapshot,
     allowedPokemonIds: [...regulation.allowedPokemonIds],
     bannedPokemonIds: [...regulation.bannedPokemonIds],
   };

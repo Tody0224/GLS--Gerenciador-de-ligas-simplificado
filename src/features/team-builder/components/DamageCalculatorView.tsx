@@ -1,29 +1,35 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
   Calculator,
   Check,
+  ChevronDown,
   CloudRain,
   Copy,
   Flame,
+  History,
+  Layers,
   LoaderCircle,
+  Radar,
   Search,
   Shield,
   ShieldCheck,
   Sparkles,
   Swords,
+  Trash2,
   X,
 } from 'lucide-react';
 import { CompetitiveTeam, TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
-import { BaseStats, MoveDetail, StatKey } from '../../../domain/models/pokemon';
+import { BaseStats, MoveDetail, PokemonDetail, StatKey } from '../../../domain/models/pokemon';
 import { NATURES, STAT_SHORT_LABELS } from '../../../domain/constants/natures';
 import { COMPETITIVE_ITEM_SLUGS } from '../../../domain/constants/competitiveItems';
 import {
   CHAMPIONS_FALLBACK_VERSION_GROUP,
   CHAMPIONS_VERSION_GROUP,
   NATIONAL_DEX_VERSION_GROUP,
+  normalizeVersionGroup,
   resolveLatestMainlineVersionGroup,
 } from '../../../domain/constants/versionGroups';
 import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
@@ -51,6 +57,24 @@ interface DamageCalculatorViewProps {
   regulations: Regulation[];
   activeRegulation: Regulation | null;
 }
+
+interface CalcHistoryEntry {
+  id: string;
+  timestamp: string;
+  direction: 'team-attacks' | 'team-defends';
+  teamSlot: number;
+  teamPokemonId: number;
+  teamSpeciesName: string;
+  opponentPokemonId: number;
+  opponentSpeciesName: string;
+  moveName: string;
+  minPercent: number;
+  maxPercent: number;
+  koVerdict: string;
+}
+
+type SweepTargetScope = 'team' | 'regulation-meta';
+type SweepBulkPreset = 'neutral-0' | 'hp-252' | 'phys-wall' | 'spec-wall';
 
 const DEFAULT_IVS: BaseStats = {
   hp: 31,
@@ -87,6 +111,40 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
   const [selectedTeamSlot, setSelectedTeamSlot] = useState<number>(
     activeMembers[0]?.slot ?? 0
   );
+
+  // Modo de visualização: 1v1 Detalhado vs Varredura Multi-Alvo
+  const [viewMode, setViewMode] = useState<'single' | 'sweep'>('single');
+  const [sweepScope, setSweepScope] = useState<SweepTargetScope>('regulation-meta');
+  const [sweepBulkPreset, setSweepBulkPreset] = useState<SweepBulkPreset>('neutral-0');
+  const [sweepMoveSlug, setSweepMoveSlug] = useState<string>('');
+
+  // Histórico rápido da sessão
+  const [calcHistory, setCalcHistory] = useState<CalcHistoryEntry[]>([]);
+  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(true);
+
+  // Dropdown visual customizado do oponente
+  const [isOpponentDropdownOpen, setIsOpponentDropdownOpen] = useState(false);
+  const opponentDropdownRef = useRef<HTMLDivElement | null>(null);
+  const opponentSearchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        opponentDropdownRef.current &&
+        !opponentDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsOpponentDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  useEffect(() => {
+    if (isOpponentDropdownOpen) {
+      requestAnimationFrame(() => opponentSearchInputRef.current?.focus());
+    }
+  }, [isOpponentDropdownOpen]);
 
   useEffect(() => {
     if (activeTeam?.regulationId) {
@@ -239,9 +297,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
         ).sort();
         if (filtered.length > 0) return filtered;
       }
+      return [];
     } else {
       const direct = Array.from(
-        new Set(rawMoves.filter((m) => m.versionGroup === versionGroup).map((m) => m.moveName))
+        new Set(rawMoves.filter((m) => m.versionGroup === normalizeVersionGroup(versionGroup)).map((m) => m.moveName))
       ).sort();
       if (direct.length > 0) return direct;
 
@@ -290,9 +349,9 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     ]);
   }, [opponentPokemonDetail?.id, opponentLearnableMoves]);
 
-  const filteredOpponentSuggestions = useMemo(() => {
+  const filteredDropdownPokemon = useMemo(() => {
     const q = opponentSearch.trim().toLowerCase();
-    if (!q) return [];
+    if (!q) return allowedRegulationPokemon.slice(0, 60);
     return allowedRegulationPokemon
       .filter(
         (p) =>
@@ -300,7 +359,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           formatPokeApiSlugToShowdown(p.name).toLowerCase().includes(q) ||
           String(p.id) === q
       )
-      .slice(0, 12);
+      .slice(0, 60);
   }, [allowedRegulationPokemon, opponentSearch]);
 
   const filteredMoveSuggestions = useMemo(() => {
@@ -320,6 +379,16 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     }
     return list;
   }, [direction, selectedMember, opponentMoves, selectedCustomMove]);
+
+  useEffect(() => {
+    if (candidateMoveSlugs.length === 0) {
+      setSweepMoveSlug('');
+      return;
+    }
+    if (!sweepMoveSlug || !candidateMoveSlugs.includes(sweepMoveSlug)) {
+      setSweepMoveSlug(candidateMoveSlugs[0]);
+    }
+  }, [candidateMoveSlugs, sweepMoveSlug]);
 
   const moveQueries = useQueries({
     queries: candidateMoveSlugs.map((slug) => ({
@@ -415,6 +484,191 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     );
   }, [teamCombatant, opponentCombatant, direction, moveDetailsList, field]);
 
+  // Registra automaticamente no histórico rápido da sessão quando há resultado válido
+  useEffect(() => {
+    if (!selectedMember || !opponentPokemonDetail || calculatedResults.length === 0) return;
+
+    const bestResult = [...calculatedResults].sort((a, b) => b.maxPercent - a.maxPercent)[0];
+    if (!bestResult) return;
+
+    const entryKey = `${direction}:${selectedMember.slot}:${selectedMember.pokemonId}:${opponentPokemonDetail.id}:${bestResult.moveName}:${bestResult.minPercent}-${bestResult.maxPercent}`;
+
+    setCalcHistory((prev) => {
+      if (prev[0]?.id === entryKey) return prev;
+      const now = new Date();
+      const timeLabel = now.toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const nextEntry: CalcHistoryEntry = {
+        id: entryKey,
+        timestamp: timeLabel,
+        direction,
+        teamSlot: selectedMember.slot,
+        teamPokemonId: selectedMember.pokemonId,
+        teamSpeciesName: selectedMember.speciesName,
+        opponentPokemonId: opponentPokemonDetail.id,
+        opponentSpeciesName: opponentPokemonDetail.name,
+        moveName: bestResult.moveName,
+        minPercent: bestResult.minPercent,
+        maxPercent: bestResult.maxPercent,
+        koVerdict: bestResult.koVerdict,
+      };
+      const filtered = prev.filter((item) => item.id !== entryKey);
+      return [nextEntry, ...filtered].slice(0, 8);
+    });
+  }, [calculatedResults, direction, opponentPokemonDetail, selectedMember]);
+
+  // ============================================================================
+  // Dados para o Modo Varredura Multi-Alvo (Equipe ou Meta da Regulation)
+  // ============================================================================
+  const metaSweepSample = useMemo(
+    () => allowedRegulationPokemon.slice(0, 16),
+    [allowedRegulationPokemon]
+  );
+
+  const sweepTargetIds = useMemo(() => {
+    if (viewMode !== 'sweep') return [];
+    if (sweepScope === 'team') {
+      return activeMembers.map((m) => m.pokemonId);
+    }
+    return metaSweepSample.map((p) => p.id);
+  }, [viewMode, sweepScope, activeMembers, metaSweepSample]);
+
+  const sweepDetailQueries = useQueries({
+    queries: sweepTargetIds.map((id) => ({
+      queryKey: ['pokemon-detail', id],
+      queryFn: () => fetchPokemonDetail(id),
+      enabled: viewMode === 'sweep',
+      staleTime: 1000 * 60 * 30,
+    })),
+  });
+
+  const sweepDetailsById = useMemo(() => {
+    const map = new Map<number, PokemonDetail>();
+    for (const q of sweepDetailQueries) {
+      if (q.data) {
+        map.set(q.data.id, q.data);
+      }
+    }
+    return map;
+  }, [sweepDetailQueries]);
+
+  const activeSweepMove = useMemo(
+    () => moveDetailsList.find((m) => m.name === sweepMoveSlug) ?? moveDetailsList[0] ?? null,
+    [moveDetailsList, sweepMoveSlug]
+  );
+
+  const sweepRows = useMemo(() => {
+    if (viewMode !== 'sweep' || !activeSweepMove) return [];
+    const attacker = direction === 'team-attacks' ? teamCombatant : opponentCombatant;
+    if (!attacker) return [];
+
+    const bulkSpread: { nature: string; evs: BaseStats; label: string } =
+      sweepBulkPreset === 'hp-252'
+        ? { nature: 'Serious', evs: { ...ZERO_EVS, hp: 252 }, label: '252 HP' }
+        : sweepBulkPreset === 'phys-wall'
+        ? {
+            nature: 'Impish',
+            evs: { ...ZERO_EVS, hp: 252, defense: 252, specialDefense: 4 },
+            label: '252+ Def',
+          }
+        : sweepBulkPreset === 'spec-wall'
+        ? {
+            nature: 'Careful',
+            evs: { ...ZERO_EVS, hp: 252, defense: 4, specialDefense: 252 },
+            label: '252+ SpD',
+          }
+        : { nature: 'Serious', evs: { ...ZERO_EVS }, label: '0 EV Neutro' };
+
+    if (sweepScope === 'team') {
+      return activeMembers
+        .map((member) => {
+          const detail = sweepDetailsById.get(member.pokemonId);
+          if (!detail) return null;
+          const defender: DamageCombatantInput = {
+            pokemonId: member.pokemonId,
+            speciesName: formatPokeApiSlugToShowdown(member.speciesName),
+            types: detail.types,
+            baseStats: detail.baseStats,
+            level: member.level,
+            nature: member.nature,
+            evs: member.evs,
+            ivs: member.ivs,
+            ability: member.ability,
+            heldItem: member.heldItem,
+            isFullHp: true,
+          };
+          const calc = calculateBattleDamage({
+            attacker,
+            defender,
+            move: activeSweepMove,
+            field,
+          });
+          return {
+            key: `team-${member.slot}`,
+            pokemonId: member.pokemonId,
+            speciesName: member.speciesName,
+            slot: member.slot,
+            types: detail.types,
+            spreadLabel: `${member.nature} • Nv.${member.level}`,
+            calc,
+          };
+        })
+        .filter((r): r is NonNullable<typeof r> => r !== null)
+        .sort((a, b) => b.calc.maxPercent - a.calc.maxPercent);
+    }
+
+    return metaSweepSample
+      .map((item) => {
+        const detail = sweepDetailsById.get(item.id);
+        if (!detail) return null;
+        const defender: DamageCombatantInput = {
+          pokemonId: detail.id,
+          speciesName: formatPokeApiSlugToShowdown(detail.name),
+          types: detail.types,
+          baseStats: detail.baseStats,
+          level: selectedMember?.level ?? 50,
+          nature: bulkSpread.nature,
+          evs: bulkSpread.evs,
+          ivs: DEFAULT_IVS,
+          ability: detail.abilities[0]?.name ?? '',
+          heldItem: null,
+          isFullHp: true,
+        };
+        const calc = calculateBattleDamage({
+          attacker,
+          defender,
+          move: activeSweepMove,
+          field,
+        });
+        return {
+          key: `meta-${detail.id}`,
+          pokemonId: detail.id,
+          speciesName: detail.name,
+          slot: undefined as number | undefined,
+          types: detail.types,
+          spreadLabel: bulkSpread.label,
+          calc,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null)
+      .sort((a, b) => b.calc.maxPercent - a.calc.maxPercent);
+  }, [
+    viewMode,
+    activeSweepMove,
+    direction,
+    teamCombatant,
+    opponentCombatant,
+    sweepBulkPreset,
+    sweepScope,
+    activeMembers,
+    sweepDetailsById,
+    field,
+    metaSweepSample,
+    selectedMember?.level,
+  ]);
+
   if (activeMembers.length === 0) {
     return (
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center space-y-2">
@@ -427,10 +681,14 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     );
   }
 
+  const selectedOpponentListItem = allowedRegulationPokemon.find(
+    (p) => p.id === opponentPokemonId
+  );
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Cabeçalho, Regulation ativa e seletor de direção */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Calculator className="w-5 h-5 text-indigo-400" />
@@ -447,7 +705,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
             )}
           </div>
           <p className="text-xs text-slate-400">
-            Simule os 16 <em>damage rolls</em> e chances de KO contra os Pokémon permitidos na regulation selecionada.
+            Simule os 16 <em>damage rolls</em>, chances de KO e varredura multi-alvo contra os Pokémon da regulation.
           </p>
         </div>
 
@@ -457,7 +715,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               aria-label="Selecionar regulation da calculadora"
               value={currentRegulation?.id ?? ''}
               onChange={(e) => setSelectedRegulationId(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200"
+              className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200"
             >
               {regulations.map((reg) => (
                 <option key={reg.id} value={reg.id}>
@@ -470,7 +728,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           <button
             type="button"
             onClick={() => setDirection('team-attacks')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
               direction === 'team-attacks'
                 ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
                 : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700'
@@ -496,7 +754,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           <button
             type="button"
             onClick={() => setDirection('team-defends')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
               direction === 'team-defends'
                 ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/25'
                 : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700'
@@ -508,9 +766,111 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
         </div>
       </div>
 
+      {/* Histórico Rápido dos Últimos Cálculos na Sessão */}
+      {calcHistory.length > 0 && (
+        <div className="rounded-2xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 space-y-2">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setIsHistoryOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300 hover:text-white"
+            >
+              <History className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Histórico Rápido da Sessão ({calcHistory.length})</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                  isHistoryOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCalcHistory([])}
+              className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-rose-300"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Limpar</span>
+            </button>
+          </div>
+
+          {isHistoryOpen && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {calcHistory.map((item) => {
+                const isActive =
+                  item.direction === direction &&
+                  item.teamSlot === selectedMember?.slot &&
+                  item.opponentPokemonId === opponentPokemonId;
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setDirection(item.direction);
+                      setSelectedTeamSlot(item.teamSlot);
+                      setOpponentPokemonId(item.opponentPokemonId);
+                      setViewMode('single');
+                    }}
+                    className={`shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-left transition-all ${
+                      isActive
+                        ? 'bg-indigo-600/20 border-indigo-500 text-white'
+                        : 'bg-slate-950 border-slate-800 hover:border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center -space-x-1.5 shrink-0">
+                      <img
+                        src={getOfficialSpriteUrl(
+                          item.direction === 'team-attacks'
+                            ? item.teamPokemonId
+                            : item.opponentPokemonId
+                        )}
+                        alt=""
+                        className="w-6 h-6 object-contain"
+                      />
+                      <img
+                        src={getOfficialSpriteUrl(
+                          item.direction === 'team-attacks'
+                            ? item.opponentPokemonId
+                            : item.teamPokemonId
+                        )}
+                        alt=""
+                        className="w-6 h-6 object-contain"
+                      />
+                    </div>
+                    <div className="text-[11px] leading-tight">
+                      <div className="font-semibold text-white capitalize">
+                        {item.moveName.replace(/-/g, ' ')}{' '}
+                        <span className="font-mono text-indigo-300">
+                          ({item.minPercent}–{item.maxPercent}%)
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        {formatPokeApiSlugToShowdown(
+                          item.direction === 'team-attacks'
+                            ? item.teamSpeciesName
+                            : item.opponentSpeciesName
+                        )}{' '}
+                        →{' '}
+                        {formatPokeApiSlugToShowdown(
+                          item.direction === 'team-attacks'
+                            ? item.opponentSpeciesName
+                            : item.teamSpeciesName
+                        )}{' '}
+                        • {item.timestamp}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Barra de condições de campo */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-        <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-3.5 space-y-2.5">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
           Condições de Campo & Batalha
         </div>
 
@@ -646,9 +1006,9 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
       </div>
 
       {/* Painéis lado a lado: Pokémon da Equipe vs Pokémon da Regulation */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Card do Pokémon da Equipe */}
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-4">
+        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3.5">
           <div className="flex items-center justify-between">
             <span
               className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
@@ -821,8 +1181,8 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           )}
         </div>
 
-        {/* Card do Pokémon da Regulation */}
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-4">
+        {/* Card do Pokémon da Regulation com Seletor Visual Customizado */}
+        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
@@ -835,92 +1195,135 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 ? 'Defensor • Pokémon da Regulation'
                 : 'Atacante • Pokémon da Regulation'}
             </span>
-
-            {/* Lista direta dos Pokémon permitidos na regulation */}
-            <select
-              aria-label="Selecionar Pokémon da regulation"
-              value={opponentPokemonId ?? ''}
-              onChange={(e) => {
-                const nextId = Number(e.target.value);
-                if (nextId > 0) {
-                  setOpponentPokemonId(nextId);
-                  setOpponentSearch('');
-                }
-              }}
-              disabled={isLoadingPokemonIndex || allowedRegulationPokemon.length === 0}
-              className="max-w-xs px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-indigo-200 font-semibold"
-            >
-              {allowedRegulationPokemon.length === 0 ? (
-                <option value="">Nenhum Pokémon na regulation</option>
-              ) : (
-                allowedRegulationPokemon.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    #{String(p.id).padStart(4, '0')} — {formatPokeApiSlugToShowdown(p.name)}
-                  </option>
-                ))
-              )}
-            </select>
+            <span className="text-[11px] text-slate-400">
+              {allowedRegulationPokemon.length} permitidos
+            </span>
           </div>
 
-          {/* Busca rápida restrita aos Pokémon permitidos na regulation */}
-          <div className="relative">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 focus-within:border-indigo-500">
-              <Search className="w-3.5 h-3.5 text-slate-400" />
-              <input
-                type="text"
-                value={opponentSearch}
-                onChange={(e) => setOpponentSearch(e.target.value)}
-                placeholder={
-                  currentRegulation
-                    ? `Filtrar entre os ${allowedRegulationPokemon.length} Pokémon de ${currentRegulation.name}...`
-                    : 'Buscar Pokémon da regulation por nome ou #ID...'
-                }
-                className="w-full bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none"
-              />
-              {opponentSearch && (
-                <button
-                  type="button"
-                  onClick={() => setOpponentSearch('')}
-                  className="text-slate-400 hover:text-white"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {opponentSearch.trim().length > 0 && (
-              <div className="absolute z-20 mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 shadow-xl max-h-52 overflow-y-auto">
-                {filteredOpponentSuggestions.length === 0 ? (
-                  <div className="px-3 py-2.5 text-xs text-slate-400">
-                    Nenhum Pokémon permitido nesta regulation corresponde a "{opponentSearch}".
-                  </div>
-                ) : (
-                  filteredOpponentSuggestions.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setOpponentPokemonId(item.id);
-                        setOpponentSearch('');
-                      }}
-                      className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-800 text-left text-xs text-slate-200"
-                    >
-                      <div className="flex items-center gap-2">
-                        <img
-                          src={getOfficialSpriteUrl(item.id)}
-                          alt={item.name}
-                          className="w-6 h-6 object-contain"
-                        />
-                        <span className="font-medium">
-                          {formatPokeApiSlugToShowdown(item.name)}
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-mono text-slate-400">
-                        #{String(item.id).padStart(4, '0')}
+          {/* Seletor Visual Customizado (Sprite + Tipos + Busca Instantânea) */}
+          <div ref={opponentDropdownRef} className="relative">
+            <button
+              type="button"
+              disabled={isLoadingPokemonIndex || allowedRegulationPokemon.length === 0}
+              onClick={() => setIsOpponentDropdownOpen((prev) => !prev)}
+              aria-expanded={isOpponentDropdownOpen}
+              aria-label="Selecionar Pokémon da regulation"
+              className="w-full px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-950/90 border border-slate-700 hover:border-indigo-500 flex items-center justify-between gap-2 text-left transition-colors disabled:opacity-50"
+            >
+              {selectedOpponentListItem ? (
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={getOfficialSpriteUrl(selectedOpponentListItem.id)}
+                    alt={selectedOpponentListItem.name}
+                    className="w-8 h-8 object-contain shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-mono text-slate-400">
+                        #{String(selectedOpponentListItem.id).padStart(4, '0')}
                       </span>
-                    </button>
-                  ))
-                )}
+                      <span className="text-xs sm:text-sm font-bold text-white truncate">
+                        {formatPokeApiSlugToShowdown(selectedOpponentListItem.name)}
+                      </span>
+                    </div>
+                  </div>
+                  {opponentPokemonDetail && (
+                    <div className="hidden sm:flex items-center gap-1 shrink-0">
+                      {opponentPokemonDetail.types.map((t) => (
+                        <TypeBadge key={t} type={t} size="sm" />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <span className="text-xs text-slate-400">
+                  {isLoadingPokemonIndex
+                    ? 'Carregando catálogo da regulation...'
+                    : 'Nenhum Pokémon permitido na regulation'}
+                </span>
+              )}
+
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                  isOpponentDropdownOpen ? 'rotate-180 text-indigo-400' : ''
+                }`}
+              />
+            </button>
+
+            {isOpponentDropdownOpen && (
+              <div className="absolute z-30 mt-1.5 w-full rounded-2xl bg-slate-950 border border-slate-700 shadow-2xl overflow-hidden">
+                <div className="p-2 border-b border-slate-800 bg-slate-900/90">
+                  <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 focus-within:border-indigo-500">
+                    <Search className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <input
+                      ref={opponentSearchInputRef}
+                      type="text"
+                      value={opponentSearch}
+                      onChange={(e) => setOpponentSearch(e.target.value)}
+                      placeholder={
+                        currentRegulation
+                          ? `Buscar entre ${allowedRegulationPokemon.length} Pokémon de ${currentRegulation.name}...`
+                          : 'Buscar por nome ou #ID...'
+                      }
+                      className="w-full bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none"
+                    />
+                    {opponentSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setOpponentSearch('')}
+                        className="text-slate-400 hover:text-white"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="max-h-60 overflow-y-auto divide-y divide-slate-900">
+                  {filteredDropdownPokemon.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-slate-400">
+                      Nenhum Pokémon permitido nesta regulation corresponde a "{opponentSearch}".
+                    </div>
+                  ) : (
+                    filteredDropdownPokemon.map((item) => {
+                      const isCurrent = item.id === opponentPokemonId;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setOpponentPokemonId(item.id);
+                            setOpponentSearch('');
+                            setIsOpponentDropdownOpen(false);
+                          }}
+                          className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs transition-colors ${
+                            isCurrent
+                              ? 'bg-indigo-600/25 text-white'
+                              : 'text-slate-200 hover:bg-slate-900'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img
+                              src={getOfficialSpriteUrl(item.id)}
+                              alt={item.name}
+                              loading="lazy"
+                              className="w-7 h-7 object-contain shrink-0"
+                            />
+                            <span className="font-semibold truncate">
+                              {formatPokeApiSlugToShowdown(item.name)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[10px] font-mono text-slate-400">
+                              #{String(item.id).padStart(4, '0')}
+                            </span>
+                            {isCurrent && <Check className="w-3.5 h-3.5 text-indigo-400" />}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -1101,7 +1504,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 )}
               </div>
 
-              {/* Golpes do Pokémon da regulation (editáveis a partir do learnset da regulation) */}
+              {/* Golpes do Pokémon da regulation */}
               {direction === 'team-defends' && (
                 <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -1162,33 +1565,80 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
         </div>
       </div>
 
-      {/* Resultados dos golpes e teste de golpe extra */}
+      {/* Resultados dos golpes: Modo 1v1 Detalhado vs Modo Varredura Multi-Alvo */}
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-bold text-white">
-              {direction === 'team-attacks'
-                ? `Golpes de ${
-                    selectedMember ? formatPokeApiSlugToShowdown(selectedMember.speciesName) : 'Atacante'
-                  } vs. ${
-                    opponentPokemonDetail
-                      ? formatPokeApiSlugToShowdown(opponentPokemonDetail.name)
-                      : 'Alvo'
-                  }`
-                : `Golpes de ${
-                    opponentPokemonDetail
-                      ? formatPokeApiSlugToShowdown(opponentPokemonDetail.name)
-                      : 'Atacante'
-                  } vs. ${
-                    selectedMember ? formatPokeApiSlugToShowdown(selectedMember.speciesName) : 'Defensor'
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-bold text-white">
+                {viewMode === 'sweep'
+                  ? `Varredura Multi-Alvo • ${
+                      direction === 'team-attacks'
+                        ? selectedMember
+                          ? formatPokeApiSlugToShowdown(selectedMember.speciesName)
+                          : 'Atacante'
+                        : opponentPokemonDetail
+                        ? formatPokeApiSlugToShowdown(opponentPokemonDetail.name)
+                        : 'Atacante'
+                    }`
+                  : direction === 'team-attacks'
+                  ? `Golpes de ${
+                      selectedMember
+                        ? formatPokeApiSlugToShowdown(selectedMember.speciesName)
+                        : 'Atacante'
+                    } vs. ${
+                      opponentPokemonDetail
+                        ? formatPokeApiSlugToShowdown(opponentPokemonDetail.name)
+                        : 'Alvo'
+                    }`
+                  : `Golpes de ${
+                      opponentPokemonDetail
+                        ? formatPokeApiSlugToShowdown(opponentPokemonDetail.name)
+                        : 'Atacante'
+                    } vs. ${
+                      selectedMember
+                        ? formatPokeApiSlugToShowdown(selectedMember.speciesName)
+                        : 'Defensor'
+                    }`}
+              </h3>
+
+              {/* Alternador 1v1 vs Varredura Multi-Alvo */}
+              <div className="inline-flex rounded-xl bg-slate-950 border border-slate-800 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('single')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                    viewMode === 'single'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-400 hover:text-white'
                   }`}
-            </h3>
+                >
+                  <Layers className="w-3 h-3" />
+                  <span>1v1 Detalhado</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('sweep')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                    viewMode === 'sweep'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Radar className="w-3 h-3" />
+                  <span>Varredura Equipe / Meta</span>
+                </button>
+              </div>
+            </div>
+
             <p className="text-xs text-slate-400">
-              Inclui os golpes selecionados e qualquer golpe adicional pesquisado abaixo.
+              {viewMode === 'sweep'
+                ? 'Compare o dano de um golpe contra múltiplos alvos simultaneamente e clique em qualquer linha para abrir o 1v1.'
+                : 'Inclui os golpes selecionados e qualquer golpe adicional pesquisado abaixo.'}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             {selectedCustomMove && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-950/70 border border-indigo-700/60 text-[11px] font-semibold text-indigo-200 capitalize">
                 <span>Extra: {selectedCustomMove.replace(/-/g, ' ')}</span>
@@ -1219,6 +1669,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       type="button"
                       onClick={() => {
                         setSelectedCustomMove(mv.name);
+                        setSweepMoveSlug(mv.name);
                         setCustomMoveInput('');
                       }}
                       className="w-full px-3 py-1.5 text-left text-xs text-slate-200 hover:bg-slate-800 capitalize"
@@ -1232,7 +1683,180 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           </div>
         </div>
 
-        {moveQueries.some((q) => q.isLoading) ? (
+        {viewMode === 'sweep' ? (
+          <div className="space-y-3">
+            {/* Controles da Varredura Multi-Alvo */}
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold uppercase text-slate-400">Golpe:</span>
+                {moveDetailsList.length === 0 ? (
+                  <span className="text-slate-500">Selecione um golpe no Pokémon ou no campo extra</span>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {moveDetailsList.map((mv) => (
+                      <button
+                        key={mv.name}
+                        type="button"
+                        onClick={() => setSweepMoveSlug(mv.name)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold capitalize transition-colors ${
+                          activeSweepMove?.name === mv.name
+                            ? 'bg-indigo-600/25 border-indigo-500 text-white'
+                            : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                        }`}
+                      >
+                        <span>{mv.name.replace(/-/g, ' ')}</span>
+                        <TypeBadge type={mv.type} size="sm" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setSweepScope('regulation-meta')}
+                    className={`px-2 py-1 rounded font-semibold ${
+                      sweepScope === 'regulation-meta'
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Meta da Regulation ({metaSweepSample.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSweepScope('team')}
+                    className={`px-2 py-1 rounded font-semibold ${
+                      sweepScope === 'team'
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Minha Equipe ({activeMembers.length})
+                  </button>
+                </div>
+
+                {sweepScope === 'regulation-meta' && (
+                  <select
+                    aria-label="Spread defensivo dos alvos na varredura"
+                    value={sweepBulkPreset}
+                    onChange={(e) => setSweepBulkPreset(e.target.value as SweepBulkPreset)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-semibold text-slate-200"
+                  >
+                    <option value="neutral-0">Alvos: 0 EV Neutro</option>
+                    <option value="hp-252">Alvos: 252 HP</option>
+                    <option value="phys-wall">Alvos: 252+ Def (Wall Física)</option>
+                    <option value="spec-wall">Alvos: 252+ SpD (Wall Especial)</option>
+                  </select>
+                )}
+              </div>
+            </div>
+
+            {sweepDetailQueries.some((q) => q.isLoading) && sweepRows.length === 0 ? (
+              <div className="flex items-center gap-2 text-xs text-slate-400 py-4">
+                <LoaderCircle className="w-4 h-4 animate-spin text-indigo-400" />
+                <span>Carregando alvos para varredura simultânea...</span>
+              </div>
+            ) : sweepRows.length === 0 ? (
+              <div className="rounded-xl bg-slate-950 border border-slate-800 p-4 text-xs text-slate-400">
+                Selecione um golpe ofensivo acima para visualizar a tabela de varredura multi-alvo.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-slate-800">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-950 text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th className="text-left py-2.5 px-3">Alvo</th>
+                      <th className="text-left py-2.5 px-2 hidden sm:table-cell">Tipos</th>
+                      <th className="text-left py-2.5 px-2 hidden md:table-cell">Spread</th>
+                      <th className="text-center py-2.5 px-2">Efet.</th>
+                      <th className="text-right py-2.5 px-3">Dano (%)</th>
+                      <th className="text-right py-2.5 px-3">Veredito KO</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80 bg-slate-950/60">
+                    {sweepRows.map((row) => {
+                      const isGuaranteedOhko =
+                        row.calc.koHits === 1 && row.calc.koChancePercent === 100;
+                      const isTwoHit = row.calc.maxPercent >= 50;
+
+                      return (
+                        <tr
+                          key={row.key}
+                          onClick={() => {
+                            if (row.slot !== undefined) {
+                              setSelectedTeamSlot(row.slot);
+                            } else {
+                              setOpponentPokemonId(row.pokemonId);
+                            }
+                            setViewMode('single');
+                          }}
+                          className="cursor-pointer hover:bg-slate-900/90 transition-colors"
+                        >
+                          <td className="py-2 px-3">
+                            <div className="flex items-center gap-2">
+                              <img
+                                src={getOfficialSpriteUrl(row.pokemonId)}
+                                alt={row.speciesName}
+                                className="w-7 h-7 object-contain shrink-0"
+                              />
+                              <span className="font-bold text-white capitalize">
+                                {formatPokeApiSlugToShowdown(row.speciesName)}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2 px-2 hidden sm:table-cell">
+                            <div className="flex items-center gap-1">
+                              {row.types.map((t) => (
+                                <TypeBadge key={t} type={t} size="sm" />
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-2 px-2 text-slate-400 hidden md:table-cell">
+                            {row.spreadLabel}
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono font-bold">
+                            <span
+                              className={
+                                row.calc.typeEffectiveness === 0
+                                  ? 'text-slate-500'
+                                  : row.calc.typeEffectiveness > 1
+                                  ? 'text-emerald-300'
+                                  : row.calc.typeEffectiveness < 1
+                                  ? 'text-amber-300'
+                                  : 'text-slate-300'
+                              }
+                            >
+                              {row.calc.typeEffectiveness}x
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-bold text-slate-100">
+                            {row.calc.minPercent}% – {row.calc.maxPercent}%
+                          </td>
+                          <td className="py-2 px-3 text-right">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                isGuaranteedOhko
+                                  ? 'bg-rose-950 text-rose-300 border border-rose-700/70'
+                                  : isTwoHit
+                                  ? 'bg-amber-950 text-amber-300 border border-amber-700/60'
+                                  : 'bg-slate-900 text-slate-300 border border-slate-700'
+                              }`}
+                            >
+                              {row.calc.koVerdict}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : moveQueries.some((q) => q.isLoading) ? (
           <div className="flex items-center gap-2 text-xs text-slate-400 py-4">
             <LoaderCircle className="w-4 h-4 animate-spin text-indigo-400" />
             <span>Carregando dados dos golpes...</span>

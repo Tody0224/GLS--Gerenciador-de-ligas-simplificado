@@ -2,11 +2,13 @@ import { CompetitiveTeam } from '../models/team';
 import { Regulation } from '../models/regulation';
 import { PokemonDetail } from '../models/pokemon';
 import { isPokemonAllowedInRegulation } from './regulationValidator';
+import { getAvailablePokemonGenders } from './pokemonGender';
 import { getTotalEvs, MAX_SINGLE_STAT_EV, MAX_TOTAL_EVS } from '../calculators/statCalculator';
 import {
   CHAMPIONS_FALLBACK_VERSION_GROUP,
   CHAMPIONS_VERSION_GROUP,
   NATIONAL_DEX_VERSION_GROUP,
+  normalizeVersionGroup,
   resolveLatestMainlineVersionGroup,
 } from '../constants/versionGroups';
 
@@ -107,8 +109,18 @@ export function validateTeamAgainstRegulation(
     }
 
     const detail = pokemonDetailsById?.[member.pokemonId];
+    if (detail && member.gender) {
+      const availableGenders = getAvailablePokemonGenders(detail);
+      if (availableGenders.length > 0 && !availableGenders.includes(member.gender)) {
+        issues.push({
+          slot: slotNumber,
+          severity: 'error',
+          message: `Aba ${slotNumber} (${displayName}): gênero incompatível com a espécie ou forma.`,
+        });
+      }
+    }
     if (detail && filledMoves.length > 0) {
-      let effectiveVersionGroup = regulation.versionGroup;
+      let effectiveVersionGroup = normalizeVersionGroup(regulation.versionGroup);
 
       if (regulation.versionGroup === NATIONAL_DEX_VERSION_GROUP) {
         effectiveVersionGroup =
@@ -140,6 +152,12 @@ export function validateTeamAgainstRegulation(
             });
           }
         }
+      } else {
+        issues.push({
+          slot: slotNumber,
+          severity: 'warning',
+          message: `Aba ${slotNumber} (${displayName}): lista de golpes indisponível para ${effectiveVersionGroup}.`,
+        });
       }
     }
   });

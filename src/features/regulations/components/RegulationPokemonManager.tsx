@@ -175,7 +175,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                     <p className="text-[10px] font-mono text-slate-400">#{poke.id}</p>
                   </div>
                 </div>
-                <button
+                {!regulation.sourceTournamentId && <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -185,7 +185,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                   className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                </button>}
               </div>
             ))}
           </div>
@@ -197,7 +197,9 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
           <div>
             <h4 className="font-bold text-base text-white">Catálogo de Pokémon</h4>
             <p className="text-xs text-slate-400">
-              {isOnlySelectedMode
+              {regulation.sourceTournamentId
+                ? 'Esta lista é sincronizada com o campeonato. Duplique a regulação para editar.'
+                : isOnlySelectedMode
                 ? 'Clique em "Permitir" para liberar um Pokémon nesta regulação.'
                 : 'Clique em "Banir" para impedir que um Pokémon seja usado nesta regulação.'}
             </p>
@@ -311,7 +313,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                       </div>
                     </div>
 
-                    {isOnlySelectedMode ? (
+                    {!regulation.sourceTournamentId && (isOnlySelectedMode ? (
                       <button
                         type="button"
                         onClick={() => togglePokemonInRegulation(regulation.id, pokemon.id)}
@@ -337,7 +339,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                         <Ban className="w-3.5 h-3.5" />
                         <span>{!allowed ? 'Banido (Clique para liberar)' : 'Banir Pokémon'}</span>
                       </button>
-                    )}
+                    ))}
                   </div>
                 );
               })}

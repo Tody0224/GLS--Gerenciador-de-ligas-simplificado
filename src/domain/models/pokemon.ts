@@ -42,6 +42,7 @@ export interface PokemonDetail {
   spriteUrl: string;
   artworkUrl: string;
   moves: PokemonMoveLearnDetail[];
+  genderRate?: number;
 }
 
 export interface MoveDetail {

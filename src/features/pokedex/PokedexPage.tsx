@@ -30,6 +30,7 @@ import { StatBar } from '../../components/pokemon/StatBar';
 import { LoadingSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { STAT_SHORT_LABELS } from '../../domain/constants/natures';
 import { AsyncStateNotice } from '../../components/feedback/AsyncStateNotice';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 export const PokedexPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
@@ -55,6 +56,25 @@ export const PokedexPage: React.FC = () => {
   const [selectedPokemonId, setSelectedPokemonId] = useState<number | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(48);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  useEscapeKey(selectedPokemonId !== null, () => setSelectedPokemonId(null));
+
+  useEffect(() => {
+    const handleSearchShortcut = (event: KeyboardEvent) => {
+      const target = event.target;
+      const isEditing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable);
+      if (!isEditing && event.key === '/') {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => window.removeEventListener('keydown', handleSearchShortcut);
+  }, []);
 
   useEffect(() => {
     if (activeRegulation?.versionGroup) {
@@ -321,6 +341,7 @@ export const PokedexPage: React.FC = () => {
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
+              ref={searchRef}
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

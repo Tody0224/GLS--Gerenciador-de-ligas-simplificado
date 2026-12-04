@@ -1,6 +1,7 @@
 import { BaseStats } from './pokemon';
 
 export type StatSpread = BaseStats;
+export type PokemonGender = 'M' | 'F' | 'N';
 
 export interface TeamMember {
   slot: number;
@@ -12,6 +13,7 @@ export interface TeamMember {
   ability: string;
   isHiddenAbility: boolean;
   nature: string;
+  gender?: PokemonGender;
   evs: StatSpread;
   ivs: StatSpread;
   moves: (string | null)[];

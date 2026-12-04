@@ -22,11 +22,12 @@ import { AsyncStateNotice } from '../components/feedback/AsyncStateNotice';
 
 export const Layout: React.FC = () => {
   const { session, logout, syncUsersFromStorage } = useAuthStore();
-  const { regulations, activeRegulationId, claimLegacyRegulations } = useRegulationsStore();
+  const { regulations, activeRegulationId, claimLegacyRegulations, ensureTournamentRegulation } = useRegulationsStore();
   const { claimLegacyTeams } = useTeamsStore();
   const { friendships, messages, initSocialForUser } = useSocialStore();
   const {
     syncTournamentsFromServer,
+    tournaments,
     syncError,
     pendingTournamentIds,
     pendingTournamentDeleteIds,
@@ -76,6 +77,15 @@ export const Layout: React.FC = () => {
     syncTournamentsFromServer,
   ]);
 
+  useEffect(() => {
+    if (!session?.userId) return;
+    for (const regulation of regulations) {
+      if (!regulation.sourceTournamentId || (regulation.ownerUserId && regulation.ownerUserId !== session.userId)) continue;
+      const tournament = tournaments.find((item) => item.id === regulation.sourceTournamentId);
+      if (tournament) ensureTournamentRegulation(tournament.id, tournament.regulationSnapshot);
+    }
+  }, [session?.userId, regulations, tournaments, ensureTournamentRegulation]);
+
   const socialBadgeCount = useMemo(() => {
     if (!session?.userId) return 0;
     const unreadMessages = messages.filter(
@@ -109,6 +119,10 @@ export const Layout: React.FC = () => {
         ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
         : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
     }`;
+  const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-semibold transition-colors ${
+      isActive ? 'bg-indigo-600/20 text-indigo-200' : 'text-slate-400 hover:text-white'
+    }`;
 
   return (
     <div className="h-screen overflow-hidden flex flex-col bg-[#060913] text-slate-100">
@@ -133,7 +147,7 @@ export const Layout: React.FC = () => {
           </div>
 
           <nav
-            className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto"
+            className="hidden sm:flex items-center gap-1 sm:gap-1.5 overflow-x-auto"
             aria-label="Navegação principal"
           >
             <NavLink to="/regulacoes" className={linkClass}>
@@ -210,12 +224,43 @@ export const Layout: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-4 sm:px-6 py-3 flex flex-col overflow-hidden">
+      <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 pb-20 sm:pb-3 flex flex-col overflow-hidden">
         <Outlet />
       </main>
 
+      <nav
+        aria-label="Navegação principal mobile"
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-1 border-t border-slate-800 bg-[#0B1120]/95 px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl backdrop-blur-md sm:hidden"
+      >
+        <NavLink to="/regulacoes" className={mobileLinkClass}>
+          <ShieldCheck className="h-5 w-5" />
+          <span>Regras</span>
+        </NavLink>
+        <NavLink to="/pokedex" className={mobileLinkClass}>
+          <BookOpen className="h-5 w-5" />
+          <span>Pokédex</span>
+        </NavLink>
+        <NavLink to="/team-builder" className={mobileLinkClass}>
+          <Users className="h-5 w-5" />
+          <span>Equipes</span>
+        </NavLink>
+        <NavLink to="/campeonatos" className={mobileLinkClass}>
+          <Trophy className="h-5 w-5" />
+          <span>Torneios</span>
+        </NavLink>
+        <NavLink to="/amigos" className={mobileLinkClass}>
+          <MessageSquare className="h-5 w-5" />
+          <span>Amigos</span>
+          {socialBadgeCount > 0 && (
+            <span className="absolute right-2 top-1 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-4 text-white">
+              {socialBadgeCount}
+            </span>
+          )}
+        </NavLink>
+      </nav>
+
       {(syncError || showSyncLoading) && (
-        <div className="fixed bottom-4 right-4 z-40 max-w-sm shadow-2xl">
+        <div className="fixed bottom-24 right-4 z-40 max-w-sm shadow-2xl sm:bottom-4">
           {syncError ? (
             <AsyncStateNotice
               state="error"

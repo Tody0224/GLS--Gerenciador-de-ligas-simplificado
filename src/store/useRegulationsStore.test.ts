@@ -7,6 +7,7 @@ vi.mock('zustand/middleware', () => ({
 import { Regulation } from '../domain/models/regulation';
 import { Tournament, TournamentParticipant } from '../domain/models/tournament';
 import { CompetitiveTeam, TeamMember } from '../domain/models/team';
+import { validateTeamAgainstRegulation } from '../domain/validators/teamValidator';
 import { createSnakeDraftState } from '../domain/calculators/snakeDraft';
 import { useAuthStore } from './useAuthStore';
 import { useRegulationsStore } from './useRegulationsStore';
@@ -104,6 +105,58 @@ afterEach(() => {
 });
 
 describe('regulation synchronization', () => {
+  it('updates the linked participant regulation without changing an unrelated namesake', () => {
+    vi.stubGlobal('crypto', { randomUUID: () => 'participant-copy' });
+    useAuthStore.setState({
+      session: { userId: 'player', username: 'Jogador', loggedInAt: '2026-01-01T00:00:00Z' },
+    });
+    const unrelated = { ...regulation, id: 'unrelated', ownerUserId: 'player' };
+    useRegulationsStore.setState({ regulations: [unrelated] });
+
+    const initial = useRegulationsStore.getState().ensureTournamentRegulation(tournament.id, regulation);
+    const refreshed = useRegulationsStore.getState().ensureTournamentRegulation(tournament.id, {
+      ...regulation,
+      bannedPokemonIds: [25],
+      updatedAt: '2026-01-02T00:00:00Z',
+    });
+    expect(refreshed.id).toBe(initial.id);
+    expect(refreshed.sourceTournamentId).toBe(tournament.id);
+    expect(refreshed.bannedPokemonIds).toEqual([25]);
+    expect(useRegulationsStore.getState().regulations.find((r) => r.id === 'unrelated')).toEqual(unrelated);
+    const team: CompetitiveTeam = {
+      id: 'team',
+      name: 'Equipe',
+      regulationId: refreshed.id,
+      members: [makeTeamMember(25, 1)],
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const result = validateTeamAgainstRegulation(team, refreshed);
+    expect(result.some((issue) => issue.severity === 'error' && issue.message.includes('não permitido'))).toBe(true);
+    const before = useRegulationsStore.getState().regulations;
+    useRegulationsStore.getState().ensureTournamentRegulation(tournament.id, {
+      ...regulation,
+      bannedPokemonIds: [25],
+      updatedAt: '2026-01-02T00:00:00Z',
+    });
+    expect(useRegulationsStore.getState().regulations).toBe(before);
+  });
+
+  it('refreshes only the requested tournament and reports a failed save', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('unavailable', { status: 503 })));
+    const other = { ...tournament, id: 'tournament-2' };
+    useTournamentsStore.setState({ tournaments: [tournament, other] });
+
+    const result = await useTournamentsStore.getState().refreshTournamentRegulationSnapshot(
+      'tournament-1',
+      { ...regulation, bannedPokemonIds: [25] }
+    );
+
+    expect(result.ok).toBe(false);
+    expect(useTournamentsStore.getState().tournaments[0].regulationSnapshot.bannedPokemonIds).toEqual([25]);
+    expect(useTournamentsStore.getState().tournaments[1].regulationSnapshot.bannedPokemonIds).toEqual([]);
+    expect(useTournamentsStore.getState().pendingTournamentIds).toContain('tournament-1');
+  });
+
   it('updates and sends the tournament snapshot when banned Pokémon change', async () => {
     const storedRequests: Array<{ tournament: Tournament }> = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

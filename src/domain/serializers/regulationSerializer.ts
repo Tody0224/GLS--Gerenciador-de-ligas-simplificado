@@ -1,9 +1,9 @@
 import { BattleFormat, Regulation, RegulationRuleType } from '../models/regulation';
-import { GAME_VERSION_OPTIONS } from '../constants/versionGroups';
+import { GAME_VERSION_OPTIONS, normalizeVersionGroup } from '../constants/versionGroups';
 
 export type PortableRegulationInput = Omit<
   Regulation,
-  'id' | 'updatedAt' | 'ownerUserId'
+  'id' | 'updatedAt' | 'ownerUserId' | 'sourceTournamentId'
 >;
 
 export interface RegulationExportEnvelope {
@@ -121,7 +121,9 @@ function validateSingleRegulation(
       : 'doubles';
 
   const matchedGame =
-    GAME_VERSION_OPTIONS.find((g) => g.versionGroup === raw.versionGroup) ??
+    GAME_VERSION_OPTIONS.find((g) =>
+      typeof raw.versionGroup === 'string' && g.versionGroup === normalizeVersionGroup(raw.versionGroup)
+    ) ??
     GAME_VERSION_OPTIONS[0];
 
   const allowedRaw = sanitizeIdList(raw.allowedPokemonIds);

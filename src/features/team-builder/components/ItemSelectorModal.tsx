@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useEscapeKey } from '../../../hooks/useEscapeKey';
 import { X, Search, Backpack } from 'lucide-react';
 import {
   fetchHoldableItemsIndex,
@@ -38,6 +39,7 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<CompetitiveItemCategory>('all');
   const [previewItemName, setPreviewItemName] = useState<string | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(48);
+  useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {

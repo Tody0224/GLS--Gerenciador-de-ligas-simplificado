@@ -5,6 +5,7 @@ import { fetchPokemonDetail } from '../../services/pokeapi/endpoints';
 import { TypeBadge } from './TypeBadge';
 import { StatBar } from './StatBar';
 import { STAT_SHORT_LABELS } from '../../domain/constants/natures';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface PokemonDetailModalProps {
   pokemonId: number | null;
@@ -15,6 +16,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
   pokemonId,
   onClose,
 }) => {
+  useEscapeKey(pokemonId !== null, onClose);
   const { data: selectedDetail, isLoading: isLoadingDetail } = useQuery({
     queryKey: ['pokemon-detail', pokemonId],
     queryFn: () => fetchPokemonDetail(pokemonId!),

@@ -23,6 +23,7 @@ import {
 } from '../../../services/pokeapi/endpoints';
 import { TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
+import { useEscapeKey } from '../../../hooks/useEscapeKey';
 
 interface ImportPokePasteModalProps {
   isOpen: boolean;
@@ -50,6 +51,7 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
   const [resolvedMembers, setResolvedMembers] = useState<TeamMember[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [isResolving, setIsResolving] = useState(false);
+  useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen && !activeTeamName) {

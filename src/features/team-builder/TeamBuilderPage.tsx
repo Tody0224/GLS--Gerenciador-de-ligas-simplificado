@@ -84,7 +84,7 @@ export const TeamBuilderPage: React.FC = () => {
     updateTeamSlotMember,
   } = useTeamsStore();
 
-  const { regulations, activeRegulationId, addRegulation, setActiveRegulationId } =
+  const { regulations, activeRegulationId, addRegulation, ensureTournamentRegulation, setActiveRegulationId } =
     useRegulationsStore();
   const { tournaments, submitParticipantTeam } = useTournamentsStore();
 
@@ -94,6 +94,7 @@ export const TeamBuilderPage: React.FC = () => {
   const [isImportPokePasteOpen, setIsImportPokePasteOpen] = useState(false);
   const [copiedPasteMode, setCopiedPasteMode] = useState<'full' | 'ots' | null>(null);
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
+  const catalogSearchRef = useRef<HTMLInputElement | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -133,46 +134,26 @@ export const TeamBuilderPage: React.FC = () => {
     const snap = targetTournament.regulationSnapshot;
     return (
       userRegulations.find(
-        (r) =>
-          r.name === snap.name &&
-          r.versionGroup === snap.versionGroup &&
-          r.battleFormat === snap.battleFormat &&
-          r.ruleType === snap.ruleType
+        (r) => r.id === snap.id || r.sourceTournamentId === targetTournament.id
       ) ?? null
     );
   }, [targetTournament, userRegulations]);
 
   useEffect(() => {
     if (!targetTournament) return;
-    if (tournamentRegulationInAccount) {
-      if (activeRegulationId !== tournamentRegulationInAccount.id) {
-        setActiveRegulationId(tournamentRegulationInAccount.id);
-      }
-      return;
-    }
-    const snap = targetTournament.regulationSnapshot;
-    const imported = addRegulation({
-      name: snap.name,
-      description: snap.description,
-      generation: snap.generation,
-      versionGroup: snap.versionGroup,
-      battleFormat: snap.battleFormat,
-      ruleType: snap.ruleType,
-      allowedPokemonIds: [...snap.allowedPokemonIds],
-      bannedPokemonIds: [...snap.bannedPokemonIds],
-    });
-    setActiveRegulationId(imported.id);
+    const imported = ensureTournamentRegulation(targetTournament.id, targetTournament.regulationSnapshot);
+    if (activeRegulationId !== imported.id) setActiveRegulationId(imported.id);
   }, [
     targetTournament,
-    tournamentRegulationInAccount,
     activeRegulationId,
-    addRegulation,
+    ensureTournamentRegulation,
     setActiveRegulationId,
   ]);
 
   const activeTeam = userTeams.find((t) => t.id === activeTeamId) ?? userTeams[0] ?? null;
-  const currentRegulation =
-    userRegulations.find((r) => r.id === activeTeam?.regulationId) ??
+  const currentRegulation = targetTournament
+    ? { ...targetTournament.regulationSnapshot, id: tournamentRegulationInAccount?.id ?? targetTournament.regulationSnapshot.id }
+    : userRegulations.find((r) => r.id === activeTeam?.regulationId) ??
     tournamentRegulationInAccount ??
     userRegulations.find((r) => r.id === activeRegulationId) ??
     userRegulations[0] ??
@@ -252,7 +233,7 @@ export const TeamBuilderPage: React.FC = () => {
     const allowed = allPokemon
       .filter((p) => isPokemonAllowedInRegulation(p.id, currentRegulation))
       .map((p) => p.id);
-    return allowed.length > 0 ? new Set(allowed) : undefined;
+    return new Set(allowed);
   }, [allPokemon, currentRegulation]);
 
   const moveQueries = useQueries({
@@ -262,6 +243,9 @@ export const TeamBuilderPage: React.FC = () => {
         moveName,
         activeVersionGroup ?? 'all',
         currentRegulation?.id ?? 'all',
+        currentRegulation?.updatedAt ?? '',
+        currentRegulation?.bannedPokemonIds.join(',') ?? '',
+        currentRegulation?.allowedPokemonIds.join(',') ?? '',
       ],
       queryFn: () =>
         fetchPokemonIdsByMove(moveName, activeVersionGroup, allowedRegulationIdSet),
@@ -618,6 +602,36 @@ export const TeamBuilderPage: React.FC = () => {
       maxBaseSpeed.trim() !== ''
   );
 
+  useEffect(() => {
+    const handleKeyboardShortcut = (event: KeyboardEvent) => {
+      const target = event.target;
+      const isEditing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable);
+
+      if (!isEditing && event.key === '/' && activeTeam) {
+        event.preventDefault();
+        setActiveViewTab('builder');
+        window.setTimeout(() => {
+          catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          catalogSearchRef.current?.focus();
+        }, 0);
+        return;
+      }
+
+      if (!isEditing && /^[1-6]$/.test(event.key) && activeTeam) {
+        event.preventDefault();
+        setActiveViewTab('builder');
+        setSelectedSlot(Number(event.key) - 1);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyboardShortcut);
+    return () => window.removeEventListener('keydown', handleKeyboardShortcut);
+  }, [activeTeam]);
+
   if (!activeTeam) {
     return (
       <div className="space-y-6">
@@ -726,7 +740,7 @@ export const TeamBuilderPage: React.FC = () => {
       : selectedSlot;
 
   return (
-    <div className="h-full min-h-0 flex flex-col gap-2 overflow-hidden">
+    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto">
       {targetTournament && (
         <div className="shrink-0 rounded-xl bg-indigo-950/40 border border-indigo-500/50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-indigo-100">
@@ -761,7 +775,7 @@ export const TeamBuilderPage: React.FC = () => {
       )}
 
       {/* Barra Superior Compacta: Equipe, Regulação, Ações e Abas */}
-      <div className="shrink-0 rounded-2xl bg-slate-900 border border-slate-800 px-3.5 py-2.5 space-y-2">
+      <div className="showdown-command-bar shrink-0 rounded-2xl bg-slate-900 border border-slate-800 px-3.5 py-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <select
@@ -794,6 +808,7 @@ export const TeamBuilderPage: React.FC = () => {
             ) : (
               <select
                 value={currentRegulation?.id ?? ''}
+                disabled={Boolean(targetTournament)}
                 onChange={(e) =>
                   updateTeamMeta(activeTeam.id, { regulationId: e.target.value })
                 }
@@ -992,8 +1007,7 @@ export const TeamBuilderPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Barra fixa dos 6 slots visível em todas as sub-abas do Team Builder */}
-      <div className="shrink-0">
+      {activeViewTab === 'builder' && <div className="shrink-0">
         <TeamPokemonTabs
           members={activeTeam.members}
           activeSlot={selectedSlot}
@@ -1006,7 +1020,7 @@ export const TeamBuilderPage: React.FC = () => {
           }}
           onRemoveSlot={(idx) => setTeamSlotMember(activeTeam.id, idx, null)}
         />
-      </div>
+      </div>}
 
       {activeViewTab === 'speed' ? (
         <div className="flex-1 min-h-0 overflow-y-auto pr-1">
@@ -1034,7 +1048,7 @@ export const TeamBuilderPage: React.FC = () => {
           />
         </div>
       ) : (
-        <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
+        <div className="shrink-0 pr-1 space-y-6">
       <div className="space-y-0">
 
         {selectedMember ? (
@@ -1051,11 +1065,11 @@ export const TeamBuilderPage: React.FC = () => {
             />
           </div>
         ) : (
-          <div className="mt-2 lg:mt-0 rounded-2xl bg-slate-900 border border-indigo-500/40 p-6 text-center space-y-2">
-            <p className="text-sm font-semibold text-white">
+          <div className="rounded-2xl bg-slate-900 border border-indigo-500/40 p-8 text-center space-y-3">
+            <p className="text-base font-semibold text-white">
               Aba #{selectedSlot + 1} está vazia
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-sm text-slate-400">
               Escolha um Pokémon permitido na lista abaixo para adicioná-lo diretamente nesta aba.
             </p>
           </div>
@@ -1071,7 +1085,7 @@ export const TeamBuilderPage: React.FC = () => {
             <h3 className="text-lg font-bold text-white">
               Pokémon Permitidos na Regulação
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-sm text-slate-400">
               Combine filtros de tipos, habilidade, <strong>múltiplos golpes</strong> e{' '}
               <strong>Faixa de Velocidade</strong>, e ordene por velocidade ou total de atributos base.
             </p>
@@ -1094,6 +1108,7 @@ export const TeamBuilderPage: React.FC = () => {
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
+              ref={catalogSearchRef}
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

@@ -10,6 +10,7 @@ interface RegulationsState {
   activeRegulationId: string | null;
   claimLegacyRegulations: (userId: string) => void;
   addRegulation: (regulation: Omit<Regulation, 'id' | 'updatedAt'>) => Regulation;
+  ensureTournamentRegulation: (tournamentId: string, snapshot: Regulation) => Regulation;
   importRegulations: (items: PortableRegulationInput[]) => Regulation[];
   updateRegulation: (id: string, patch: Partial<Omit<Regulation, 'id'>>) => void;
   deleteRegulation: (id: string) => void;
@@ -51,6 +52,41 @@ export const useRegulationsStore = create<RegulationsState>()(
           activeRegulationId: newReg.id,
         }));
         return newReg;
+      },
+
+      ensureTournamentRegulation: (tournamentId, snapshot) => {
+        const userId = useAuthStore.getState().session?.userId;
+        const belongsToUser = (reg: Regulation) => !reg.ownerUserId || reg.ownerUserId === userId;
+        const original = get().regulations.find((reg) => reg.id === snapshot.id && belongsToUser(reg));
+        if (original) return original;
+
+        const existing = get().regulations.find(
+          (reg) => reg.sourceTournamentId === tournamentId && belongsToUser(reg)
+        );
+        const data = {
+          name: snapshot.name,
+          description: snapshot.description,
+          generation: snapshot.generation,
+          versionGroup: snapshot.versionGroup,
+          battleFormat: snapshot.battleFormat,
+          ruleType: snapshot.ruleType,
+          allowedPokemonIds: [...snapshot.allowedPokemonIds],
+          bannedPokemonIds: [...snapshot.bannedPokemonIds],
+          sourceTournamentId: tournamentId,
+        };
+        if (!existing) return get().addRegulation(data);
+
+        const updated: Regulation = {
+          ...existing,
+          ...data,
+          updatedAt: snapshot.updatedAt,
+        };
+        if (JSON.stringify(existing) !== JSON.stringify(updated)) {
+          set((state) => ({
+            regulations: state.regulations.map((reg) => reg.id === existing.id ? updated : reg),
+          }));
+        }
+        return updated;
       },
 
       importRegulations: (items) => {
@@ -102,8 +138,9 @@ export const useRegulationsStore = create<RegulationsState>()(
         const source = get().regulations.find((r) => r.id === id);
         if (!source) return null;
         const currentUserId = useAuthStore.getState().session?.userId ?? source.ownerUserId;
+        const { sourceTournamentId: _sourceTournamentId, ...independentSource } = source;
         const copy: Regulation = {
-          ...source,
+          ...independentSource,
           ownerUserId: currentUserId,
           id: crypto.randomUUID(),
           name: `${source.name} (Cópia)`,

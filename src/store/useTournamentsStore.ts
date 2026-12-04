@@ -165,7 +165,7 @@ interface TournamentsState {
     activePokemonIds: number[]
   ) => Promise<ActionResult>;
   updateTournamentRegulation: (regulation: Regulation) => void;
-  refreshTournamentRegulationSnapshot: (tournamentId: string, regulation: Regulation) => void;
+  refreshTournamentRegulationSnapshot: (tournamentId: string, regulation: Regulation) => Promise<ActionResult>;
   createTournament: (params: CreateTournamentParams) => Tournament;
   updateTournamentConfig: (
     tournamentId: string,
@@ -317,7 +317,11 @@ export const useTournamentsStore = create<TournamentsState>()(
           .forEach((tournament) => queueTournamentUpsert(tournament));
       },
 
-      refreshTournamentRegulationSnapshot: (tournamentId, regulation) => {
+      refreshTournamentRegulationSnapshot: async (tournamentId, regulation) => {
+        const existing = get().tournaments.find((t) => t.id === tournamentId);
+        if (!existing || existing.regulationSnapshot.id !== regulation.id) {
+          return { ok: false, error: 'Regulação do campeonato não encontrada.' };
+        }
         set((state) => ({
           tournaments: state.tournaments.map((tournament) =>
             tournament.id === tournamentId
@@ -333,7 +337,13 @@ export const useTournamentsStore = create<TournamentsState>()(
         const updated = get().tournaments.find((t) => t.id === tournamentId);
         if (updated) {
           queueTournamentUpsert(updated);
+          await syncQueuedTournament(tournamentId);
+          if (get().pendingTournamentIds.includes(tournamentId)) {
+            return { ok: false, error: get().syncError ?? 'Não foi possível sincronizar o campeonato.' };
+          }
+          return { ok: true };
         }
+        return { ok: false, error: 'Campeonato não encontrado.' };
       },
 
       createTournament: ({

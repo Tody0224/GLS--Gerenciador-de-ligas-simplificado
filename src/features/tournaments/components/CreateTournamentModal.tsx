@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useEscapeKey } from '../../../hooks/useEscapeKey';
 import { Link } from 'react-router-dom';
 import {
   X,
@@ -80,6 +81,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
   const [error, setError] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {

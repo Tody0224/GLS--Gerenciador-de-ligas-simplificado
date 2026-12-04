@@ -24,7 +24,7 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
     <div
       role="tablist"
       aria-label="Abas dos Pokémon da equipe"
-      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5"
+      className="showdown-team-tabs grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
     >
       {members.map((member, index) => {
         const isSelected = activeSlot === index;
@@ -37,7 +37,7 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
               aria-selected={isSelected}
               type="button"
               onClick={() => onSelectSlot(index)}
-              className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-t-xl rounded-b-xl lg:rounded-b-none border text-xs font-semibold transition-all ${
+              className={`showdown-team-slot min-h-[64px] flex items-center justify-center gap-2 px-3 py-3 rounded-xl border text-sm font-semibold transition-all ${
                 isSelected
                   ? 'bg-slate-900 border-indigo-500 text-indigo-300 shadow-sm'
                   : 'bg-slate-900/40 border-slate-800/90 text-slate-500 hover:text-slate-300 hover:border-slate-700'
@@ -57,7 +57,7 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
             role="tab"
             aria-selected={isSelected}
             onClick={() => onSelectSlot(index)}
-            className={`cursor-pointer group flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-t-xl rounded-b-xl lg:rounded-b-none border transition-all ${
+            className={`showdown-team-slot cursor-pointer group min-w-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-all ${
               !isAllowed
                 ? isSelected
                   ? 'bg-rose-950/40 border-rose-500 text-white'
@@ -71,7 +71,7 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
               <img
                 src={getOfficialSpriteUrl(member.pokemonId)}
                 alt={member.speciesName}
-                className="w-7 h-7 object-contain shrink-0"
+                className="w-12 h-12 object-contain shrink-0"
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-1">
@@ -81,11 +81,11 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
                   ) : (
                     <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
                   )}
-                  <p className="text-[11px] font-bold capitalize truncate">
+                  <p className="text-xs font-bold capitalize truncate">
                     {member.nickname?.trim() || member.speciesName.replace(/-/g, ' ')}
                   </p>
                 </div>
-                <p className="text-[10px] text-slate-400 capitalize truncate leading-tight">
+                <p className="text-[11px] text-slate-400 capitalize truncate leading-tight">
                   {member.heldItem ? member.heldItem.replace(/-/g, ' ') : `Nv. ${member.level}`}
                 </p>
               </div>

@@ -218,6 +218,11 @@ export const RegulationsPage: React.FC = () => {
                     {reg.description && (
                       <p className="text-xs text-slate-400 line-clamp-2">{reg.description}</p>
                     )}
+                    {reg.sourceTournamentId && (
+                      <p className="text-xs text-indigo-300">
+                        Vinculada ao campeonato. Duplique para editar uma cópia independente.
+                      </p>
+                    )}
 
                     <div className="text-xs text-slate-300 space-y-1 pt-1">
                       <p className="text-slate-400">
@@ -252,14 +257,14 @@ export const RegulationsPage: React.FC = () => {
                         className="flex items-center gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <button
+                        {!reg.sourceTournamentId && <button
                           type="button"
                           onClick={() => handleOpenEdit(reg)}
                           title="Editar detalhes"
                           className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
                         >
                           <Pencil className="w-4 h-4" />
-                        </button>
+                        </button>}
                         <button
                           type="button"
                           onClick={() => duplicateRegulation(reg.id)}

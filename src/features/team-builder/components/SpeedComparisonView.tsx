@@ -12,6 +12,9 @@ import {
   Filter,
   Loader2,
   Crosshair,
+  Wind,
+  Zap,
+  RefreshCw,
 } from 'lucide-react';
 import { CompetitiveTeam, TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
@@ -42,7 +45,9 @@ interface SpeedComparisonViewProps {
 }
 
 type LevelMode = '50' | '100' | 'team';
-type LadderScope = 'all' | 'near-team' | 'team-only';
+type LadderScope = 'all' | 'team-only';
+type TeamSpeedCondition = 'normal' | 'tailwind' | 'scarf-boost' | 'paralyzed';
+type OpponentSpeedCondition = 'normal' | 'tailwind' | 'paralyzed';
 
 interface LadderEntry {
   key: string;
@@ -58,6 +63,13 @@ interface LadderEntry {
   battleSpeed: number;
   spreadLabel: string;
   itemModifierLabel: string | null;
+}
+
+function applySpeedCondition(baseBattleSpeed: number, condition: TeamSpeedCondition | OpponentSpeedCondition): number {
+  if (condition === 'tailwind') return baseBattleSpeed * 2;
+  if (condition === 'scarf-boost') return Math.floor(baseBattleSpeed * 1.5);
+  if (condition === 'paralyzed') return Math.floor(baseBattleSpeed * 0.5);
+  return baseBattleSpeed;
 }
 
 export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
@@ -77,6 +89,12 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
   const [typeFilter, setTypeFilter] = useState('');
   const [reverseOrder, setReverseOrder] = useState(false);
   const [focusedSlotIndex, setFocusedSlotIndex] = useState<number | 'all'>('all');
+
+  // Modificadores de batalha em tempo real (Tailwind, Choice Scarf, Trick Room, Paralisia)
+  const [teamCondition, setTeamCondition] = useState<TeamSpeedCondition>('normal');
+  const [opponentCondition, setOpponentCondition] = useState<OpponentSpeedCondition>('normal');
+  const [trickRoomActive, setTrickRoomActive] = useState<boolean>(false);
+
   const [loadProgress, setLoadProgress] = useState<{ loaded: number; total: number }>({
     loaded: 0,
     total: 0,
@@ -200,6 +218,8 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         generation: currentRegulation?.generation ?? 9,
       });
 
+      const modifiedSpeed = applySpeedCondition(speedCalc.effectiveSpeed, teamCondition);
+
       const displayName =
         member.nickname?.trim() || member.speciesName.replace(/-/g, ' ');
 
@@ -213,6 +233,12 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         spreadParts.push(member.heldItem.replace(/-/g, ' '));
       }
 
+      const conditionTags: string[] = [];
+      if (speedCalc.itemModifierLabel) conditionTags.push(speedCalc.itemModifierLabel);
+      if (teamCondition === 'tailwind') conditionTags.push('Tailwind (2x)');
+      if (teamCondition === 'scarf-boost') conditionTags.push('+1 / Scarf (1.5x)');
+      if (teamCondition === 'paralyzed') conditionTags.push('Paralisia (0.5x)');
+
       entries.push({
         key: `team-${idx}-${member.pokemonId}`,
         isUserTeam: true,
@@ -224,22 +250,41 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         spriteUrl: detail?.spriteUrl ?? getOfficialSpriteUrl(member.pokemonId),
         types: detail?.types ?? [],
         baseSpeed: detail.baseStats.speed,
-        battleSpeed: speedCalc.effectiveSpeed,
+        battleSpeed: modifiedSpeed,
         spreadLabel: spreadParts.join(' • '),
-        itemModifierLabel: speedCalc.itemModifierLabel,
+        itemModifierLabel: conditionTags.length > 0 ? conditionTags.join(' + ') : null,
       });
     });
 
-    return entries.sort((a, b) => b.battleSpeed - a.battleSpeed || b.baseSpeed - a.baseSpeed);
-  }, [activeTeam, levelMode, currentRegulation?.generation, detailsById, memberDetailsById]);
+    return entries.sort((a, b) =>
+      trickRoomActive
+        ? a.battleSpeed - b.battleSpeed || a.baseSpeed - b.baseSpeed
+        : b.battleSpeed - a.battleSpeed || b.baseSpeed - a.baseSpeed
+    );
+  }, [
+    activeTeam,
+    levelMode,
+    currentRegulation?.generation,
+    detailsById,
+    memberDetailsById,
+    teamCondition,
+    trickRoomActive,
+  ]);
 
   const opponentEntries: LadderEntry[] = useMemo(() => {
     return regulationDetails.map((detail) => {
-      const battleSpeed = calculateOpponentBenchmarkSpeed(
+      const rawBenchmarkSpeed = calculateOpponentBenchmarkSpeed(
         detail.baseStats.speed,
         effectiveLevelForOpponents,
         benchmark
       );
+      const modifiedOpponentSpeed = applySpeedCondition(rawBenchmarkSpeed, opponentCondition);
+
+      const tags: string[] = [];
+      if (benchmark === 'scarf-positive') tags.push('Choice Scarf (1.5x)');
+      if (opponentCondition === 'tailwind') tags.push('Tailwind (2x)');
+      if (opponentCondition === 'paralyzed') tags.push('Paralisia (0.5x)');
+
       return {
         key: `opp-${detail.id}`,
         isUserTeam: false,
@@ -249,12 +294,18 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         spriteUrl: detail.spriteUrl ?? getOfficialSpriteUrl(detail.id),
         types: detail.types,
         baseSpeed: detail.baseStats.speed,
-        battleSpeed,
+        battleSpeed: modifiedOpponentSpeed,
         spreadLabel: `${benchmarkMeta.shortLabel} • Nv.${effectiveLevelForOpponents}`,
-        itemModifierLabel: benchmark === 'scarf-positive' ? 'Choice Scarf (1.5x)' : null,
+        itemModifierLabel: tags.length > 0 ? tags.join(' + ') : null,
       };
     });
-  }, [regulationDetails, effectiveLevelForOpponents, benchmark, benchmarkMeta.shortLabel]);
+  }, [
+    regulationDetails,
+    effectiveLevelForOpponents,
+    benchmark,
+    benchmarkMeta.shortLabel,
+    opponentCondition,
+  ]);
 
   const fullLadder: LadderEntry[] = useMemo(() => {
     const combined = [...userTeamEntries, ...opponentEntries];
@@ -278,6 +329,9 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         tieCount: number;
         slowerCount: number;
         outspeedsPercent: number;
+        tieNames: string[];
+        plusOneNames: string[];
+        minusOneNames: string[];
       }
     >();
 
@@ -285,14 +339,30 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
       let fasterCount = 0;
       let tieCount = 0;
       let slowerCount = 0;
+      const tieNames: string[] = [];
+      const plusOneNames: string[] = [];
+      const minusOneNames: string[] = [];
 
       for (const opp of opponentEntries) {
-        if (opp.battleSpeed > memberEntry.battleSpeed) {
-          fasterCount++;
-        } else if (opp.battleSpeed === memberEntry.battleSpeed) {
+        const actsBefore = trickRoomActive
+          ? memberEntry.battleSpeed < opp.battleSpeed
+          : memberEntry.battleSpeed > opp.battleSpeed;
+
+        if (opp.battleSpeed === memberEntry.battleSpeed) {
           tieCount++;
-        } else {
+          if (tieNames.length < 3) tieNames.push(opp.displayName);
+        } else if (actsBefore) {
           slowerCount++;
+          const margin = Math.abs(memberEntry.battleSpeed - opp.battleSpeed);
+          if (margin === 1 && plusOneNames.length < 3) {
+            plusOneNames.push(opp.displayName);
+          }
+        } else {
+          fasterCount++;
+          const margin = Math.abs(memberEntry.battleSpeed - opp.battleSpeed);
+          if (margin === 1 && minusOneNames.length < 3) {
+            minusOneNames.push(opp.displayName);
+          }
         }
       }
 
@@ -308,11 +378,14 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         tieCount,
         slowerCount,
         outspeedsPercent,
+        tieNames,
+        plusOneNames,
+        minusOneNames,
       });
     }
 
     return map;
-  }, [userTeamEntries, opponentEntries]);
+  }, [userTeamEntries, opponentEntries, trickRoomActive]);
 
   const anchorEntry: LadderEntry | null = useMemo(() => {
     if (userTeamEntries.length === 0) return null;
@@ -326,16 +399,10 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
 
   const visibleLadder = useMemo(() => {
     const query = searchTerm.trim().toLowerCase().replace(/\s+/g, '-');
-    const userSpeeds = userTeamEntries.map((u) => u.battleSpeed);
 
     let filtered = fullLadder.filter((entry) => {
       if (entry.isUserTeam) return true;
       if (scope === 'team-only') return false;
-
-      if (scope === 'near-team' && userSpeeds.length > 0) {
-        const isNearAny = userSpeeds.some((s) => Math.abs(entry.battleSpeed - s) <= 35);
-        if (!isNearAny) return false;
-      }
 
       if (typeFilter && !entry.types.includes(typeFilter)) {
         return false;
@@ -377,7 +444,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -388,7 +455,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               </h2>
             </div>
             <p className="text-xs text-slate-400">
-              Veja exatamente onde cada Pokémon da sua equipe está posicionado em relação aos outros Pokémon da regulação.
+              Visualize na régua horizontal quem ultrapassa quem sob Tailwind, Choice Scarf, Trick Room e Paralisia.
             </p>
           </div>
 
@@ -503,9 +570,11 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                 const next = e.target.value as OpponentSpeedBenchmark;
                 setBenchmark(next);
                 if (next === 'min-trick-room') {
+                  setTrickRoomActive(true);
                   setReverseOrder(true);
-                } else if (reverseOrder) {
-                  setReverseOrder(false);
+                } else {
+                  if (trickRoomActive) setTrickRoomActive(false);
+                  if (reverseOrder) setReverseOrder(false);
                 }
               }}
               className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-indigo-500"
@@ -516,6 +585,99 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                 </option>
               ))}
             </select>
+          </div>
+        </div>
+
+        {/* Modificadores de Campo em Tempo Real: Tailwind, Choice Scarf, Trick Room e Paralisia */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/80 text-xs">
+          <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-1">
+              <Wind className="w-3.5 h-3.5" />
+              <span>Condição da Sua Equipe</span>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  { id: 'normal', label: 'Normal (1x)' },
+                  { id: 'tailwind', label: 'Tailwind (2x)' },
+                  { id: 'scarf-boost', label: 'Scarf / +1 (1.5x)' },
+                  { id: 'paralyzed', label: 'Paralisia (0.5x)' },
+                ] as { id: TeamSpeedCondition; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTeamCondition(opt.id)}
+                  className={`px-2 py-1 rounded-lg font-semibold border transition-colors ${
+                    teamCondition === opt.id
+                      ? 'bg-indigo-600 border-indigo-400 text-white'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1">
+              <Zap className="w-3.5 h-3.5 text-amber-400" />
+              <span>Condição dos Oponentes</span>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  { id: 'normal', label: 'Normal (1x)' },
+                  { id: 'tailwind', label: 'Tailwind (2x)' },
+                  { id: 'paralyzed', label: 'Paralisia (0.5x)' },
+                ] as { id: OpponentSpeedCondition; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setOpponentCondition(opt.id)}
+                  className={`px-2 py-1 rounded-lg font-semibold border transition-colors ${
+                    opponentCondition === opt.id
+                      ? 'bg-amber-600 border-amber-400 text-white'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1">
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Trick Room (Espaço Distorcido)</span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                {trickRoomActive
+                  ? 'Ativo: Pokémon com menor velocidade agem primeiro.'
+                  : 'Inativo: maior velocidade age primeiro.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setTrickRoomActive((prev) => {
+                  const next = !prev;
+                  setReverseOrder(next);
+                  return next;
+                });
+              }}
+              className={`px-3 py-1.5 rounded-xl font-bold border shrink-0 transition-colors ${
+                trickRoomActive
+                  ? 'bg-purple-600 border-purple-400 text-white shadow-lg shadow-purple-950/60'
+                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+              }`}
+            >
+              {trickRoomActive ? 'Trick Room ON' : 'Ativar TR'}
+            </button>
           </div>
         </div>
 
@@ -539,7 +701,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
           <div className="flex items-center gap-2">
             <MapPin className="w-4 h-4 text-indigo-400" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-white">
-              Sua Equipe — Posição em Relação aos Outros
+              Sua Equipe — Posição, Speed Ties e Margens de +1
             </h3>
           </div>
 
@@ -581,7 +743,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                   key={entry.key}
                   type="button"
                   onClick={() => handleFocusAndScrollToMember(entry)}
-                  className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
+                  className={`flex items-start gap-3 p-3 rounded-xl border text-left transition-all ${
                     isPrimaryAnchor
                       ? 'bg-indigo-600/20 border-indigo-400 shadow-lg shadow-indigo-950/50'
                       : isFocused
@@ -615,14 +777,33 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                     </div>
 
                     {standing && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-950/80 border border-emerald-700/60 text-[10px] font-bold text-emerald-300">
-                          #{standing.rank} de {standing.totalWithSelf} ({standing.outspeedsPercent}% mais rápido)
-                        </span>
-                        <span className="inline-flex items-center gap-0.5 text-[10px] text-indigo-300 font-semibold">
-                          <Crosshair className="w-3 h-3" />
-                          <span>Ir para posição</span>
-                        </span>
+                      <div className="space-y-1 pt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-950/80 border border-emerald-700/60 text-[10px] font-bold text-emerald-300">
+                            #{standing.rank} de {standing.totalWithSelf} ({standing.outspeedsPercent}% mais rápido)
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-indigo-300 font-semibold">
+                            <Crosshair className="w-3 h-3" />
+                            <span>Focar</span>
+                          </span>
+                        </div>
+
+                        {/* Alertas automáticos de Speed Tie e margem de +1 / -1 */}
+                        {standing.tieNames.length > 0 && (
+                          <div className="text-[10px] text-amber-300 bg-amber-950/50 border border-amber-700/50 rounded px-1.5 py-0.5 capitalize truncate">
+                            Speed Tie (0): {standing.tieNames.join(', ')}
+                          </div>
+                        )}
+                        {standing.plusOneNames.length > 0 && (
+                          <div className="text-[10px] text-cyan-300 bg-cyan-950/50 border border-cyan-700/50 rounded px-1.5 py-0.5 capitalize truncate">
+                            Margem +1 Spe: {standing.plusOneNames.join(', ')}
+                          </div>
+                        )}
+                        {standing.minusOneNames.length > 0 && (
+                          <div className="text-[10px] text-rose-300 bg-rose-950/40 border border-rose-800/50 rounded px-1.5 py-0.5 capitalize truncate">
+                            1 ponto atrás (-1): {standing.minusOneNames.join(', ')}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -679,18 +860,6 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setScope('near-team')}
-              disabled={userTeamEntries.length === 0}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-40 ${
-                scope === 'near-team'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700'
-              }`}
-            >
-              Perto da Minha Equipe (±35 Spe)
-            </button>
-            <button
-              type="button"
               onClick={() => setScope('team-only')}
               disabled={userTeamEntries.length === 0}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-40 ${
@@ -739,13 +908,16 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               (<strong className="text-indigo-300 font-mono">{anchorEntry.battleSpeed} Spe</strong>):
             </span>
             <span className="px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 text-[11px] font-semibold">
-              +N = Você ultrapassa
+              +N = Você age antes
+            </span>
+            <span className="px-2 py-0.5 rounded bg-cyan-950/70 text-cyan-300 text-[11px] font-semibold">
+              +1 = Margem mínima
             </span>
             <span className="px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 text-[11px] font-semibold">
-              0 = Empate de Velocidade
+              0 = Speed Tie (50/50)
             </span>
             <span className="px-2 py-0.5 rounded bg-rose-950/70 text-rose-300 text-[11px] font-semibold">
-              -N = Mais rápido que você
+              -N = Age antes de você
             </span>
           </div>
         )}
@@ -777,10 +949,17 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               Math.min(100, Math.round((entry.battleSpeed / maxSpeedInLadder) * 100))
             );
 
+            // Diferença positiva significa que a âncora age antes (respeitando Trick Room)
             const diffFromAnchor =
               anchorEntry && !entry.isUserTeam
-                ? anchorEntry.battleSpeed - entry.battleSpeed
+                ? trickRoomActive
+                  ? entry.battleSpeed - anchorEntry.battleSpeed
+                  : anchorEntry.battleSpeed - entry.battleSpeed
                 : null;
+
+            const isSpeedTie = diffFromAnchor === 0;
+            const isPlusOneEdge = diffFromAnchor === 1;
+            const isMinusOneEdge = diffFromAnchor === -1;
 
             return (
               <div
@@ -791,6 +970,12 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                 className={`rounded-2xl border px-3.5 py-3 transition-all ${
                   entry.isUserTeam
                     ? 'bg-gradient-to-r from-indigo-950/90 via-indigo-900/40 to-slate-900 border-indigo-400 shadow-lg shadow-indigo-950/40 ring-1 ring-indigo-400/50'
+                    : isSpeedTie
+                    ? 'bg-amber-950/20 border-amber-500/70 ring-1 ring-amber-500/30'
+                    : isPlusOneEdge
+                    ? 'bg-cyan-950/20 border-cyan-500/60'
+                    : isMinusOneEdge
+                    ? 'bg-rose-950/20 border-rose-500/50'
                     : 'bg-slate-900/85 border-slate-800/90 hover:border-slate-700'
                 }`}
               >
@@ -900,28 +1085,36 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                           Posição #{standing.rank} de {standing.totalWithSelf} ({standing.outspeedsPercent}%)
                         </div>
                         <div className="text-[11px] text-indigo-200">
-                          Ultrapassa <strong>{standing.slowerCount}</strong> •{' '}
+                          Age antes de <strong>{standing.slowerCount}</strong> •{' '}
                           {standing.tieCount > 0 && (
                             <>
                               Empata com <strong>{standing.tieCount}</strong> •{' '}
                             </>
                           )}
-                          <strong>{standing.fasterCount}</strong> mais rápidos
+                          <strong>{standing.fasterCount}</strong> agem antes
                         </div>
                       </div>
                     ) : diffFromAnchor !== null ? (
                       <div>
-                        {diffFromAnchor > 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700/60 text-xs font-bold text-emerald-300 font-mono">
-                            +{diffFromAnchor} • Você ultrapassa
+                        {isPlusOneEdge ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-950/80 border border-cyan-500/70 text-xs font-bold text-cyan-200 font-mono">
+                            +1 • Ultrapassa por 1 ponto!
                           </span>
-                        ) : diffFromAnchor === 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-950/80 border border-amber-600/70 text-xs font-bold text-amber-300 font-mono">
-                            0 • Empate de Velocidade
+                        ) : diffFromAnchor > 1 ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700/60 text-xs font-bold text-emerald-300 font-mono">
+                            +{diffFromAnchor} • Você age antes
+                          </span>
+                        ) : isSpeedTie ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-950/90 border border-amber-500/80 text-xs font-bold text-amber-200 font-mono">
+                            0 • Speed Tie (Empate)
+                          </span>
+                        ) : isMinusOneEdge ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-950/90 border border-rose-500/80 text-xs font-bold text-rose-200 font-mono">
+                            -1 • 1 ponto atrás!
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-950/70 border border-rose-800/60 text-xs font-bold text-rose-300 font-mono">
-                            {diffFromAnchor} • Mais rápido que você
+                            {diffFromAnchor} • Age antes de você
                           </span>
                         )}
                       </div>

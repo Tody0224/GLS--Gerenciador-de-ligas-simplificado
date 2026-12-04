@@ -119,6 +119,10 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
     draft.participantOrder,
     draft.currentRound
   );
+  const leadingParticipant = tournament.participants.find(
+    (participant) => participant.userId === priorityOrder[0]
+  );
+  const latestRoundLabel = draft.currentRound > 1 ? draft.currentRound - 1 : draft.currentRound;
 
   return (
     <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5">
@@ -194,6 +198,17 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
       {draft.status === 'in_progress' && (
         <>
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+              {leadingParticipant && (
+                <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-indigo-700/50 bg-indigo-950/45 px-3 py-2">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                      Prioridade inicial da rodada
+                    </p>
+                    <p className="text-sm font-bold text-white">{leadingParticipant.username}</p>
+                  </div>
+                  <Dices className="h-5 w-5 text-indigo-400" />
+                </div>
+              )}
             <p className="text-xs font-semibold text-slate-200">
               Prioridade desta rodada
               <span className="ml-2 font-normal text-slate-400">
@@ -208,6 +223,36 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
             <p className="mt-2 text-xs text-slate-400">
               Picks enviados: {submittedCount}/{activeParticipantIds.length}. As escolhas só
               são reveladas quando todos enviarem.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {draft.participantOrder.map((userId) => {
+                const participant = tournament.participants.find((item) => item.userId === userId);
+                const picks = draft.picksByParticipant[userId]?.length ?? 0;
+                const accepted = draft.currentRoundAcceptedUserIds.includes(userId);
+                const submitted = draft.currentRoundSubmittedUserIds.includes(userId);
+                return (
+                  <div
+                    key={userId}
+                    className={`rounded-lg border px-2.5 py-2 text-[11px] ${
+                      userId === priorityOrder[0]
+                        ? 'border-indigo-500/60 bg-indigo-950/40'
+                        : 'border-slate-800 bg-slate-900/70'
+                    }`}
+                  >
+                    <p className="truncate font-semibold text-slate-200">
+                      {participant?.username ?? userId}
+                    </p>
+                    <p className="mt-0.5 text-slate-500">
+                      {picks}/{draft.pickCount} escolhas
+                      {' · '}
+                      {accepted ? 'confirmado' : submitted ? 'enviado' : 'pendente'}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-[10px] text-slate-500">
+              Rodada de referência: {latestRoundLabel}
             </p>
           </div>
 

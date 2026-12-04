@@ -3,6 +3,7 @@ import {
   CHAMPIONS_FALLBACK_VERSION_GROUP,
   CHAMPIONS_VERSION_GROUP,
   NATIONAL_DEX_VERSION_GROUP,
+  normalizeVersionGroup,
   resolveLatestMainlineVersionGroup,
 } from '../../domain/constants/versionGroups';
 import {
@@ -24,12 +25,17 @@ interface RawNamedListResponse {
 }
 
 interface RawPokemonSpeciesResponse {
+  gender_rate?: number;
   evolves_from_species: { name: string; url: string } | null;
   evolution_chain: { url: string };
 }
 
 interface RawEvolutionChainLink {
   species: { name: string; url: string };
+  evolution_details?: {
+    required_pokemon_form: { name: string } | null;
+    evolved_pokemon_form: { name: string } | null;
+  }[];
   evolves_to: RawEvolutionChainLink[];
 }
 
@@ -42,6 +48,7 @@ const evolutionFamilyCache = new Map<number, Promise<Set<number>>>();
 interface RawPokemonResponse {
   id: number;
   name: string;
+  forms?: { name: string }[];
   species: { name: string; url: string };
   types: { slot: number; type: { name: string } }[];
   abilities: { slot: number; is_hidden: boolean; ability: { name: string } }[];
@@ -62,6 +69,10 @@ interface RawPokemonResponse {
       version_group: { name: string };
     }[];
   }[];
+}
+
+interface RawPokemonFormResponse {
+  pokemon: { name: string };
 }
 
 interface RawTypeResponse {
@@ -113,43 +124,41 @@ function collectEvolutionSpeciesIds(link: RawEvolutionChainLink, ids: Set<number
   link.evolves_to.forEach((evolution) => collectEvolutionSpeciesIds(evolution, ids));
 }
 
+function findEvolutionLink(link: RawEvolutionChainLink, speciesName: string): RawEvolutionChainLink | null {
+  if (link.species.name === speciesName) return link;
+  for (const evolution of link.evolves_to) {
+    const found = findEvolutionLink(evolution, speciesName);
+    if (found) return found;
+  }
+  return null;
+}
+
 async function fetchEvolutionFamilyPokemonIds(pokemonId: number): Promise<Set<number>> {
+  const pokemon = await fetchPokeApi<RawPokemonResponse>(`/pokemon/${pokemonId}`);
+  const species = await fetchPokeApi<RawPokemonSpeciesResponse>(
+    `/pokemon-species/${pokemon.species.name}`
+  );
+  const evolutionChainId = extractIdFromUrl(species.evolution_chain.url);
+  if (!Number.isFinite(evolutionChainId) || evolutionChainId <= 0) {
+    throw new Error(`Cadeia evolutiva inválida para ${pokemon.name}.`);
+  }
+  const cachedFamily = evolutionFamilyCache.get(evolutionChainId);
+  if (cachedFamily) return cachedFamily;
+
+  const familyRequest = fetchPokeApi<RawEvolutionChainResponse>(
+    `/evolution-chain/${evolutionChainId}`
+  ).then((evolutionChain) => {
+    const speciesIds = new Set<number>();
+    collectEvolutionSpeciesIds(evolutionChain.chain, speciesIds);
+    return speciesIds;
+  });
+  evolutionFamilyCache.set(evolutionChainId, familyRequest);
+
   try {
-    const pokemon = await fetchPokeApi<RawPokemonResponse>(`/pokemon/${pokemonId}`);
-    if (!pokemon?.species?.name) {
-      return new Set([pokemonId]);
-    }
-    const species = await fetchPokeApi<RawPokemonSpeciesResponse>(
-      `/pokemon-species/${pokemon.species.name}`
-    );
-    if (!species?.evolution_chain?.url) {
-      return new Set([pokemonId]);
-    }
-    const evolutionChainId = extractIdFromUrl(species.evolution_chain.url);
-    if (!Number.isFinite(evolutionChainId) || evolutionChainId <= 0) {
-      return new Set([pokemonId]);
-    }
-    const cachedFamily = evolutionFamilyCache.get(evolutionChainId);
-    if (cachedFamily) return cachedFamily;
-
-    const familyRequest = fetchPokeApi<RawEvolutionChainResponse>(
-      `/evolution-chain/${evolutionChainId}`
-    ).then((evolutionChain) => {
-      const speciesIds = new Set<number>();
-      collectEvolutionSpeciesIds(evolutionChain.chain, speciesIds);
-      speciesIds.add(pokemonId);
-      return speciesIds;
-    });
-    evolutionFamilyCache.set(evolutionChainId, familyRequest);
-
-    try {
-      return await familyRequest;
-    } catch {
-      evolutionFamilyCache.delete(evolutionChainId);
-      return new Set([pokemonId]);
-    }
-  } catch {
-    return new Set([pokemonId]);
+    return await familyRequest;
+  } catch (error) {
+    evolutionFamilyCache.delete(evolutionChainId);
+    throw error;
   }
 }
 
@@ -262,6 +271,7 @@ export async function fetchPokemonIdsByMove(
   versionGroup?: string,
   allowedCandidateIds?: Set<number>
 ): Promise<Set<number>> {
+  if (allowedCandidateIds?.size === 0) return new Set();
   const normalizedMove = moveName.trim().toLowerCase().replace(/\s+/g, '-');
   const raw = await fetchPokeApi<RawMoveResponse>(`/move/${normalizedMove}`);
 
@@ -276,18 +286,12 @@ export async function fetchPokemonIdsByMove(
   const expandedCandidateIds = new Set(candidateIds);
   const batchSize = 10;
 
-  if (!allowedCandidateIds) {
-    for (let i = 0; i < candidateIds.length; i += batchSize) {
-      const batch = candidateIds.slice(i, i + batchSize);
-      const settled = await Promise.allSettled(
-        batch.map((id) => fetchEvolutionFamilyPokemonIds(id))
-      );
-      settled.forEach((res) => {
-        if (res.status === 'fulfilled') {
-          res.value.forEach((id) => expandedCandidateIds.add(id));
-        }
-      });
-    }
+  for (let i = 0; i < candidateIds.length; i += batchSize) {
+    const batch = candidateIds.slice(i, i + batchSize);
+    const families = await Promise.all(batch.map((id) => fetchEvolutionFamilyPokemonIds(id)));
+    families.forEach((family) => {
+      family.forEach((id) => expandedCandidateIds.add(id));
+    });
   }
 
   const validIds = new Set<number>();
@@ -301,11 +305,9 @@ export async function fetchPokemonIdsByMove(
 
   for (let i = 0; i < targetIds.length; i += batchSize) {
     const batch = targetIds.slice(i, i + batchSize);
-    const settled = await Promise.allSettled(batch.map((id) => fetchPokemonDetail(id)));
+    const details = await Promise.all(batch.map((id) => fetchPokemonDetail(id)));
 
-    for (const item of settled) {
-      if (item.status !== 'fulfilled') continue;
-      const detail = item.value;
+    for (const detail of details) {
 
       if (!versionGroup) {
         if (detail.moves.some((m) => m.moveName === normalizedMove)) {
@@ -314,7 +316,7 @@ export async function fetchPokemonIdsByMove(
         continue;
       }
 
-      let effectiveVersionGroup = versionGroup;
+      let effectiveVersionGroup = normalizeVersionGroup(versionGroup);
 
       if (versionGroup === NATIONAL_DEX_VERSION_GROUP) {
         effectiveVersionGroup =
@@ -412,32 +414,62 @@ export async function fetchPokemonDetail(idOrName: number | string): Promise<Pok
     }))
   );
   const availableVersionGroups = new Set(moves.map((move) => move.versionGroup));
-  try {
-    let species = await fetchPokeApi<RawPokemonSpeciesResponse>(
-      `/pokemon-species/${raw.species.name}`
-    );
-    while (species?.evolves_from_species?.name) {
-      const ancestor = await fetchPokeApi<RawPokemonResponse>(
-        `/pokemon/${species.evolves_from_species.name}`
+  const initialSpecies = await fetchPokeApi<RawPokemonSpeciesResponse>(
+    `/pokemon-species/${raw.species.name}`
+  );
+  if (initialSpecies.evolves_from_species?.name) {
+    const chainId = extractIdFromUrl(initialSpecies.evolution_chain.url);
+    if (!Number.isFinite(chainId) || chainId <= 0) {
+      throw new Error(`Cadeia evolutiva inválida para ${raw.name}.`);
+    }
+    const chain = await fetchPokeApi<RawEvolutionChainResponse>(`/evolution-chain/${chainId}`);
+    const queue = [{ pokemon: raw, species: initialSpecies }];
+    const visited = new Set([raw.name]);
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      const parentName = current.species.evolves_from_species?.name;
+      if (!parentName) continue;
+      const link = findEvolutionLink(chain.chain, current.pokemon.species.name);
+      if (!link) throw new Error(`Espécie ausente da cadeia evolutiva: ${current.pokemon.species.name}`);
+      const formNames = new Set([current.pokemon.name, ...(current.pokemon.forms ?? []).map((form) => form.name)]);
+      const rules = link.evolution_details ?? [];
+      const matchingForms = rules.filter(
+        (rule) => rule.evolved_pokemon_form && formNames.has(rule.evolved_pokemon_form.name)
       );
-      moves.push(
-        ...ancestor.moves
-          .flatMap((move) =>
+      const applicableRules = matchingForms.length > 0
+        ? matchingForms
+        : rules.filter((rule) => !rule.evolved_pokemon_form);
+      const requiredForms = applicableRules.map((rule) => rule.required_pokemon_form?.name ?? null);
+      const ancestorNames = await Promise.all(
+        (requiredForms.length > 0 ? requiredForms : [null]).map(async (form) =>
+          form
+            ? (await fetchPokeApi<RawPokemonFormResponse>(`/pokemon-form/${form}`)).pokemon.name
+            : parentName
+        )
+      );
+      for (const ancestorName of new Set(ancestorNames)) {
+        if (visited.has(ancestorName)) continue;
+        visited.add(ancestorName);
+        const ancestor = await fetchPokeApi<RawPokemonResponse>(`/pokemon/${ancestorName}`);
+        if (ancestor.species.name !== parentName) {
+          throw new Error(`Forma ancestral inválida para ${current.pokemon.name}: ${ancestorName}.`);
+        }
+        moves.push(
+          ...ancestor.moves.flatMap((move) =>
             move.version_group_details.map((detail) => ({
               moveName: move.move.name,
               versionGroup: detail.version_group.name,
               learnMethod: detail.move_learn_method.name,
               levelLearnedAt: detail.level_learned_at,
             }))
-          )
-          .filter((move) => availableVersionGroups.has(move.versionGroup))
-      );
-      species = await fetchPokeApi<RawPokemonSpeciesResponse>(
-        `/pokemon-species/${ancestor.species.name}`
-      );
+          ).filter((move) => availableVersionGroups.has(move.versionGroup))
+        );
+        const species = await fetchPokeApi<RawPokemonSpeciesResponse>(
+          `/pokemon-species/${ancestor.species.name}`
+        );
+        queue.push({ pokemon: ancestor, species });
+      }
     }
-  } catch {
-    // Ignora falha pontual na cadeia evolutiva de formas especiais
   }
 
   const seenMoves = new Set<string>();
@@ -476,6 +508,7 @@ export async function fetchPokemonDetail(idOrName: number | string): Promise<Pok
       raw.sprites.front_default ??
       getOfficialSpriteUrl(raw.id),
     moves: uniqueMoves,
+    genderRate: initialSpecies.gender_rate,
   };
 }
 
