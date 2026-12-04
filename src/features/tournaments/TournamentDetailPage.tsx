@@ -23,6 +23,7 @@ import {
   RotateCcw,
   Dices,
   Gavel,
+  UserRoundPlus,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useToastStore } from '../../store/useToastStore';
@@ -49,8 +50,9 @@ import { TopCutBracketView } from './components/TopCutBracketView';
 import { SnakeDraftPanel } from './components/SnakeDraftPanel';
 import { PokemonAuctionPanel } from './components/PokemonAuctionPanel';
 import { TournamentPhaseTimeline } from './components/TournamentPhaseTimeline';
+import { InviteFriendsPanel } from './components/InviteFriendsPanel';
 
-type DetailTab = 'draft' | 'auction' | 'swiss' | 'top_cut' | 'participants';
+type DetailTab = 'draft' | 'auction' | 'swiss' | 'top_cut' | 'participants' | 'friends';
 
 export const TournamentDetailPage: React.FC = () => {
   const { tournamentId = '' } = useParams<{ tournamentId: string }>();
@@ -831,9 +833,27 @@ export const TournamentDetailPage: React.FC = () => {
             Inscritos & Convite ({tournament.participants.length}/{maxSlots})
           </span>
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('friends')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+            activeTab === 'friends'
+              ? 'bg-indigo-600 text-white shadow'
+              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+          }`}
+        >
+          <UserRoundPlus className="w-4 h-4" />
+          <span>Convidar Amigos</span>
+        </button>
       </div>
 
       <div className="space-y-5">
+      {activeTab === 'friends' && (
+        <InviteFriendsPanel
+          tournament={tournament}
+          currentUserId={session?.userId ?? ''}
+        />
+      )}
       {isSnakeDraft && activeTab === 'draft' && (
         <SnakeDraftPanel
           tournament={tournament}
