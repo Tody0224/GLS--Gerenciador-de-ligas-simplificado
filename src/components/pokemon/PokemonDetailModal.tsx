@@ -1,27 +1,198 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { X } from 'lucide-react';
-import { fetchPokemonDetail } from '../../services/pokeapi/endpoints';
+import { ChevronDown, Filter, Search, Swords, X } from 'lucide-react';
+import {
+  fetchAbilityDetail,
+  fetchMoveDetail,
+  fetchPokemonDetail,
+} from '../../services/pokeapi/endpoints';
 import { TypeBadge } from './TypeBadge';
 import { StatBar } from './StatBar';
 import { STAT_SHORT_LABELS } from '../../domain/constants/natures';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import {
+  CHAMPIONS_FALLBACK_VERSION_GROUP,
+  CHAMPIONS_VERSION_GROUP,
+  GAME_VERSION_OPTIONS,
+  NATIONAL_DEX_VERSION_GROUP,
+  getVersionLabel,
+  normalizeVersionGroup,
+  resolveLatestMainlineVersionGroup,
+} from '../../domain/constants/versionGroups';
+import { getPokemonTypeLabel, POKEMON_TYPES } from '../../domain/constants/types';
+import { MoveDetail } from '../../domain/models/pokemon';
 
 interface PokemonDetailModalProps {
   pokemonId: number | null;
   onClose: () => void;
+  initialVersionGroup?: string;
 }
 
 export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
   pokemonId,
   onClose,
+  initialVersionGroup = NATIONAL_DEX_VERSION_GROUP,
 }) => {
+  const [selectedAbility, setSelectedAbility] = useState<string | null>(null);
+  const [versionGroup, setVersionGroup] = useState(initialVersionGroup);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<
+    '' | 'physical' | 'special' | 'status'
+  >('');
+  const [minPower, setMinPower] = useState('');
+  const [minAccuracy, setMinAccuracy] = useState('');
+
   useEscapeKey(pokemonId !== null, onClose);
-  const { data: selectedDetail, isLoading: isLoadingDetail } = useQuery({
+
+  useEffect(() => {
+    setSelectedAbility(null);
+    setVersionGroup(initialVersionGroup);
+  }, [pokemonId, initialVersionGroup]);
+
+  useEffect(() => {
+    setSearchTerm('');
+    setTypeFilter('');
+    setCategoryFilter('');
+    setMinPower('');
+    setMinAccuracy('');
+  }, [versionGroup, pokemonId]);
+
+  const {
+    data: selectedDetail,
+    isLoading: isLoadingDetail,
+    isError: isDetailError,
+    refetch: refetchDetail,
+  } = useQuery({
     queryKey: ['pokemon-detail', pokemonId],
     queryFn: () => fetchPokemonDetail(pokemonId!),
     enabled: pokemonId !== null,
   });
+
+  const {
+    data: selectedAbilityDetail,
+    isLoading: isLoadingAbility,
+    isError: isAbilityError,
+    refetch: refetchAbility,
+  } = useQuery({
+    queryKey: ['ability-detail', selectedAbility],
+    queryFn: () => fetchAbilityDetail(selectedAbility!),
+    enabled: Boolean(selectedAbility),
+  });
+
+  const resolvedMoves = useMemo(() => {
+    if (!selectedDetail) {
+      return { names: [] as string[], effectiveVersionGroup: versionGroup };
+    }
+
+    const availableGroups = selectedDetail.moves.map((move) => move.versionGroup);
+    let effectiveVersionGroup = normalizeVersionGroup(versionGroup);
+
+    if (!versionGroup) {
+      return {
+        names: Array.from(
+          new Set(selectedDetail.moves.map((move) => move.moveName))
+        ).sort(),
+        effectiveVersionGroup: '',
+      };
+    }
+
+    if (versionGroup === NATIONAL_DEX_VERSION_GROUP) {
+      effectiveVersionGroup =
+        resolveLatestMainlineVersionGroup(availableGroups) ?? versionGroup;
+    } else if (versionGroup === CHAMPIONS_VERSION_GROUP) {
+      const hasChampionsMoves = availableGroups.some(
+        (group) => normalizeVersionGroup(group) === CHAMPIONS_VERSION_GROUP
+      );
+      if (!hasChampionsMoves) {
+        effectiveVersionGroup = CHAMPIONS_FALLBACK_VERSION_GROUP;
+      }
+    }
+
+    const names = Array.from(
+      new Set(
+        selectedDetail.moves
+          .filter(
+            (move) =>
+              normalizeVersionGroup(move.versionGroup) === effectiveVersionGroup
+          )
+          .map((move) => move.moveName)
+      )
+    ).sort();
+
+    return { names, effectiveVersionGroup };
+  }, [selectedDetail, versionGroup]);
+
+  const {
+    data: moveDetails = {},
+    isLoading: isLoadingMoves,
+    isError: isMovesError,
+    refetch: refetchMoves,
+  } = useQuery({
+    queryKey: [
+      'pokemon-learnset-details',
+      selectedDetail?.name,
+      resolvedMoves.effectiveVersionGroup,
+      resolvedMoves.names.join(','),
+    ],
+    queryFn: async () => {
+      const result: Record<string, MoveDetail> = {};
+      const chunkSize = 20;
+
+      for (let index = 0; index < resolvedMoves.names.length; index += chunkSize) {
+        const batch = resolvedMoves.names.slice(index, index + chunkSize);
+        const details = await Promise.all(batch.map((name) => fetchMoveDetail(name)));
+        details.forEach((move) => {
+          result[move.name] = move;
+        });
+      }
+
+      return result;
+    },
+    enabled: Boolean(selectedDetail && resolvedMoves.names.length),
+  });
+
+  const filteredMoves = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    const minimumPower = minPower ? Number(minPower) : null;
+    const minimumAccuracy = minAccuracy ? Number(minAccuracy) : null;
+
+    return resolvedMoves.names
+      .map((name) => moveDetails[name])
+      .filter((move): move is MoveDetail => {
+        if (!move) return false;
+        if (
+          query &&
+          !move.name.replace(/-/g, ' ').includes(query) &&
+          !move.name.includes(query)
+        ) {
+          return false;
+        }
+        if (typeFilter && move.type !== typeFilter) return false;
+        if (categoryFilter && move.damageClass !== categoryFilter) return false;
+        if (
+          minimumPower !== null &&
+          (move.power === null || move.power < minimumPower)
+        ) {
+          return false;
+        }
+        if (
+          minimumAccuracy !== null &&
+          (move.accuracy === null || move.accuracy < minimumAccuracy)
+        ) {
+          return false;
+        }
+        return true;
+      });
+  }, [
+    categoryFilter,
+    minAccuracy,
+    minPower,
+    moveDetails,
+    resolvedMoves.names,
+    searchTerm,
+    typeFilter,
+  ]);
 
   if (pokemonId === null) return null;
 
@@ -31,10 +202,10 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 p-6 shadow-2xl space-y-5"
+        className="w-full max-w-6xl max-h-[92vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-800 shrink-0">
           <div>
             <span className="text-xs font-mono text-indigo-400">
               #{String(pokemonId).padStart(4, '0')}
@@ -45,66 +216,351 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Fechar detalhes do Pokémon"
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {isLoadingDetail || !selectedDetail ? (
-          <div className="h-56 flex items-center justify-center text-sm text-slate-400">
-            Buscando estatísticas e habilidades...
+        {isDetailError ? (
+          <div className="m-5 flex flex-col items-center gap-3 rounded-xl border border-rose-800 bg-rose-950/50 p-6 text-sm text-rose-200">
+            <span>Não foi possível carregar os dados deste Pokémon.</span>
+            <button
+              type="button"
+              onClick={() => void refetchDetail()}
+              className="rounded-lg bg-rose-800/70 px-3 py-1.5 text-xs font-semibold hover:bg-rose-700/70"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        ) : isLoadingDetail || !selectedDetail ? (
+          <div className="h-72 flex items-center justify-center text-sm text-slate-400">
+            Buscando Pokémon, estatísticas e golpes...
           </div>
         ) : (
-          <>
-            <div className="flex flex-col sm:flex-row items-center gap-6">
-              <img
-                src={selectedDetail.artworkUrl}
-                alt={selectedDetail.name}
-                className="w-32 h-32 object-contain bg-slate-950/60 rounded-xl p-2 border border-slate-800"
-              />
-              <div className="space-y-3 flex-1 w-full">
-                <div>
-                  <p className="text-xs text-slate-400 mb-1">Tipos</p>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedDetail.types.map((t) => (
-                      <TypeBadge key={t} type={t} />
-                    ))}
+          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.7fr)]">
+            <div className="overflow-y-auto border-b border-slate-800 p-5 space-y-5 lg:border-b-0 lg:border-r">
+              <div className="flex flex-col items-center gap-4 sm:flex-row lg:flex-col">
+                <img
+                  src={selectedDetail.artworkUrl}
+                  alt={selectedDetail.name}
+                  className="w-40 h-40 object-contain bg-slate-950/60 rounded-xl p-2 border border-slate-800"
+                />
+                <div className="space-y-3 flex-1 w-full">
+                  <div>
+                    <p className="text-xs text-slate-400 mb-1">Tipos</p>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedDetail.types.map((type) => (
+                        <TypeBadge key={type} type={type} />
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-400 mb-1">Habilidades</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedDetail.abilities.map((ab) => (
-                      <span
-                        key={ab.name}
-                        className={`text-xs px-2.5 py-1 rounded-md capitalize border ${
-                          ab.isHidden
-                            ? 'bg-amber-950/50 border-amber-700/60 text-amber-300'
-                            : 'bg-slate-800 border-slate-700 text-slate-200'
-                        }`}
-                      >
-                        {ab.name.replace(/-/g, ' ')} {ab.isHidden && '(Oculta)'}
-                      </span>
-                    ))}
+
+                  <div>
+                    <p className="text-xs text-slate-400 mb-1">
+                      Habilidades — selecione para ver a descrição
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      {selectedDetail.abilities.map((ability) => {
+                        const isSelected = selectedAbility === ability.name;
+                        return (
+                          <button
+                            key={ability.name}
+                            type="button"
+                            aria-expanded={isSelected}
+                            onClick={() =>
+                              setSelectedAbility((current) =>
+                                current === ability.name ? null : ability.name
+                              )
+                            }
+                            className={`w-full text-left text-xs px-2.5 py-2 rounded-md capitalize border flex items-center justify-between gap-2 transition-colors ${
+                              ability.isHidden
+                                ? 'bg-amber-950/50 border-amber-700/60 text-amber-300'
+                                : isSelected
+                                  ? 'bg-indigo-950/60 border-indigo-600 text-indigo-100'
+                                  : 'bg-slate-800 border-slate-700 text-slate-200 hover:border-slate-500'
+                            } ${isSelected ? 'ring-1 ring-indigo-500/60' : ''}`}
+                          >
+                            <span>
+                              {ability.name.replace(/-/g, ' ')}
+                              {ability.isHidden && ' (Oculta)'}
+                            </span>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                                isSelected ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+
+                  {selectedAbility && (
+                    <div className="rounded-lg border border-indigo-800/60 bg-indigo-950/30 p-3 text-xs leading-relaxed text-slate-300">
+                      {isLoadingAbility ? (
+                        <span className="text-slate-400">Carregando descrição...</span>
+                      ) : isAbilityError ? (
+                        <div className="space-y-2 text-rose-200">
+                          <p>Não foi possível carregar esta habilidade.</p>
+                          <button
+                            type="button"
+                            onClick={() => void refetchAbility()}
+                            className="font-semibold text-rose-100 underline underline-offset-2"
+                          >
+                            Tentar novamente
+                          </button>
+                        </div>
+                      ) : (
+                        selectedAbilityDetail?.description
+                      )}
+                    </div>
+                  )}
                 </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-slate-800">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Atributos Base (Total:{' '}
+                  {Object.values(selectedDetail.baseStats).reduce(
+                    (total, value) => total + value,
+                    0
+                  )}
+                  )
+                </p>
+                <StatBar label={STAT_SHORT_LABELS.hp} value={selectedDetail.baseStats.hp} />
+                <StatBar
+                  label={STAT_SHORT_LABELS.attack}
+                  value={selectedDetail.baseStats.attack}
+                />
+                <StatBar
+                  label={STAT_SHORT_LABELS.defense}
+                  value={selectedDetail.baseStats.defense}
+                />
+                <StatBar
+                  label={STAT_SHORT_LABELS.specialAttack}
+                  value={selectedDetail.baseStats.specialAttack}
+                />
+                <StatBar
+                  label={STAT_SHORT_LABELS.specialDefense}
+                  value={selectedDetail.baseStats.specialDefense}
+                />
+                <StatBar
+                  label={STAT_SHORT_LABELS.speed}
+                  value={selectedDetail.baseStats.speed}
+                />
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-slate-800">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Atributos Base (Total:{' '}
-                {Object.values(selectedDetail.baseStats).reduce((a, b) => a + b, 0)})
-              </p>
-              <StatBar label={STAT_SHORT_LABELS.hp} value={selectedDetail.baseStats.hp} />
-              <StatBar label={STAT_SHORT_LABELS.attack} value={selectedDetail.baseStats.attack} />
-              <StatBar label={STAT_SHORT_LABELS.defense} value={selectedDetail.baseStats.defense} />
-              <StatBar label={STAT_SHORT_LABELS.specialAttack} value={selectedDetail.baseStats.specialAttack} />
-              <StatBar label={STAT_SHORT_LABELS.specialDefense} value={selectedDetail.baseStats.specialDefense} />
-              <StatBar label={STAT_SHORT_LABELS.speed} value={selectedDetail.baseStats.speed} />
+            <div className="min-h-0 flex flex-col">
+              <div className="p-4 bg-slate-950/60 border-b border-slate-800 space-y-3 shrink-0">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2">
+                    <Swords className="w-4 h-4 text-indigo-400" />
+                    <div>
+                      <h4 className="text-sm font-bold text-white">Golpes aprendidos</h4>
+                      <p className="text-[11px] text-slate-400">
+                        {resolvedMoves.names.length} golpes encontrados
+                      </p>
+                    </div>
+                  </div>
+                  <label className="text-[11px] text-slate-400 sm:max-w-xs">
+                    <span className="block mb-1 font-semibold uppercase tracking-wider">
+                      Jogo de referência
+                    </span>
+                    <select
+                      value={versionGroup}
+                      onChange={(event) => setVersionGroup(event.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    >
+                      <option value="">Todas as gerações</option>
+                      {GAME_VERSION_OPTIONS.map((option) => (
+                        <option key={option.versionGroup} value={option.versionGroup}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {versionGroup === NATIONAL_DEX_VERSION_GROUP &&
+                  resolvedMoves.effectiveVersionGroup !==
+                    NATIONAL_DEX_VERSION_GROUP && (
+                    <p className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-200">
+                      Lista mais recente disponível em{' '}
+                      <strong>
+                        {getVersionLabel(resolvedMoves.effectiveVersionGroup)}
+                      </strong>
+                      .
+                    </p>
+                  )}
+
+                {versionGroup === CHAMPIONS_VERSION_GROUP &&
+                  resolvedMoves.effectiveVersionGroup ===
+                    CHAMPIONS_FALLBACK_VERSION_GROUP && (
+                    <p className="rounded-lg border border-indigo-800/60 bg-indigo-950/40 px-3 py-2 text-xs text-indigo-200">
+                      Sem lista própria de Pokémon Champions na PokéAPI; exibindo a
+                      lista de Scarlet & Violet.
+                    </p>
+                  )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
+                  <div className="relative xl:col-span-1">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(event) => setSearchTerm(event.target.value)}
+                      placeholder="Pesquisar golpe..."
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pl-8 pr-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                  <div className="relative">
+                    <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      value={typeFilter}
+                      onChange={(event) => setTypeFilter(event.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pl-8 pr-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    >
+                      <option value="">Todos os tipos</option>
+                      {POKEMON_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {getPokemonTypeLabel(type)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <select
+                    value={categoryFilter}
+                    onChange={(event) =>
+                      setCategoryFilter(event.target.value as typeof categoryFilter)
+                    }
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                  >
+                    <option value="">Todas categorias</option>
+                    <option value="physical">Físico</option>
+                    <option value="special">Especial</option>
+                    <option value="status">Estado</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    max={250}
+                    step={5}
+                    value={minPower}
+                    onChange={(event) => setMinPower(event.target.value)}
+                    placeholder="Poder mínimo"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={minAccuracy}
+                    onChange={(event) => setMinAccuracy(event.target.value)}
+                    placeholder="Precisão mínima"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2">
+                {isMovesError ? (
+                  <div className="flex flex-col items-center gap-3 py-14 text-center text-sm text-rose-200">
+                    <span>Não foi possível carregar os detalhes dos golpes.</span>
+                    <button
+                      type="button"
+                      onClick={() => void refetchMoves()}
+                      className="rounded-lg border border-rose-700 bg-rose-950/60 px-3 py-1.5 text-xs hover:bg-rose-900/60"
+                    >
+                      Tentar novamente
+                    </button>
+                  </div>
+                ) : isLoadingMoves ? (
+                  <div className="py-16 text-center text-sm text-slate-400">
+                    Carregando golpes de{' '}
+                    {resolvedMoves.effectiveVersionGroup
+                      ? getVersionLabel(resolvedMoves.effectiveVersionGroup)
+                      : 'todas as gerações'}
+                    ...
+                  </div>
+                ) : resolvedMoves.names.length === 0 ? (
+                  <div className="py-14 text-center text-sm text-slate-400">
+                    Nenhum golpe registrado para este Pokémon em{' '}
+                    <strong>{getVersionLabel(versionGroup)}</strong>.
+                  </div>
+                ) : filteredMoves.length === 0 ? (
+                  <div className="py-14 text-center text-sm text-slate-400">
+                    Nenhum golpe encontrado com esses filtros.
+                  </div>
+                ) : (
+                  filteredMoves.map((move) => (
+                    <article
+                      key={move.name}
+                      className="w-full p-3 rounded-xl border border-slate-800 bg-slate-950/80 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="space-y-1 flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-sm text-white capitalize">
+                            {move.name.replace(/-/g, ' ')}
+                          </span>
+                          <TypeBadge type={move.type} size="sm" />
+                          <span
+                            className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded border ${
+                              move.damageClass === 'physical'
+                                ? 'bg-orange-950/60 text-orange-300 border-orange-700/60'
+                                : move.damageClass === 'special'
+                                  ? 'bg-sky-950/60 text-sky-300 border-sky-700/60'
+                                  : 'bg-slate-800 text-slate-300 border-slate-700'
+                            }`}
+                          >
+                            {move.damageClass === 'physical'
+                              ? 'Físico'
+                              : move.damageClass === 'special'
+                                ? 'Especial'
+                                : 'Estado'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          {move.description}
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-3 shrink-0 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-mono sm:min-w-56">
+                        <div>
+                          <span className="text-slate-500 block text-[9px]">PODER</span>
+                          <span className="font-bold text-slate-100">
+                            {move.power ?? '—'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[9px]">PREC.</span>
+                          <span className="font-bold text-slate-100">
+                            {move.accuracy !== null ? `${move.accuracy}%` : '—'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[9px]">PP</span>
+                          <span className="font-bold text-slate-100">
+                            {move.pp ?? '—'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[9px]">PRIOR.</span>
+                          <span className="font-bold text-slate-100">
+                            {move.priority > 0 ? '+' : ''}
+                            {move.priority}
+                          </span>
+                        </div>
+                      </div>
+                    </article>
+                  ))
+                )}
+              </div>
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>
