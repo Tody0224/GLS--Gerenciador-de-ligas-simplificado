@@ -1,12 +1,24 @@
 # GLS -- Gerenciador de Ligas Simplificado
 
-Aplicação web full-stack para criação e gerenciamento de regulações competitivas de Pokémon, autenticação de treinadores, lista de amigos, chat em tempo real, campeonatos (Suíço + Top Cut) e construção de equipes integradas à **PokéAPI**.
+SPA full-stack para organizar ligas competitivas de Pokémon. O GLS reúne autenticação de treinadores, regulações customizadas, Pokédex, construção e análise de equipes, relacionamento entre jogadores e campeonatos integrados.
+
+## Principais funcionalidades
+
+- **Regulações:** formatos customizáveis com geração, limite de membros, whitelist, banlist e importação/exportação em JSON.
+- **Pokédex competitiva:** catálogo integrado à PokéAPI com filtros por tipos, habilidades, golpes, geração e disponibilidade competitiva.
+- **Team Builder:** EVs, IVs, nature, habilidade, item, golpes, validação por regulação, PokePaste e Open Team Sheet.
+- **Análise competitiva:** cálculo de stats e dano, speed tiers, comparação de velocidade, cobertura ofensiva e defensiva e sinergia da equipe.
+- **Campeonatos:** inscrições por convite, snapshots de regulação, envio de equipes, rodadas Suíças e chaveamento Top Cut.
+- **Social:** pedidos de amizade, lista de amigos, mensagens, anexos de regulação/equipe e convites de campeonato.
+- **Sincronização:** Zustand com persistência local no navegador, API Express e PostgreSQL opcional. Os dados da conta são atualizados por polling a cada 15 segundos enquanto a aba está visível.
 
 ## Formatos de campeonato
 
 - **Tradicional:** participantes entram, enviam uma equipe válida e disputam as fases Suíça e Top Cut.
 - **Draft Snake simultâneo:** após as inscrições, cada participante envia um Pokémon sem ver os picks ainda pendentes dos demais. Cada treinador conquista seis Pokémon únicos. Se houver disputa pelo mesmo Pokémon, a prioridade segue a ordem Snake da rodada; quem perder escolhe novamente. A prioridade inicial é sorteada e inverte a cada rodada.
 - **Leilão de Pokémon (`pokemon_auction`):** cada treinador recebe um orçamento inicial em créditos para disputar lotes em tempo real até montar um elenco exclusivo de **10 Pokémon** (mantendo reserva mínima de 1 crédito por vaga restante). Em cada partida do Suíço e do Top Cut, os jogadores escolhem secretamente **6 Pokémon** do elenco e definem **4 ativos em campo**, revelados após a conclusão do confronto.
+
+O GLS não simula as batalhas. Ele gera os confrontos e as chaves; as partidas acontecem na aplicação definida pelo campeonato. Depois de cada confronto, somente o organizador registra o placar, que atualiza a classificação, os próximos pareamentos e a chave eliminatória. Essa regra vale para os formatos tradicional, Snake Draft e Leilão.
 
 Depois do draft ou do leilão, o organizador inicia a fase Suíça assim que todos os elencos/equipes estiverem concluídos.
 
@@ -23,25 +35,65 @@ Depois do draft ou do leilão, o organizador inicia a fase Suíça assim que tod
    npm install
    ```
 
-2. Gere o build do front-end e inicie o servidor da API:
+2. Para executar a aplicação já compilada:
    ```bash
    npm run build
    npm start
    ```
    O sistema ficará disponível em `http://localhost:3000` (usando `server/data/db.json` localmente ou `DATABASE_URL` se configurada).
 
-Para executar os testes de regressão:
-```bash
-npm test
-```
+3. Para desenvolvimento, execute a API e o Vite em terminais separados:
+   ```bash
+   npm start
+   ```
+   ```bash
+   npm run dev
+   ```
+   A interface fica em `http://localhost:5173` e encaminha as requisições `/api` para `http://localhost:3000`.
+
+## Scripts
+
+| Comando | Função |
+| --- | --- |
+| `npm run dev` | Inicia o Vite com hot reload. |
+| `npm run build` | Executa o TypeScript e gera o build de produção em `dist/`. |
+| `npm test` | Executa os testes de regressão com Vitest. |
+| `npm start` | Inicia a API e serve o build em `dist/`. |
+| `npm run preview` | Serve localmente o build gerado pelo Vite. |
+
+## Armazenamento e ambiente
+
+Em desenvolvimento local, sem variáveis configuradas, a API usa `server/data/db.json`. Na publicação atual, o site está hospedado no Render e usa o PostgreSQL gratuito do Neon. A conexão é fornecida pela variável `DATABASE_URL` nas configurações de ambiente do Render; ela não deve ser escrita no repositório nem em um arquivo `.env` versionado.
+
+As tabelas do PostgreSQL são criadas automaticamente na inicialização da API.
+
+Variáveis aceitas pelo servidor:
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `PORT` | `3000` | Porta HTTP do Express. |
+| `DATABASE_URL` | vazio | String de conexão PostgreSQL. |
+| `DATA_DIR` | `server/data` | Diretório usado para o `db.json` no modo local. |
+
+O endpoint `GET /api/health` informa se o armazenamento ativo é `postgres` ou `local`.
 
 ## Desenvolvimento
 
 Consulte [AGENTS.md](./AGENTS.md) para o mapa da arquitetura, convenções e orientações de exploração e validação do código.
 
-## Banco de dados online gratuito e sem expiração (Neon + Render)
+Visão geral da arquitetura:
 
-1. Crie uma conta gratuita em **https://neon.tech** (plano Free não expira).
+- `src/features/`: páginas e componentes de cada módulo.
+- `src/domain/`: modelos, regras de negócio, validadores, serializadores e calculadoras puras.
+- `src/store/`: estado Zustand, persistência local e sincronização com a API.
+- `src/services/`: PokéAPI, cache IndexedDB, imagens e utilitários técnicos.
+- `server/index.js`: API Express e armazenamento local/PostgreSQL.
+
+## Configuração da produção: Render + Neon
+
+1. Crie uma conta gratuita no [Neon](https://neon.tech).
 2. Crie um projeto e copie a **Connection String** (`postgresql://...`).
-3. No painel do seu **Web Service** no **Render**, vá em **Environment**, adicione a variável `DATABASE_URL` colando a URL copiada e salve.
+3. No painel do Web Service no [Render](https://render.com), abra **Environment**, adicione a variável `DATABASE_URL` com a connection string do Neon e salve.
 4. Acesse `https://seu-site.onrender.com/api/health` e confirme `"storage": "postgres"`.
+
+Não é necessário configurar `DATABASE_URL` localmente para desenvolver com o fallback em `server/data/db.json`.

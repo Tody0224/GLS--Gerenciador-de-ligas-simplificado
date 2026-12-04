@@ -179,6 +179,7 @@ interface TournamentsState {
       totalSwissRounds?: number;
     }
   ) => void;
+  resetTournament: (tournamentId: string) => ActionResult;
   deleteTournament: (tournamentId: string) => void;
   joinTournament: (inviteCode: string, optionalTeam?: CompetitiveTeam | null) => ActionResult;
   joinTournamentWithTeam: (inviteCode: string, team: CompetitiveTeam) => ActionResult;
@@ -439,6 +440,98 @@ export const useTournamentsStore = create<TournamentsState>()(
         }));
         const latest = get().tournaments.find((t) => t.id === tournamentId);
         if (latest) queueTournamentUpsert(latest);
+      },
+
+      resetTournament: (tournamentId) => {
+        const tournament = get().tournaments.find((item) => item.id === tournamentId);
+        if (!tournament) {
+          return { ok: false, error: 'Campeonato não encontrado.' };
+        }
+
+        const session = useAuthStore.getState().session;
+        if (!session || tournament.organizerUserId !== session.userId) {
+          return { ok: false, error: 'Somente o organizador pode reiniciar o campeonato.' };
+        }
+
+        if (tournament.status === 'inscricoes_abertas') {
+          const draftHasStarted =
+            tournament.format === 'snake_draft' &&
+            tournament.draft?.status !== 'not_started';
+          const auctionHasStarted =
+            tournament.format === 'pokemon_auction' &&
+            tournament.pokemonAuction?.status !== 'not_started';
+          if (!draftHasStarted && !auctionHasStarted) {
+            return { ok: false, error: 'O campeonato já está na fase de inscrições.' };
+          }
+        }
+
+        const resetParticipants = tournament.participants.map((participant) => ({
+          ...participant,
+          teamStatus: hasParticipantSubmittedTeam(participant)
+            ? tournament.format === 'standard'
+              ? 'submitted' as const
+              : 'pending' as const
+            : 'pending' as const,
+          teamName:
+            tournament.format === 'standard' ? participant.teamName : '',
+          teamSnapshot:
+            tournament.format === 'standard' ? participant.teamSnapshot : null,
+          teamPreview:
+            tournament.format === 'standard' ? participant.teamPreview : [],
+          matchPoints: 0,
+          wins: 0,
+          losses: 0,
+          ties: 0,
+          gamesWon: 0,
+          gamesLost: 0,
+          opponentIds: [],
+          hadBye: false,
+        }));
+
+        const resetDraft =
+          tournament.format === 'snake_draft'
+            ? {
+                status: 'not_started' as const,
+                pickCount: SNAKE_DRAFT_PICK_COUNT,
+                currentRound: 1,
+                participantOrder: [],
+                eligiblePokemonIds: [],
+                picksByParticipant: {},
+                currentRoundAcceptedUserIds: [],
+                currentRoundSubmittedUserIds: [],
+                currentRoundSubmissions: {},
+              }
+            : tournament.draft;
+        const resetAuction =
+          tournament.format === 'pokemon_auction' && tournament.pokemonAuction
+            ? createPokemonAuctionState(
+                tournament.pokemonAuction.initialBudget,
+                tournament.pokemonAuction.minBidIncrement,
+                tournament.pokemonAuction.durationSeconds
+              )
+            : tournament.pokemonAuction;
+
+        set((state) => ({
+          tournaments: state.tournaments.map((item) =>
+            item.id === tournamentId
+              ? {
+                  ...item,
+                  status: 'inscricoes_abertas',
+                  draft: resetDraft,
+                  pokemonAuction: resetAuction,
+                  currentSwissRound: 0,
+                  participants: resetParticipants,
+                  matches: [],
+                  championUserId: null,
+                  updatedAt: new Date().toISOString(),
+                }
+              : item
+          ),
+        }));
+
+        const latest = get().tournaments.find((item) => item.id === tournamentId);
+        if (latest) queueTournamentUpsert(latest);
+        return { ok: true };
       },
 
       deleteTournament: (tournamentId) => {
@@ -1111,6 +1204,11 @@ export const useTournamentsStore = create<TournamentsState>()(
           return { ok: false, error: 'Campeonato não encontrado.' };
         }
 
+        const session = useAuthStore.getState().session;
+        if (!session || tournament.organizerUserId !== session.userId) {
+          return { ok: false, error: 'Somente o organizador pode registrar resultados das partidas.' };
+        }
+
         const targetMatch = tournament.matches.find((m) => m.id === matchId);
         if (!targetMatch || targetMatch.phase !== 'swiss') {
           return { ok: false, error: 'Partida da Fase Suíça não encontrada.' };
@@ -1260,6 +1358,11 @@ export const useTournamentsStore = create<TournamentsState>()(
         const tournament = get().tournaments.find((t) => t.id === tournamentId);
         if (!tournament) {
           return { ok: false, error: 'Campeonato não encontrado.' };
+        }
+
+        const session = useAuthStore.getState().session;
+        if (!session || tournament.organizerUserId !== session.userId) {
+          return { ok: false, error: 'Somente o organizador pode registrar resultados das partidas.' };
         }
 
         const targetMatch = tournament.matches.find((m) => m.id === matchId);

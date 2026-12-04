@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Clock,
   RefreshCw,
+  RotateCcw,
   Dices,
   Gavel,
 } from 'lucide-react';
@@ -62,6 +63,7 @@ export const TournamentDetailPage: React.FC = () => {
   const {
     tournaments,
     syncTournamentsFromServer,
+    resetTournament,
     updateTournamentConfig,
     refreshTournamentRegulationSnapshot,
     joinTournament,
@@ -201,6 +203,35 @@ export const TournamentDetailPage: React.FC = () => {
       description: `A regulação "${liveOrganizerRegulation.name}" foi sincronizada com o campeonato.`,
     });
     window.setTimeout(() => setRegRefreshedNotice(false), 3000);
+  };
+
+  const handleResetTournament = () => {
+    const confirmed = window.confirm(
+      `Reiniciar o campeonato "${tournament.name}"?\n\n` +
+        'As partidas, os placares, a classificação e o campeão serão removidos. ' +
+        'As configurações, o convite e os participantes serão mantidos. ' +
+        (isSnakeDraft || isPokemonAuction
+          ? 'O progresso de draft ou leilão também será apagado.'
+          : 'As equipes já enviadas serão mantidas.')
+    );
+    if (!confirmed) return;
+
+    const result = resetTournament(tournament.id);
+    if (!result.ok) {
+      pushToast({
+        variant: 'error',
+        title: 'Não foi possível reiniciar',
+        description: result.error,
+      });
+      return;
+    }
+
+    setActiveTab('participants');
+    pushToast({
+      variant: 'success',
+      title: 'Campeonato reiniciado',
+      description: 'O torneio voltou para a fase de inscrições.',
+    });
   };
 
   const ensureRegulationImported = () => {
@@ -515,6 +546,21 @@ export const TournamentDetailPage: React.FC = () => {
                 <span>{regRefreshedNotice ? 'Regulação Atualizada!' : 'Atualizar Regulação'}</span>
               </button>
             )}
+
+            {isOrganizer &&
+              (tournament.status !== 'inscricoes_abertas' ||
+                (tournament.draft && tournament.draft.status !== 'not_started') ||
+                (tournament.pokemonAuction &&
+                  tournament.pokemonAuction.status !== 'not_started')) && (
+                <button
+                  type="button"
+                  onClick={handleResetTournament}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900 border border-amber-700/60 text-xs font-semibold text-amber-200 transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reiniciar Campeonato</span>
+                </button>
+              )}
 
             <button
               type="button"

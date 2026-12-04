@@ -148,7 +148,7 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
             </div>
             <p className="text-xs text-slate-400">
               Vitória = <strong>3 pts</strong> • Empate = <strong>1 pt</strong> • Derrota = <strong>0 pts</strong> • Série:{' '}
-              <strong>{tournament.seriesFormat}</strong>
+              <strong>{tournament.seriesFormat}</strong>. As batalhas acontecem fora do GLS; o organizador registra o resultado após o confronto.
             </p>
           </div>
 
@@ -224,9 +224,7 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
               !match.isBye &&
               tournament.status === 'suico_em_andamento' &&
               selectedRound === tournament.currentSwissRound &&
-              (isOrganizer ||
-                currentUserId === match.playerAId ||
-                currentUserId === match.playerBId) &&
+              isOrganizer &&
               auctionLineupsComplete;
 
             const isEditing = editingMatchId === match.id;
@@ -366,7 +364,7 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
                     ) : (
                       <div className="space-y-2">
                         <p className="text-[11px] font-semibold text-slate-400">
-                          Registrar resultado ({tournament.seriesFormat}):
+                          Registrar resultado disputado externamente ({tournament.seriesFormat}):
                         </p>
 
                         {tournament.seriesFormat === 'MD1' ? (

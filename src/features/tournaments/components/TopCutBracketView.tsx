@@ -156,9 +156,7 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
                     );
                   const canReport =
                     isReady &&
-                    (isOrganizer ||
-                      currentUserId === match.playerAId ||
-                      currentUserId === match.playerBId) &&
+                    isOrganizer &&
                     auctionLineupsComplete;
 
                   return (
@@ -269,7 +267,7 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
                       {canReport && (
                         <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
                           <span className="block text-[10px] font-semibold uppercase text-slate-400">
-                            Definir vencedor ({tournament.seriesFormat}):
+                            Registrar resultado disputado externamente ({tournament.seriesFormat}):
                           </span>
                           {tournament.seriesFormat === 'MD1' ? (
                             <div className="grid grid-cols-2 gap-1.5">
