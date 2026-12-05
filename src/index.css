@@ -224,8 +224,24 @@
 
     .showdown-editor-header {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.45fr);
+      grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.5fr);
       align-items: start;
+      padding: 0.5rem 1rem;
+    }
+
+    .showdown-pokemon-artwork {
+      width: 4rem;
+      height: 4rem;
+    }
+
+    .showdown-stat-editor {
+      padding: 0.5rem 0.65rem;
+    }
+
+    .showdown-stat-editor .overflow-x-auto > div:not(:first-child) {
+      min-height: 28px;
+      padding-top: 0;
+      padding-bottom: 0;
     }
 
     .showdown-editor > .showdown-editor-grid {

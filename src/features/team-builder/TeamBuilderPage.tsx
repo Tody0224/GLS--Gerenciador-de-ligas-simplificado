@@ -1033,7 +1033,7 @@ export const TeamBuilderPage: React.FC = () => {
         </div>
       ) : (
         <div className="shrink-0 space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(190px,22%)_minmax(0,1fr)] items-stretch gap-2">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(190px,22%)_minmax(0,1fr)] lg:min-h-[37rem] items-stretch gap-2">
             <TeamPokemonTabs
               members={activeTeam.members}
               activeSlot={selectedSlot}
@@ -1043,7 +1043,7 @@ export const TeamBuilderPage: React.FC = () => {
             />
             <div className="min-w-0">
               {selectedMember ? (
-                <div className="pt-2 lg:pt-0">
+                <div className="pt-2 lg:pt-0 lg:h-full">
                   <PokemonCompetitiveEditor
                     slotIndex={selectedSlot}
                     member={selectedMember}
@@ -1056,7 +1056,7 @@ export const TeamBuilderPage: React.FC = () => {
                   />
                 </div>
               ) : (
-                <div className="rounded-2xl bg-slate-900 border border-indigo-500/40 p-8 text-center space-y-3">
+                <div className="rounded-2xl bg-slate-900 border border-indigo-500/40 p-8 text-center space-y-3 lg:h-full lg:flex lg:flex-col lg:justify-center">
                   <p className="text-base font-semibold text-white">
                     Aba #{selectedSlot + 1} está vazia
                   </p>
