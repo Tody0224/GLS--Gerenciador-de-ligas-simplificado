@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import { Plus, AlertTriangle, CheckCircle2, Trash2 } from 'lucide-react';
 import { TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
 import { getOfficialSpriteUrl } from '../../../services/pokeapi/endpoints';
@@ -24,9 +24,10 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
     <div
       role="tablist"
       aria-label="Abas dos Pokémon da equipe"
-      className="showdown-team-tabs grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
+      className="showdown-team-tabs grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 lg:auto-rows-fr gap-2"
     >
-      {members.map((member, index) => {
+      {[0, 3, 1, 4, 2, 5].map((index) => {
+        const member = members[index];
         const isSelected = activeSlot === index;
 
         if (!member) {
@@ -35,6 +36,7 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
               key={index}
               role="tab"
               aria-selected={isSelected}
+              data-selected={isSelected}
               type="button"
               onClick={() => onSelectSlot(index)}
               className={`showdown-team-slot min-h-[64px] flex items-center justify-center gap-2 px-3 py-3 rounded-xl border text-sm font-semibold transition-all ${
@@ -54,10 +56,9 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
         return (
           <div
             key={index}
-            role="tab"
-            aria-selected={isSelected}
-            onClick={() => onSelectSlot(index)}
-            className={`showdown-team-slot cursor-pointer group min-w-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-all ${
+            role="presentation"
+            data-selected={isSelected}
+            className={`showdown-team-slot group min-w-0 flex items-center gap-1 px-2 py-2 rounded-xl border transition-all ${
               !isAllowed
                 ? isSelected
                   ? 'bg-rose-950/40 border-rose-500 text-white'
@@ -67,7 +68,13 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
                 : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-900 hover:border-slate-700'
             }`}
           >
-            <div className="flex items-center gap-1.5 min-w-0">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => onSelectSlot(index)}
+              className="flex flex-1 items-center gap-1.5 min-w-0 text-left"
+            >
               <img
                 src={getOfficialSpriteUrl(member.pokemonId)}
                 alt={member.speciesName}
@@ -89,18 +96,16 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
                   {member.heldItem ? member.heldItem.replace(/-/g, ' ') : `Nv. ${member.level}`}
                 </p>
               </div>
-            </div>
+            </button>
 
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemoveSlot(index);
-              }}
-              title="Remover Pokémon desta aba"
-              className="p-0.5 rounded text-slate-500 hover:text-rose-400 hover:bg-slate-800 opacity-75 group-hover:opacity-100 shrink-0"
+              onClick={() => onRemoveSlot(index)}
+              aria-label={`Remover ${member.nickname?.trim() || member.speciesName.replace(/-/g, ' ')} do slot ${index + 1}`}
+              className="inline-flex items-center gap-1 rounded bg-rose-950/60 border border-rose-800/70 px-2 py-1.5 text-[10px] text-rose-200 hover:bg-rose-900/80 shrink-0"
             >
-              <X className="w-3 h-3" />
+              <Trash2 className="w-3 h-3" />
+              <span>Remover</span>
             </button>
           </div>
         );

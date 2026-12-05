@@ -6,7 +6,7 @@ SPA full-stack para organizar ligas competitivas de Pokémon. O GLS reúne auten
 
 - **Regulações:** formatos customizáveis com geração, limite de membros, whitelist, banlist e importação/exportação em JSON.
 - **Pokédex competitiva:** catálogo integrado à PokéAPI com filtros por tipos, habilidades, golpes, geração e disponibilidade competitiva.
-- **Team Builder:** EVs, IVs, nature, habilidade, item, golpes, validação por regulação, PokePaste e Open Team Sheet.
+- **Team Builder:** EVs, IVs, nature, habilidade, item, golpes, imagem shiny quando disponível, validação por regulação, PokePaste e Open Team Sheet.
 - **Análise competitiva:** cálculo de stats e dano, speed tiers, comparação de velocidade, cobertura ofensiva e defensiva e sinergia da equipe.
 - **Campeonatos:** inscrições por convite, snapshots de regulação, envio de equipes, rodadas Suíças e chaveamento Top Cut.
 - **Social:** pedidos de amizade, lista de amigos, mensagens, anexos de regulação/equipe e convites de campeonato.

@@ -14,6 +14,7 @@ export interface TeamMember {
   isHiddenAbility: boolean;
   nature: string;
   gender?: PokemonGender;
+  shiny?: boolean;
   evs: StatSpread;
   ivs: StatSpread;
   moves: (string | null)[];

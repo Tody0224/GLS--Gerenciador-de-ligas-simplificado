@@ -55,9 +55,11 @@ interface RawPokemonResponse {
   stats: { base_stat: number; stat: { name: string } }[];
   sprites: {
     front_default: string | null;
+    front_shiny?: string | null;
     other?: {
       'official-artwork'?: {
         front_default: string | null;
+        front_shiny?: string | null;
       };
     };
   };
@@ -507,6 +509,10 @@ export async function fetchPokemonDetail(idOrName: number | string): Promise<Pok
       raw.sprites.other?.['official-artwork']?.front_default ??
       raw.sprites.front_default ??
       getOfficialSpriteUrl(raw.id),
+    shinyArtworkUrl:
+      raw.sprites.other?.['official-artwork']?.front_shiny ??
+      raw.sprites.front_shiny ??
+      null,
     moves: uniqueMoves,
     genderRate: initialSpecies.gender_rate,
   };

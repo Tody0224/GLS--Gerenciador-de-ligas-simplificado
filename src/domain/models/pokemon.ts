@@ -41,6 +41,7 @@ export interface PokemonDetail {
   baseStats: BaseStats;
   spriteUrl: string;
   artworkUrl: string;
+  shinyArtworkUrl?: string | null;
   moves: PokemonMoveLearnDetail[];
   genderRate?: number;
 }

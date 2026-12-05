@@ -121,7 +121,7 @@ const MoveSlotRow: React.FC<{
       <button
         type="button"
         onClick={onOpenPicker}
-        className="w-full min-h-[48px] px-3 py-2.5 rounded-lg border border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 hover:bg-slate-950 flex items-center justify-between text-sm text-slate-400 hover:text-indigo-300 transition-colors"
+        className="w-full h-full min-h-[64px] px-3 py-2.5 rounded-lg border border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 hover:bg-slate-950 flex items-center justify-between text-sm text-slate-400 hover:text-indigo-300 transition-colors"
       >
         <span className="flex items-center gap-1.5 font-medium truncate">
           <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -133,7 +133,7 @@ const MoveSlotRow: React.FC<{
   }
 
   return (
-    <div className="min-h-[48px] px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 hover:border-slate-700 flex items-center justify-between gap-2 min-w-0">
+    <div className="h-full min-h-[64px] px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 hover:border-slate-700 flex items-center justify-between gap-2 min-w-0">
       <button
         type="button"
         onClick={onOpenPicker}
@@ -289,15 +289,32 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
   const selectedGender = member.gender ?? (availableGenders.length === 1 ? availableGenders[0] : undefined);
 
   return (
-    <div className="showdown-editor rounded-2xl bg-slate-900 border border-indigo-500/50 p-4 sm:p-6 space-y-5 shadow-xl">
+    <div className="showdown-editor rounded-2xl bg-slate-900 border border-indigo-500/50 shadow-xl">
       <div className="showdown-editor-header flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
         <div className="flex items-center gap-4 min-w-0">
-          <img
-            src={detail.artworkUrl}
-            alt={detail.name}
-            className="w-20 h-20 object-contain bg-slate-950 rounded-xl p-1 border border-slate-800 shrink-0"
-          />
-          <div className="min-w-0">
+          <div className="flex flex-col items-center gap-1 shrink-0">
+            <img
+              src={member.shiny && detail.shinyArtworkUrl ? detail.shinyArtworkUrl : detail.artworkUrl}
+              alt={`${detail.name}${member.shiny && detail.shinyArtworkUrl ? ' shiny' : ''}`}
+              className="showdown-pokemon-artwork w-20 h-20 object-contain bg-slate-950 rounded-xl p-1 border border-slate-800"
+            />
+            <button
+              type="button"
+              onClick={() => onUpdate({ shiny: !member.shiny })}
+              disabled={!detail.shinyArtworkUrl && !member.shiny}
+              aria-pressed={Boolean(member.shiny)}
+              title={detail.shinyArtworkUrl ? 'Alternar imagem shiny' : 'Imagem shiny indisponível na PokéAPI'}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                member.shiny
+                  ? 'bg-amber-950/70 border-amber-500 text-amber-200'
+                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>{detail.shinyArtworkUrl ? 'Shiny' : 'Shiny indisponível'}</span>
+            </button>
+          </div>
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
                 Slot #{slotIndex + 1}
@@ -319,60 +336,203 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 <span>{speedAnalysis.tier.shortLabel}</span>
               </span>
             </div>
+            {defensiveMatchups && (
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div className="space-y-1 p-2 rounded-lg bg-rose-950/20 border border-rose-900/40">
+                  <p className="text-[11px] font-semibold text-rose-300 flex items-center gap-1">
+                    <ShieldAlert className="w-3 h-3" />
+                    <span>Fraquezas</span>
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {defensiveMatchups.quadWeak.map((type) => (
+                      <span key={type} className="inline-flex items-center gap-0.5">
+                        <TypeBadge type={type} size="sm" />
+                        <span className="text-[9px] font-mono font-bold text-rose-300">4x</span>
+                      </span>
+                    ))}
+                    {defensiveMatchups.weak.map((type) => <TypeBadge key={type} type={type} size="sm" />)}
+                    {defensiveMatchups.quadWeak.length === 0 && defensiveMatchups.weak.length === 0 && (
+                      <span className="text-[11px] text-slate-500">Nenhuma</span>
+                    )}
+                  </div>
+                </div>
+                <div className="space-y-1 p-2 rounded-lg bg-emerald-950/20 border border-emerald-900/40">
+                  <p className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3" />
+                    <span>Resistências</span>
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {defensiveMatchups.immune.map((type) => (
+                      <span key={type} className="inline-flex items-center gap-0.5">
+                        <TypeBadge type={type} size="sm" />
+                        <span className="text-[9px] font-mono font-bold text-amber-300">0x</span>
+                      </span>
+                    ))}
+                    {defensiveMatchups.quadResistant.map((type) => (
+                      <span key={type} className="inline-flex items-center gap-0.5">
+                        <TypeBadge type={type} size="sm" />
+                        <span className="text-[9px] font-mono font-bold text-emerald-300">¼x</span>
+                      </span>
+                    ))}
+                    {defensiveMatchups.resistant.map((type) => <TypeBadge key={type} type={type} size="sm" />)}
+                    {defensiveMatchups.immune.length === 0 &&
+                      defensiveMatchups.quadResistant.length === 0 &&
+                      defensiveMatchups.resistant.length === 0 && (
+                        <span className="text-[11px] text-slate-500">Nenhuma</span>
+                      )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Apelido</span>
-            <input
-              type="text"
-              value={member.nickname ?? ''}
-              onChange={(e) => onUpdate({ nickname: e.target.value })}
-              placeholder={detail.name}
-              className="w-24 sm:w-28 bg-transparent text-xs text-white focus:outline-none"
-            />
+        <div className="showdown-header-controls w-full min-w-0 flex flex-col gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2">
+            <label className="flex min-w-0 items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+              <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Apelido</span>
+              <input
+                type="text"
+                value={member.nickname ?? ''}
+                onChange={(e) => onUpdate({ nickname: e.target.value })}
+                placeholder={detail.name}
+                className="w-full min-w-0 bg-transparent text-xs text-white focus:outline-none"
+              />
+            </label>
+
+            <label className="flex min-w-0 items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Nv.</span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={member.level}
+                onChange={(e) =>
+                  onUpdate({
+                    level: Math.max(1, Math.min(100, Number(e.target.value) || 50)),
+                  })
+                }
+                className="w-full min-w-0 bg-transparent text-xs font-mono text-white text-right focus:outline-none"
+              />
+            </label>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Nv.</span>
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={member.level}
-              onChange={(e) =>
-                onUpdate({
-                  level: Math.max(1, Math.min(100, Number(e.target.value) || 50)),
-                })
-              }
-              className="w-[4.5rem] bg-transparent text-xs font-mono text-white text-right focus:outline-none"
-            />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onRequestReplacePokemon}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Trocar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label="Remover Pokémon do slot"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/70 text-xs font-medium text-rose-200"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={onRequestReplacePokemon}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Trocar</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onRemove}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/70 text-xs font-medium text-rose-200"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Remover</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">Gênero:</span>
+            {([
+              { id: 'M', label: 'Macho', color: 'text-blue-300' },
+              { id: 'F', label: 'Fêmea', color: 'text-rose-300' },
+              { id: 'N', label: 'Sem gênero', color: 'text-slate-200' },
+            ] as const).filter((g) => availableGenders.includes(g.id)).map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                aria-label={g.label}
+                aria-pressed={selectedGender === g.id}
+                onClick={() => onUpdate({ gender: g.id })}
+                className={`min-h-[36px] px-3 rounded border text-xs font-semibold transition-all ${
+                  selectedGender === g.id
+                    ? `bg-indigo-950 border-indigo-500 ${g.color}`
+                    : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+            {availableGenders.length > 1 && (
+              <button
+                type="button"
+                onClick={() => onUpdate({ gender: undefined })}
+                aria-label="Gênero não informado"
+                aria-pressed={selectedGender === undefined}
+                className={`px-3 h-9 rounded border text-xs ${
+                  selectedGender === undefined
+                    ? 'bg-indigo-950 border-indigo-500 text-indigo-200'
+                    : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
+                }`}
+              >
+                —
+              </button>
+            )}
+            {availableGenders.length === 0 && (
+              <span className="text-[10px] text-amber-300">Indisponível</span>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
-        <div className="flex flex-col gap-4 min-w-0">
-          <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+      <div className="showdown-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div className="showdown-ability-panel p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3 flex flex-col justify-between">
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <span>Habilidade</span>
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                {detail.abilities.map((ab) => {
+                  const isSelected = member.ability === ab.name;
+                  return (
+                    <button
+                      key={`${ab.name}-${ab.slot}`}
+                      type="button"
+                      onClick={() =>
+                        onUpdate({
+                          ability: ab.name,
+                          isHiddenAbility: ab.isHidden,
+                        })
+                      }
+                      className={`px-2.5 py-1.5 rounded-lg border text-left transition-all flex items-center justify-between gap-1.5 ${
+                        isSelected
+                          ? 'bg-indigo-600/20 border-indigo-500 text-white'
+                          : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      <span className="text-xs font-semibold capitalize truncate">
+                        {ab.name.replace(/-/g, ' ')}
+                      </span>
+                      <span
+                        className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                          ab.isHidden
+                            ? 'bg-amber-950/70 text-amber-300 border border-amber-700/60'
+                            : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {ab.isHidden ? 'Oculta' : 'Normal'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {abilityDetail && (
+              <p className="text-[11px] text-slate-400 bg-slate-900/90 p-2 rounded-lg border border-slate-800/80 line-clamp-3 leading-snug">
+                {abilityDetail.description}
+              </p>
+            )}
+          </div>
+
+          <div className="showdown-item-panel p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
                 <Backpack className="w-3.5 h-3.5 text-indigo-400" />
@@ -417,69 +577,16 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             )}
           </div>
 
-          <div className="flex-1 p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3 flex flex-col justify-between">
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>Habilidade</span>
-              </label>
-
-              <div className="grid grid-cols-1 gap-1.5">
-                {detail.abilities.map((ab) => {
-                  const isSelected = member.ability === ab.name;
-                  return (
-                    <button
-                      key={`${ab.name}-${ab.slot}`}
-                      type="button"
-                      onClick={() =>
-                        onUpdate({
-                          ability: ab.name,
-                          isHiddenAbility: ab.isHidden,
-                        })
-                      }
-                      className={`px-2.5 py-1.5 rounded-lg border text-left transition-all flex items-center justify-between gap-1.5 ${
-                        isSelected
-                          ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                          : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
-                      }`}
-                    >
-                      <span className="text-xs font-semibold capitalize truncate">
-                        {ab.name.replace(/-/g, ' ')}
-                      </span>
-                      <span
-                        className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
-                          ab.isHidden
-                            ? 'bg-amber-950/70 text-amber-300 border border-amber-700/60'
-                            : 'bg-slate-800 text-slate-400'
-                        }`}
-                      >
-                        {ab.isHidden ? 'Oculta' : 'Normal'}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {abilityDetail && (
-              <p className="text-[11px] text-slate-400 bg-slate-900/90 p-2 rounded-lg border border-slate-800/80 line-clamp-3 leading-snug">
-                {abilityDetail.description}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-4 min-w-0">
-          <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+          <div className="showdown-moves-panel p-4 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+              <span className="flex items-center gap-1.5 shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-300">
                 <Swords className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Golpes ({member.moves.filter(Boolean).length} / 4)</span>
               </span>
-              <span className="text-[10px] text-slate-500">{getVersionLabel(versionGroup)}</span>
+              <span className="min-w-0 truncate text-right text-[10px] text-slate-500">{getVersionLabel(versionGroup)}</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 auto-rows-fr flex-1 gap-2">
               {[0, 1, 2, 3].map((idx) => (
                 <MoveSlotRow
                   key={idx}
@@ -496,134 +603,23 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             </div>
           </div>
 
-          {defensiveMatchups && (
-            <div className="flex-1 p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3 flex flex-col justify-between">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                Matchups Defensivos
-              </h4>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs flex-1">
-                <div className="space-y-1 p-2 rounded-lg bg-rose-950/20 border border-rose-900/40">
-                  <p className="text-[11px] font-semibold text-rose-300 flex items-center gap-1">
-                    <ShieldAlert className="w-3 h-3" />
-                    <span>Fraquezas</span>
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {defensiveMatchups.quadWeak.map((t) => (
-                      <span key={t} className="inline-flex items-center gap-0.5">
-                        <TypeBadge type={t} size="sm" />
-                        <span className="text-[9px] font-mono font-bold text-rose-300">4x</span>
-                      </span>
-                    ))}
-                    {defensiveMatchups.weak.map((t) => (
-                      <TypeBadge key={t} type={t} size="sm" />
-                    ))}
-                    {defensiveMatchups.quadWeak.length === 0 &&
-                      defensiveMatchups.weak.length === 0 && (
-                        <span className="text-[11px] text-slate-500">Nenhuma</span>
-                      )}
-                  </div>
-                </div>
-
-                <div className="space-y-1 p-2 rounded-lg bg-emerald-950/20 border border-emerald-900/40">
-                  <p className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" />
-                    <span>Resistências</span>
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {defensiveMatchups.immune.map((t) => (
-                      <span key={t} className="inline-flex items-center gap-0.5">
-                        <TypeBadge type={t} size="sm" />
-                        <span className="text-[9px] font-mono font-bold text-amber-300">0x</span>
-                      </span>
-                    ))}
-                    {defensiveMatchups.quadResistant.map((t) => (
-                      <span key={t} className="inline-flex items-center gap-0.5">
-                        <TypeBadge type={t} size="sm" />
-                        <span className="text-[9px] font-mono font-bold text-emerald-300">¼x</span>
-                      </span>
-                    ))}
-                    {defensiveMatchups.resistant.map((t) => (
-                      <TypeBadge key={t} type={t} size="sm" />
-                    ))}
-                    {defensiveMatchups.immune.length === 0 &&
-                      defensiveMatchups.quadResistant.length === 0 &&
-                      defensiveMatchups.resistant.length === 0 && (
-                        <span className="text-[11px] text-slate-500">Nenhuma</span>
-                      )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
         {/* Natureza, velocidade e distribuição de EVs */}
-        <div className="showdown-stat-editor xl:col-span-2 p-4 sm:p-5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-4 flex flex-col">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 flex-1 min-w-[180px]">
-                <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">
-                  Natureza:
-                </span>
-                <select
-                  value={member.nature}
-                  onChange={(e) => onUpdate({ nature: e.target.value })}
-                  className="flex-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
-                >
-                  {NATURES.map((nat) => (
-                    <option key={nat.name} value={nat.name}>
-                      {formatNatureEffectLabel(nat)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-1">
-                <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">Gênero:</span>
-                <div className="flex items-center gap-1">
-                  {([
-                    { id: 'M', label: 'Macho', color: 'text-blue-300' },
-                    { id: 'F', label: 'Fêmea', color: 'text-rose-300' },
-                    { id: 'N', label: 'Sem gênero', color: 'text-slate-200' },
-                  ] as const).filter((g) => availableGenders.includes(g.id)).map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      aria-label={g.id === 'M' ? 'Macho' : g.id === 'F' ? 'Fêmea' : 'Sem gênero'}
-                      aria-pressed={selectedGender === g.id}
-                      onClick={() => onUpdate({ gender: g.id })}
-                      className={`min-h-[36px] px-3 rounded border text-xs font-semibold transition-all ${
-                        selectedGender === g.id
-                          ? `bg-indigo-950 border-indigo-500 ${g.color}`
-                          : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
-                      }`}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
-                  {availableGenders.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => onUpdate({ gender: undefined })}
-                      aria-label="Gênero não informado"
-                      aria-pressed={selectedGender === undefined}
-                      className={`px-3 h-9 rounded border text-xs ${
-                        selectedGender === undefined
-                          ? 'bg-indigo-950 border-indigo-500 text-indigo-200'
-                          : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
-                      }`}
-                    >
-                      —
-                    </button>
-                  )}
-                  {availableGenders.length === 0 && (
-                    <span className="text-[10px] text-amber-300">Indisponível</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
+        <div className="showdown-stat-editor rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 flex flex-col">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">
+              Natureza:
+            </span>
+            <select
+              value={member.nature}
+              onChange={(e) => onUpdate({ nature: e.target.value })}
+              className="w-full max-w-xs min-w-0 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+            >
+              {NATURES.map((nat) => (
+                <option key={nat.name} value={nat.name}>
+                  {formatNatureEffectLabel(nat)}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">
@@ -685,7 +681,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                     key={preset.id}
                     type="button"
                     onClick={() => onUpdate({ evs: { ...preset.evs } })}
-                    className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-indigo-950/70 border border-slate-800 hover:border-indigo-700/60 text-xs font-mono text-slate-300 hover:text-indigo-200 transition-colors"
+                    className="px-2.5 py-1 rounded bg-slate-900 hover:bg-indigo-950/70 border border-slate-800 hover:border-indigo-700/60 text-xs font-mono text-slate-300 hover:text-indigo-200 transition-colors"
                   >
                     {preset.label}
                   </button>
@@ -753,7 +749,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                       step={4}
                       value={evVal}
                       onChange={(e) => handleEvChange(stat, Number(e.target.value))}
-                      className="w-[4.5rem] shrink-0 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-right font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
+                      className="w-[4.5rem] shrink-0 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-right font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
                     />
                   </div>
 
@@ -764,7 +760,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                       max={maxIv}
                       value={ivVal}
                       onChange={(e) => handleIvChange(stat, Number(e.target.value))}
-                      className="w-full px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-right font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-right font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
                     />
                   </div>
 

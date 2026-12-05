@@ -534,6 +534,13 @@ export const TeamBuilderPage: React.FC = () => {
     filteredAllowedPokemon.length,
     isLoadingCatalogStats,
     isLoadingPokemon,
+    isLoadingType1,
+    isLoadingType2,
+    isLoadingAbility,
+    isLoadingMoves,
+    hasSearchError,
+    activeViewTab,
+    activeTeam?.id,
   ]);
 
   const validationIssues = useMemo(() => {
@@ -732,15 +739,10 @@ export const TeamBuilderPage: React.FC = () => {
   }
 
   const selectedMember = activeTeam.members[selectedSlot] ?? null;
-  const targetSlotIndex =
-    activeTeam.members[selectedSlot] === null
-      ? selectedSlot
-      : activeTeam.members.findIndex((m) => m === null) !== -1
-      ? activeTeam.members.findIndex((m) => m === null)
-      : selectedSlot;
+  const targetSlotIndex = selectedSlot;
 
   return (
-    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto">
+    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto pr-2">
       {targetTournament && (
         <div className="shrink-0 rounded-xl bg-indigo-950/40 border border-indigo-500/50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-indigo-100">
@@ -926,9 +928,31 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Sub-abas + Conformidade da Regulação na mesma linha */}
-        <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-[11px]">
+          {currentRegulation && (
+            <span className="text-slate-400">
+              {getVersionLabel(currentRegulation.versionGroup)} •{' '}
+              <strong className="text-emerald-300">{allowedInRegulation.length}</strong> permitidos
+            </span>
+          )}
+          {validationIssues.length > 0 ? (
+            <span
+              title={validationIssues.map((i) => i.message).join(' | ')}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/60 border border-amber-700/60 text-amber-200 font-medium"
+            >
+              <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
+              <span className="truncate max-w-[240px]">{validationIssues[0].message}</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-emerald-300">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Em conformidade</span>
+            </span>
+          )}
+        </div>
+      </div>
+
+          <div className="showdown-view-tabs flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setActiveViewTab('builder')}
@@ -982,46 +1006,6 @@ export const TeamBuilderPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            {currentRegulation && (
-              <span className="text-slate-400 hidden lg:inline">
-                {getVersionLabel(currentRegulation.versionGroup)} •{' '}
-                <strong className="text-emerald-300">{allowedInRegulation.length}</strong> permitidos
-              </span>
-            )}
-            {validationIssues.length > 0 ? (
-              <span
-                title={validationIssues.map((i) => i.message).join(' | ')}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/60 border border-amber-700/60 text-amber-200 font-medium"
-              >
-                <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
-                <span className="truncate max-w-[240px]">{validationIssues[0].message}</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-emerald-300">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>Em conformidade</span>
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {activeViewTab === 'builder' && <div className="shrink-0">
-        <TeamPokemonTabs
-          members={activeTeam.members}
-          activeSlot={selectedSlot}
-          regulation={currentRegulation}
-          onSelectSlot={(idx) => {
-            setSelectedSlot(idx);
-            if (!activeTeam.members[idx] && activeViewTab !== 'builder') {
-              setActiveViewTab('builder');
-            }
-          }}
-          onRemoveSlot={(idx) => setTeamSlotMember(activeTeam.id, idx, null)}
-        />
-      </div>}
-
       {activeViewTab === 'speed' ? (
         <div className="flex-1 min-h-0 overflow-y-auto pr-1">
           <SpeedComparisonView
@@ -1048,34 +1032,41 @@ export const TeamBuilderPage: React.FC = () => {
           />
         </div>
       ) : (
-        <div className="shrink-0 pr-1 space-y-6">
-      <div className="space-y-0">
-
-        {selectedMember ? (
-          <div className="pt-2 lg:pt-0">
-            <PokemonCompetitiveEditor
-              slotIndex={selectedSlot}
-              member={selectedMember}
+        <div className="shrink-0 space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(190px,22%)_minmax(0,1fr)] items-stretch gap-2">
+            <TeamPokemonTabs
+              members={activeTeam.members}
+              activeSlot={selectedSlot}
               regulation={currentRegulation}
-              onUpdate={(patch) => updateTeamSlotMember(activeTeam.id, selectedSlot, patch)}
-              onRemove={() => setTeamSlotMember(activeTeam.id, selectedSlot, null)}
-              onRequestReplacePokemon={() =>
-                catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
-              }
+              onSelectSlot={setSelectedSlot}
+              onRemoveSlot={(idx) => setTeamSlotMember(activeTeam.id, idx, null)}
             />
+            <div className="min-w-0">
+              {selectedMember ? (
+                <div className="pt-2 lg:pt-0">
+                  <PokemonCompetitiveEditor
+                    slotIndex={selectedSlot}
+                    member={selectedMember}
+                    regulation={currentRegulation}
+                    onUpdate={(patch) => updateTeamSlotMember(activeTeam.id, selectedSlot, patch)}
+                    onRemove={() => setTeamSlotMember(activeTeam.id, selectedSlot, null)}
+                    onRequestReplacePokemon={() =>
+                      catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-slate-900 border border-indigo-500/40 p-8 text-center space-y-3">
+                  <p className="text-base font-semibold text-white">
+                    Aba #{selectedSlot + 1} está vazia
+                  </p>
+                  <p className="text-sm text-slate-400">
+                    Escolha um Pokémon permitido na lista abaixo para adicioná-lo diretamente nesta aba.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
-        ) : (
-          <div className="rounded-2xl bg-slate-900 border border-indigo-500/40 p-8 text-center space-y-3">
-            <p className="text-base font-semibold text-white">
-              Aba #{selectedSlot + 1} está vazia
-            </p>
-            <p className="text-sm text-slate-400">
-              Escolha um Pokémon permitido na lista abaixo para adicioná-lo diretamente nesta aba.
-            </p>
-          </div>
-        )}
-      </div>
-
       <div
         ref={catalogSectionRef}
         className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5"
@@ -1364,8 +1355,7 @@ export const TeamBuilderPage: React.FC = () => {
                       const maxIv =
                         currentRegulation && currentRegulation.generation <= 2 ? 15 : 31;
 
-                      const destinationSlot =
-                        activeTeam.members[selectedSlot] !== null ? selectedSlot : targetSlotIndex;
+                      const destinationSlot = selectedSlot;
 
                       setTeamSlotMember(activeTeam.id, destinationSlot, {
                         slot: destinationSlot + 1,

@@ -70,7 +70,9 @@
   }
 
   .showdown-team-builder {
-    scrollbar-color: #334155 #060913;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #475569 transparent;
   }
 
   .showdown-team-builder > .showdown-command-bar {
@@ -104,7 +106,7 @@
     background: #0f172a;
   }
 
-  .showdown-team-tabs .showdown-team-slot[aria-selected='true'] {
+  .showdown-team-tabs .showdown-team-slot[data-selected='true'] {
     border-color: #6366f1;
     background:
       linear-gradient(135deg, rgba(79, 70, 229, 0.2), transparent 65%),
@@ -135,7 +137,7 @@
       #0f172a;
   }
 
-  .showdown-editor-header > div:first-child > img {
+  .showdown-pokemon-artwork {
     width: 6.5rem;
     height: 6.5rem;
     border: 0;
@@ -164,35 +166,30 @@
     background-size: 100% 28px;
   }
 
-  .showdown-editor > .grid > div:not(.showdown-stat-editor) > div,
-  .showdown-stat-editor {
+  .showdown-editor-grid > div {
     border-radius: 5px;
     border-color: #263348;
     background: rgba(11, 17, 32, 0.96);
   }
 
-  .showdown-editor > .grid > div:not(.showdown-stat-editor) {
-    gap: 0.35rem;
-  }
-
   .showdown-stat-editor {
-    padding: 0.8rem 0.9rem;
+    padding: 0.7rem 0.8rem;
     border-color: #334155;
   }
 
   .showdown-stat-editor .overflow-x-auto {
     border: 1px solid #273347;
     border-radius: 4px;
-    overflow: hidden;
+    overflow-x: auto;
     padding: 0.25rem;
     background: #060913;
   }
 
   .showdown-stat-editor .overflow-x-auto > div:not(:first-child) {
-    min-height: 43px;
+    min-height: 36px;
     margin-top: 1px;
-    padding-top: 0.3rem;
-    padding-bottom: 0.3rem;
+    padding-top: 0.15rem;
+    padding-bottom: 0.15rem;
     border-color: #263348;
     border-radius: 2px;
     background: #0f172a;
@@ -216,8 +213,38 @@
     border-radius: 3px;
   }
 
+  .showdown-stat-editor { min-width: 0; }
+
+  @media (min-width: 1024px) {
+    .showdown-view-tabs > button {
+      flex: 1 1 0;
+      justify-content: center;
+      min-height: 2.5rem;
+    }
+
+    .showdown-editor-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.45fr);
+      align-items: start;
+    }
+
+    .showdown-editor > .showdown-editor-grid {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+      grid-template-rows: auto auto 1fr;
+      grid-template-areas:
+        "ability ability"
+        "item stats"
+        "moves stats";
+    }
+
+    .showdown-ability-panel { grid-area: ability; }
+    .showdown-item-panel { grid-area: item; }
+    .showdown-moves-panel { grid-area: moves; }
+    .showdown-stat-editor { grid-area: stats; }
+  }
+
   @media (max-width: 639px) {
-    .showdown-editor-header > div:first-child > img {
+    .showdown-pokemon-artwork {
       width: 4.5rem;
       height: 4.5rem;
     }

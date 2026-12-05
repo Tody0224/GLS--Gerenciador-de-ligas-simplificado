@@ -120,6 +120,7 @@ describe('PokéPaste Serializer', () => {
           heldItem: 'booster-energy',
           ability: 'protosynthesis',
           isHiddenAbility: false,
+          shiny: true,
           nature: 'Timid',
           evs: { hp: 4, attack: 0, defense: 0, specialAttack: 252, specialDefense: 0, speed: 252 },
           ivs: { hp: 31, attack: 0, defense: 31, specialAttack: 31, specialDefense: 31, speed: 31 },
@@ -149,6 +150,7 @@ describe('PokéPaste Serializer', () => {
     expect(fullPaste).toContain('Banshee (Flutter Mane) @ Booster Energy');
     expect(fullPaste).toContain('Ability: Protosynthesis');
     expect(fullPaste).toContain('Level: 50');
+    expect(fullPaste).toContain('Shiny: Yes');
     expect(fullPaste).toContain('EVs: 4 HP / 252 SpA / 252 Spe');
     expect(fullPaste).toContain('Timid Nature');
     expect(fullPaste).toContain('IVs: 0 Atk');
@@ -158,6 +160,7 @@ describe('PokéPaste Serializer', () => {
     const otsPaste = exportTeamToPokePaste(team, { includePrivateStats: false });
     expect(otsPaste).toContain('Flutter Mane @ Booster Energy');
     expect(otsPaste).not.toContain('Banshee');
+    expect(otsPaste).not.toContain('Shiny:');
     expect(otsPaste).not.toContain('EVs:');
     expect(otsPaste).not.toContain('Timid Nature');
     expect(otsPaste).not.toContain('IVs:');
@@ -170,6 +173,7 @@ describe('PokéPaste Serializer', () => {
 Ogerpon-Wellspring @ Wellspring Mask
 Ability: Water Absorb
 Level: 50
+Shiny: Yes
 Tera Type: Water
 EVs: 4 HP / 252 Atk / 252 Spe
 Jolly Nature
@@ -215,6 +219,7 @@ Adamant Nature
       heldItem: 'wellspring-mask',
       ability: 'water-absorb',
       isHiddenAbility: false,
+      shiny: true,
       nature: 'Jolly',
       evs: { hp: 4, attack: 252, defense: 0, specialAttack: 0, specialDefense: 0, speed: 252 },
       moves: ['ivy-cudgel', 'horn-leech', 'follow-me', 'spiky-shield'],
@@ -254,10 +259,17 @@ Adamant Nature
       speciesName: 'ogerpon-wellspring-mask',
       heldItem: 'wellspring-mask',
       ability: 'water-absorb',
+      shiny: true,
       nature: 'Jolly',
       evs: resolved.members[0].evs,
       moves: resolved.members[0].moves,
     });
+  });
+
+  it('accepts a non-shiny set and warns about invalid shiny values', () => {
+    const parsed = parsePokePasteText('Flutter Mane\nShiny: No\n\nChi-Yu\nShiny: maybe');
+    expect(parsed.sets[0].shiny).toBe(false);
+    expect(parsed.sets[1].warnings).toContain('Chi-Yu: valor shiny "maybe" não reconhecido.');
   });
 
   it('truncates pastes with more than 6 Pokemon and reports a warning', () => {

@@ -76,6 +76,34 @@ afterEach(() => {
 });
 
 describe('PokéAPI learnset and filters', () => {
+  it('uses the available shiny artwork or sprite and reports when neither exists', async () => {
+    const raw = pokemonResponse(25, 'pikachu', []);
+    mockApi({
+      '/pokemon/pikachu': {
+        ...raw,
+        sprites: {
+          front_default: 'normal.png',
+          front_shiny: 'shiny-sprite.png',
+          other: { 'official-artwork': { front_default: 'art.png', front_shiny: 'shiny-art.png' } },
+        },
+      },
+      '/pokemon-species/pikachu': speciesResponse(null, 10),
+    });
+    expect((await fetchPokemonDetail('pikachu')).shinyArtworkUrl).toBe('shiny-art.png');
+
+    mockApi({
+      '/pokemon/pikachu': { ...raw, sprites: { front_default: 'normal.png', front_shiny: 'shiny-sprite.png' } },
+      '/pokemon-species/pikachu': speciesResponse(null, 10),
+    });
+    expect((await fetchPokemonDetail('pikachu')).shinyArtworkUrl).toBe('shiny-sprite.png');
+
+    mockApi({
+      '/pokemon/pikachu': raw,
+      '/pokemon-species/pikachu': speciesResponse(null, 10),
+    });
+    expect((await fetchPokemonDetail('pikachu')).shinyArtworkUrl).toBeNull();
+  });
+
   it('retains Dachsbun Body Press and inherited Yawn for Scarlet and Violet', async () => {
     mockApi({
       '/pokemon/dachsbun': pokemonResponse(927, 'dachsbun', [

@@ -10,7 +10,7 @@ import { getAvailablePokemonGenders } from '../validators/pokemonGender';
 
 export interface ExportPokePasteOptions {
   /**
-   * Quando true (padrão), inclui apelido, Nature, EVs e IVs.
+   * Quando true (padrão), inclui apelido, shiny, Nature, EVs e IVs.
    * Quando false, exporta no formato Open Team Sheet (OTS), omitindo dados privados.
    */
   includePrivateStats?: boolean;
@@ -21,6 +21,7 @@ export interface ParsedPokePasteSet {
   speciesRaw: string;
   nickname?: string;
   gender?: 'M' | 'F';
+  shiny?: boolean;
   heldItemRaw: string | null;
   abilityRaw: string | null;
   level: number | null;
@@ -260,6 +261,10 @@ export function exportMemberToPokePaste(
   }
 
   if (includePrivateStats) {
+    if (member.shiny) {
+      lines.push('Shiny: Yes');
+    }
+
     const evParts = ORDERED_STAT_KEYS.filter((key) => (member.evs[key] ?? 0) > 0).map(
       (key) => `${member.evs[key]} ${STAT_KEY_TO_SHOWDOWN[key]}`
     );
@@ -386,12 +391,23 @@ export function parsePokePasteText(rawText: string): ParsePokePasteResult {
     let abilityRaw: string | null = null;
     let level: number | null = null;
     let nature: string | null = null;
+    let shiny = false;
     let evs: Partial<StatSpread> = {};
     let ivs: Partial<StatSpread> = {};
     const movesRaw: string[] = [];
 
     for (let i = 1; i < lines.length; i++) {
       const line = lines[i];
+
+      if (/^Shiny\s*:/i.test(line)) {
+        const value = line.replace(/^Shiny\s*:/i, '').trim();
+        if (/^(yes|no)$/i.test(value)) {
+          shiny = /^yes$/i.test(value);
+        } else {
+          setWarnings.push(`${header.speciesRaw}: valor shiny "${value}" não reconhecido.`);
+        }
+        continue;
+      }
 
       if (/^Ability\s*:/i.test(line)) {
         abilityRaw = line.replace(/^Ability\s*:/i, '').trim() || null;
@@ -453,6 +469,7 @@ export function parsePokePasteText(rawText: string): ParsePokePasteResult {
       speciesRaw: header.speciesRaw,
       nickname: header.nickname,
       gender: header.gender,
+      shiny,
       heldItemRaw: header.heldItemRaw,
       abilityRaw,
       level,
@@ -647,6 +664,7 @@ export async function resolvePokePasteToTeamMembers(params: {
       isHiddenAbility,
       nature: set.nature ?? 'Hardy',
       ...(gender ? { gender } : {}),
+      ...(set.shiny ? { shiny: true } : {}),
       evs,
       ivs,
       moves,
