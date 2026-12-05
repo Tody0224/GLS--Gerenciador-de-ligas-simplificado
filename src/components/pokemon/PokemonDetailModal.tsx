@@ -202,7 +202,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-6xl max-h-[92vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-6xl h-[92vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-800 shrink-0">
@@ -239,7 +239,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
             Buscando Pokémon, estatísticas e golpes...
           </div>
         ) : (
-          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.7fr)]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:overflow-hidden lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.7fr)]">
             <div className="overflow-y-auto border-b border-slate-800 p-5 space-y-5 lg:border-b-0 lg:border-r">
               <div className="flex flex-col items-center gap-4 sm:flex-row lg:flex-col">
                 <img
@@ -353,7 +353,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
               </div>
             </div>
 
-            <div className="min-h-0 flex flex-col">
+            <div className="min-h-0 flex flex-col lg:overflow-y-auto">
               <div className="p-4 bg-slate-950/60 border-b border-slate-800 space-y-3 shrink-0">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-2">
@@ -466,7 +466,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2">
+              <div className="flex-1 min-h-64 max-h-80 lg:min-h-0 lg:max-h-none overflow-y-auto p-4 space-y-2">
                 {isMovesError ? (
                   <div className="flex flex-col items-center gap-3 py-14 text-center text-sm text-rose-200">
                     <span>Não foi possível carregar os detalhes dos golpes.</span>
