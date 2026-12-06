@@ -1,5 +1,15 @@
 import { expect, it } from 'vitest';
-import { formatNatureEffectLabel, formatNatureLabel, NATURES } from './natures';
+import { applyNatureSign, formatNatureEffectLabel, formatNatureLabel, NATURES } from './natures';
+
+it('altera a natureza por sinais preservando o outro lado quando possível', () => {
+  expect(applyNatureSign('Adamant', 'speed', '+')).toBe('Jolly');
+  expect(applyNatureSign('Adamant', 'specialAttack', '+')).toBe('Modest');
+  expect(applyNatureSign('Timid', 'attack', '+')).toBe('Adamant');
+  expect(applyNatureSign('Hardy', 'attack', '+')).toBe('Adamant');
+  expect(applyNatureSign('Adamant', 'defense', '-')).toBe('Lonely');
+  expect(applyNatureSign('Hardy', 'speed', '-')).toBe('Brave');
+  expect(applyNatureSign('Jolly', 'hp', '+')).toBeNull();
+});
 
 it('ordena pelos nomes portugueses sem alterar os identificadores Showdown', () => {
   const labels = NATURES.map(formatNatureLabel);

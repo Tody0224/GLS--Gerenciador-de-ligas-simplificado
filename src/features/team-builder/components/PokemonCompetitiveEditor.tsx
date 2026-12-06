@@ -17,6 +17,7 @@ import { TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
 import { StatKey } from '../../../domain/models/pokemon';
 import {
+  applyNatureSign,
   formatNatureEffectLabel,
   NATURES,
   STAT_SHORT_LABELS,
@@ -743,6 +744,13 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                       step={4}
                       value={evVal}
                       onChange={(e) => handleEvChange(stat, Number(e.target.value))}
+                      onKeyDown={(e) => {
+                        if (e.key !== '+' && e.key !== '-') return;
+                        e.preventDefault();
+                        const nextNature = applyNatureSign(member.nature, stat, e.key);
+                        if (nextNature && nextNature !== member.nature) onUpdate({ nature: nextNature });
+                      }}
+                      title={stat === 'hp' ? undefined : 'Digite + ou - para alterar a natureza'}
                       className="w-[4.5rem] shrink-0 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-right font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
                     />
                   </div>

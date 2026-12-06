@@ -50,6 +50,36 @@ export function formatNatureEffectLabel(nature: NatureModifier): string {
     : `${nature.name} (Neutra)`;
 }
 
+type NatureStat = Exclude<StatKey, 'hp'>;
+const DEFAULT_DECREASED_STATS: NatureStat[] = ['specialAttack', 'attack', 'speed', 'defense', 'specialDefense'];
+const DEFAULT_INCREASED_STATS: NatureStat[] = ['speed', 'attack', 'specialAttack', 'defense', 'specialDefense'];
+
+/** Aplica "+" ou "-" a um atributo, preservando o outro lado da natureza atual quando possível. */
+export function applyNatureSign(
+  currentNature: string,
+  stat: StatKey,
+  sign: '+' | '-'
+): string | null {
+  if (stat === 'hp') return null;
+  const current = NATURES.find((nature) => nature.name.toLowerCase() === currentNature.toLowerCase());
+  let increased = current?.increased ?? null;
+  let decreased = current?.decreased ?? null;
+
+  if (sign === '+') {
+    increased = stat;
+    if (!decreased || decreased === stat) {
+      decreased = DEFAULT_DECREASED_STATS.find((candidate) => candidate !== stat) ?? null;
+    }
+  } else {
+    decreased = stat;
+    if (!increased || increased === stat) {
+      increased = DEFAULT_INCREASED_STATS.find((candidate) => candidate !== stat) ?? null;
+    }
+  }
+
+  return NATURES.find((nature) => nature.increased === increased && nature.decreased === decreased)?.name ?? null;
+}
+
 export const STAT_SHORT_LABELS: Record<StatKey, string> = {
   hp: 'PS',
   attack: 'ATQ',
