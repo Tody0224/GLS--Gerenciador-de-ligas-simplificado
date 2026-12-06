@@ -58,12 +58,15 @@ export function mergeTournamentVotes(incoming, existing) {
     if (proposal.status !== 'open') continue;
     const sameParticipants = proposal.eligibleUserIds.length === participantIds.size &&
       proposal.eligibleUserIds.every((userId) => participantIds.has(userId));
-    if (
-      !canVote(tournament) ||
-      !sameParticipants ||
-      isAllowed(tournament.regulationSnapshot, proposal.pokemonId) !== (proposal.action === 'ban')
-    ) {
+    const regulationChanged =
+      isAllowed(tournament.regulationSnapshot, proposal.pokemonId) !== (proposal.action === 'ban');
+    if (!canVote(tournament) || !sameParticipants || regulationChanged) {
       proposal.status = 'cancelled';
+      proposal.cancellationReason = !canVote(tournament)
+        ? 'tournament_started'
+        : !sameParticipants
+          ? 'participants_changed'
+          : 'regulation_changed';
       proposal.closedAt = new Date().toISOString();
     }
   }
@@ -71,11 +74,12 @@ export function mergeTournamentVotes(incoming, existing) {
   return tournament;
 }
 
-export function cancelOpenPokemonVotes(tournament) {
+export function cancelOpenPokemonVotes(tournament, cancellationReason = 'tournament_started') {
   const now = new Date().toISOString();
   for (const proposal of tournament.pokemonBanProposals ?? []) {
     if (proposal.status === 'open') {
       proposal.status = 'cancelled';
+      proposal.cancellationReason = cancellationReason;
       proposal.closedAt = now;
     }
   }

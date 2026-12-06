@@ -68,6 +68,7 @@ describe('votação de Pokémon no campeonato', () => {
     expect(merged.regulationSnapshot.bannedPokemonIds).toEqual([25]);
     expect(merged.participants[0].teamStatus).toBe('pending');
     expect(merged.pokemonBanProposals.find((p) => p.pokemonId === 6).status).toBe('cancelled');
+    expect(merged.pokemonBanProposals.find((p) => p.pokemonId === 6).cancellationReason).toBe('participants_changed');
     expect(merged.pokemonBanProposals.find((p) => p.pokemonId === 25).status).toBe('approved');
   });
 
@@ -82,6 +83,7 @@ describe('votação de Pokémon no campeonato', () => {
     expect(castPokemonVote(t, 'a', proposal.id, 'invalid').status).toBe(400);
     cancelOpenPokemonVotes(t);
     expect(proposal.status).toBe('cancelled');
+    expect(proposal.cancellationReason).toBe('tournament_started');
     expect(castPokemonVote(t, 'a', proposal.id, 'yes').status).toBe(409);
     t.status = 'suico_em_andamento';
     expect(proposePokemonVote(t, 'a', 6, 'ban').status).toBe(409);

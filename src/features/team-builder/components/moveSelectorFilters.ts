@@ -1,7 +1,7 @@
 import { MoveDetail } from '../../../domain/models/pokemon';
 
 export type MovePriorityFilter = 'all' | 'positive' | 'neutral' | 'negative';
-export type MoveSort = 'name' | 'power-asc' | 'power-desc' | 'accuracy-asc' | 'accuracy-desc';
+export type MoveSort = 'name' | 'type' | 'power-asc' | 'power-desc' | 'accuracy-asc' | 'accuracy-desc';
 
 export function filterAndSortMoves(
   moves: MoveDetail[],
@@ -16,6 +16,11 @@ export function filterAndSortMoves(
   );
 
   if (order === 'name') return filtered;
+  if (order === 'type') {
+    return filtered.sort((a, b) =>
+      a.type.localeCompare(b.type) || a.name.localeCompare(b.name)
+    );
+  }
   const field = order.startsWith('power') ? 'power' : 'accuracy';
   const direction = order.endsWith('asc') ? 1 : -1;
   return filtered.sort((a, b) => {

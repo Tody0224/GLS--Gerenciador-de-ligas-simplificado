@@ -331,6 +331,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
             className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
           >
             <option value="name">Ordenar por nome</option>
+            <option value="type">Separar por tipo</option>
             <option value="power-desc">Poder: maior primeiro</option>
             <option value="power-asc">Poder: menor primeiro</option>
             <option value="accuracy-desc">Precisão: maior primeiro</option>
@@ -348,70 +349,83 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
               Nenhum golpe encontrado com esses filtros.
             </div>
           ) : (
-            filteredMoves.map((move) => {
+            filteredMoves.map((move, index) => {
               const isAlreadyEquipped = currentMoves.includes(move.name);
+              const startsTypeGroup =
+                sortOrder === 'type' &&
+                (index === 0 || filteredMoves[index - 1].type !== move.type);
 
               return (
-                <button
-                  key={move.name}
-                  type="button"
-                  onClick={() => {
-                    onSelectMove(move.name);
-                    onClose();
-                  }}
-                  className={`w-full text-left p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    isAlreadyEquipped
-                      ? 'bg-indigo-950/30 border-indigo-600/60'
-                      : 'bg-slate-950/80 border-slate-800 hover:border-indigo-500/70 hover:bg-slate-950'
-                  }`}
-                >
-                  <div className="space-y-1 flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-sm text-white capitalize">
-                        {move.name.replace(/-/g, ' ')}
-                      </span>
+                <React.Fragment key={move.name}>
+                  {startsTypeGroup && (
+                    <div className="flex items-center gap-2 pb-1 pt-3 first:pt-0">
                       <TypeBadge type={move.type} size="sm" />
-                      <span
-                        className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded border ${
-                          move.damageClass === 'physical'
-                            ? 'bg-orange-950/60 text-orange-300 border-orange-700/60'
-                            : move.damageClass === 'special'
-                            ? 'bg-sky-950/60 text-sky-300 border-sky-700/60'
-                            : 'bg-slate-800 text-slate-300 border-slate-700'
-                        }`}
-                      >
-                        {move.damageClass}
+                      <span className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                        Golpes do tipo {getPokemonTypeLabel(move.type)}
                       </span>
-                      {isAlreadyEquipped && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-300">
-                          <Check className="w-3 h-3" /> Equipado
+                      <div className="h-px flex-1 bg-slate-800" />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectMove(move.name);
+                      onClose();
+                    }}
+                    className={`w-full text-left p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      isAlreadyEquipped
+                        ? 'bg-indigo-950/30 border-indigo-600/60'
+                        : 'bg-slate-950/80 border-slate-800 hover:border-indigo-500/70 hover:bg-slate-950'
+                    }`}
+                  >
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-sm text-white capitalize">
+                          {move.name.replace(/-/g, ' ')}
                         </span>
-                      )}
+                        <TypeBadge type={move.type} size="sm" />
+                        <span
+                          className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded border ${
+                            move.damageClass === 'physical'
+                              ? 'bg-orange-950/60 text-orange-300 border-orange-700/60'
+                              : move.damageClass === 'special'
+                              ? 'bg-sky-950/60 text-sky-300 border-sky-700/60'
+                              : 'bg-slate-800 text-slate-300 border-slate-700'
+                          }`}
+                        >
+                          {move.damageClass}
+                        </span>
+                        {isAlreadyEquipped && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-300">
+                            <Check className="w-3 h-3" /> Equipado
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-400 line-clamp-2">{move.description}</p>
                     </div>
-                    <p className="text-xs text-slate-400 line-clamp-2">{move.description}</p>
-                  </div>
 
-                  <div className="flex items-center gap-4 shrink-0 text-xs font-mono bg-slate-900 px-3 py-2 rounded-lg border border-slate-800">
-                    <div>
-                      <span className="text-slate-500 block text-[10px]">PODER</span>
-                      <span className="font-bold text-slate-100">{move.power ?? '—'}</span>
+                    <div className="flex items-center gap-4 shrink-0 text-xs font-mono bg-slate-900 px-3 py-2 rounded-lg border border-slate-800">
+                      <div>
+                        <span className="text-slate-500 block text-[10px]">PODER</span>
+                        <span className="font-bold text-slate-100">{move.power ?? '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[10px]">PREC.</span>
+                        <span className="font-bold text-slate-100">
+                          {move.accuracy !== null ? `${move.accuracy}%` : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[10px]">PRIOR.</span>
+                        <span className="font-bold text-slate-100">{move.priority > 0 ? `+${move.priority}` : move.priority}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[10px]">PP</span>
+                        <span className="font-bold text-slate-100">{move.pp ?? '—'}</span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-slate-500 block text-[10px]">PREC.</span>
-                      <span className="font-bold text-slate-100">
-                        {move.accuracy !== null ? `${move.accuracy}%` : '—'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[10px]">PRIOR.</span>
-                      <span className="font-bold text-slate-100">{move.priority > 0 ? `+${move.priority}` : move.priority}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[10px]">PP</span>
-                      <span className="font-bold text-slate-100">{move.pp ?? '—'}</span>
-                    </div>
-                  </div>
-                </button>
+                  </button>
+                </React.Fragment>
               );
             })
           )}

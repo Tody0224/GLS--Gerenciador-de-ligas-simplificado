@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { MoveDetail } from '../../../domain/models/pokemon';
 import { filterAndSortMoves } from './moveSelectorFilters';
 
-function move(name: string, priority: number, power: number | null, accuracy: number | null): MoveDetail {
-  return { id: 1, name, priority, power, accuracy, type: 'normal', damageClass: 'physical', pp: 10, description: '' };
+function move(
+  name: string,
+  priority: number,
+  power: number | null,
+  accuracy: number | null,
+  type = 'normal'
+): MoveDetail {
+  return { id: 1, name, priority, power, accuracy, type, damageClass: 'physical', pp: 10, description: '' };
 }
 
 const moves = [
@@ -27,5 +33,17 @@ describe('filtros da seleção de golpes', () => {
     expect(filterAndSortMoves(moves, 'all', 'accuracy-desc').map((item) => item.name)).toEqual(['alpha', 'beta', 'gamma', 'zeta']);
     expect(filterAndSortMoves(moves, 'positive', 'power-desc').map((item) => item.name)).toEqual(['alpha', 'zeta']);
     expect(moves.map((item) => item.name)).toEqual(['alpha', 'beta', 'gamma', 'zeta']);
+  });
+
+  it('agrupa golpes por tipo e os ordena por nome dentro de cada grupo', () => {
+    const groupedMoves = [
+      move('surf', 0, 90, 100, 'water'),
+      move('tackle', 0, 40, 100, 'normal'),
+      move('waterfall', 0, 80, 100, 'water'),
+      move('slash', 0, 70, 100, 'normal'),
+    ];
+
+    expect(filterAndSortMoves(groupedMoves, 'all', 'type').map((item) => item.name))
+      .toEqual(['slash', 'tackle', 'surf', 'waterfall']);
   });
 });

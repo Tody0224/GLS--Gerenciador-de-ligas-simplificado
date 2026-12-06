@@ -23,6 +23,7 @@ export interface PokemonBanProposal {
   eligibleUserIds: string[];
   votes: Record<string, 'yes' | 'no'>;
   status: 'open' | 'approved' | 'rejected' | 'cancelled';
+  cancellationReason?: 'tournament_started' | 'participants_changed' | 'regulation_changed';
   createdAt: string;
   closedAt?: string;
 }

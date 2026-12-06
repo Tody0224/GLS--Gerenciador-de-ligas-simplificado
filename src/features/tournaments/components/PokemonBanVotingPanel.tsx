@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AsyncStateNotice } from '../../../components/feedback/AsyncStateNotice';
-import { Tournament } from '../../../domain/models/tournament';
+import { PokemonBanProposal, Tournament } from '../../../domain/models/tournament';
 import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
 import { fetchAllPokemonIndex } from '../../../services/pokeapi/endpoints';
 
@@ -33,6 +33,8 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
       ).slice(0, 12)
     : [], [pokemonIndex, normalizedSearch]);
   const proposals = tournament.pokemonBanProposals ?? [];
+  const openProposals = proposals.filter((proposal) => proposal.status === 'open');
+  const proposalHistory = proposals.filter((proposal) => proposal.status !== 'open');
   const isParticipant = tournament.participants.some((participant) => participant.userId === currentUserId);
   const canVote = tournament.status === 'inscricoes_abertas' &&
     (tournament.format !== 'snake_draft' || tournament.draft?.status === 'not_started') &&
@@ -47,6 +49,60 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
     } finally {
       setWorking(false);
     }
+  };
+
+  const renderProposal = (proposal: PokemonBanProposal) => {
+    const pokemon = pokemonById.get(proposal.pokemonId);
+    const yes = Object.values(proposal.votes).filter((vote) => vote === 'yes').length;
+    const no = Object.values(proposal.votes).filter((vote) => vote === 'no').length;
+    const majority = Math.floor(proposal.eligibleUserIds.length / 2) + 1;
+    const proposer = tournament.participants.find((participant) => participant.userId === proposal.proposedByUserId);
+    const myVote = proposal.votes[currentUserId];
+    const status = {
+      open: 'Aberta',
+      approved: 'Aprovada',
+      rejected: 'Rejeitada',
+      cancelled: 'Cancelada',
+    }[proposal.status];
+    const cancellationMessage = proposal.cancellationReason
+      ? {
+          tournament_started: 'O campeonato, draft ou leilão foi iniciado.',
+          participants_changed: 'A lista de participantes mudou após a criação da proposta.',
+          regulation_changed: 'A situação do Pokémon mudou na regulação.',
+        }[proposal.cancellationReason]
+      : undefined;
+
+    return (
+      <div key={proposal.id} className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-white">
+            {pokemon?.spriteUrl && (
+              <img src={pokemon.spriteUrl} alt="" className="h-10 w-10 object-contain" loading="lazy" />
+            )}
+            <span>
+              {proposal.action === 'ban' ? 'Banir' : 'Desbanir'}{' '}
+              <span className="capitalize">{pokemon?.name.replace(/-/g, ' ') ?? `Pokémon #${proposal.pokemonId}`}</span>
+            </span>
+          </div>
+          <span className="text-xs font-semibold text-indigo-300">{status}</span>
+        </div>
+        <p className="text-xs text-slate-400">
+          Proposta por {proposer?.username ?? 'participante'} • A favor: {yes} • Contra: {no} • Necessários: {majority} de {proposal.eligibleUserIds.length}
+        </p>
+        {proposal.status === 'cancelled' && (
+          <p className="text-xs text-amber-300">
+            {cancellationMessage ?? 'Motivo não registrado: esta proposta foi cancelada antes do sistema guardar explicações.'}
+          </p>
+        )}
+        {myVote && <p className="text-xs text-slate-300">Seu voto: {myVote === 'yes' ? 'a favor' : 'contra'}</p>}
+        {proposal.status === 'open' && canVote && proposal.eligibleUserIds.includes(currentUserId) && isParticipant && !myVote && (
+          <div className="flex gap-2">
+            <button type="button" disabled={working} onClick={() => void run(() => onVote(proposal.id, 'yes'))} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">A favor</button>
+            <button type="button" disabled={working} onClick={() => void run(() => onVote(proposal.id, 'no'))} className="rounded-lg bg-rose-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Contra</button>
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -116,44 +172,22 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
           {!isParticipant && <p className="text-xs text-slate-400">Somente participantes inscritos podem propor e votar.</p>}
           {!canVote && <p className="text-xs text-amber-300">As votações estão encerradas nesta fase.</p>}
           <div className="space-y-2">
-            <h4 className="text-sm font-bold text-white">Propostas</h4>
-            {proposals.length === 0 && <p className="text-xs text-slate-400">Nenhuma proposta criada.</p>}
-            {proposals.map((proposal) => {
-              const pokemon = pokemonById.get(proposal.pokemonId);
-              const yes = Object.values(proposal.votes).filter((vote) => vote === 'yes').length;
-              const no = Object.values(proposal.votes).filter((vote) => vote === 'no').length;
-              const majority = Math.floor(proposal.eligibleUserIds.length / 2) + 1;
-              const proposer = tournament.participants.find((p) => p.userId === proposal.proposedByUserId);
-              const myVote = proposal.votes[currentUserId];
-              const status = { open: 'Aberta', approved: 'Aprovada', rejected: 'Rejeitada', cancelled: 'Cancelada' }[proposal.status];
-              return (
-                <div key={proposal.id} className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                      {pokemon?.spriteUrl && (
-                        <img src={pokemon.spriteUrl} alt="" className="h-10 w-10 object-contain" loading="lazy" />
-                      )}
-                      <span>
-                        {proposal.action === 'ban' ? 'Banir' : 'Desbanir'}{' '}
-                        <span className="capitalize">{pokemon?.name.replace(/-/g, ' ') ?? `Pokémon #${proposal.pokemonId}`}</span>
-                      </span>
-                    </div>
-                    <span className="text-xs font-semibold text-indigo-300">{status}</span>
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    Proposta por {proposer?.username ?? 'participante'} • A favor: {yes} • Contra: {no} • Necessários: {majority} de {proposal.eligibleUserIds.length}
-                  </p>
-                  {myVote && <p className="text-xs text-slate-300">Seu voto: {myVote === 'yes' ? 'a favor' : 'contra'}</p>}
-                  {proposal.status === 'open' && canVote && proposal.eligibleUserIds.includes(currentUserId) && isParticipant && !myVote && (
-                    <div className="flex gap-2">
-                      <button type="button" disabled={working} onClick={() => void run(() => onVote(proposal.id, 'yes'))} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">A favor</button>
-                      <button type="button" disabled={working} onClick={() => void run(() => onVote(proposal.id, 'no'))} className="rounded-lg bg-rose-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Contra</button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            <h4 className="text-sm font-bold text-white">Votações abertas</h4>
+            {openProposals.length === 0 && (
+              <p className="text-xs text-slate-400">Nenhuma votação aberta.</p>
+            )}
+            {openProposals.map(renderProposal)}
           </div>
+          {proposalHistory.length > 0 && (
+            <details className="rounded-lg border border-slate-800 bg-slate-950/60">
+              <summary className="cursor-pointer px-3 py-2.5 text-xs font-semibold text-slate-300">
+                Histórico de propostas ({proposalHistory.length})
+              </summary>
+              <div className="space-y-2 border-t border-slate-800 p-3">
+                {proposalHistory.map(renderProposal)}
+              </div>
+            </details>
+          )}
     </section>
   );
 };

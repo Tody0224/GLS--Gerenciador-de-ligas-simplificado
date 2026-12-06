@@ -101,7 +101,7 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
                 Selecionar Item Competitivo (item equipado)
               </h3>
               <p className="text-xs text-slate-400">
-                Itens equipáveis com efeito em combate ({holdableItems.length} itens). A disponibilidade depende do jogo e da regulação.
+                Clique em um item para ver a descrição e depois confirme a escolha. A disponibilidade depende do jogo e da regulação.
               </p>
             </div>
           </div>
@@ -168,31 +168,48 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
           </div>
         </div>
 
-        {previewItemName && (
-          <div className="px-5 py-3 bg-indigo-950/25 border-b border-slate-800 flex items-center gap-3 shrink-0">
-            <ItemSprite
-              name={previewItemName}
-              spriteUrl={previewDetail?.spriteUrl}
-              className="w-9 h-9 object-contain bg-slate-900 rounded-lg p-1 border border-slate-800 shrink-0"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-indigo-200 capitalize">
-                {previewItemName.replace(/-/g, ' ')}
-              </p>
-              <p className="text-xs text-slate-300 line-clamp-2">
-                {isLoadingPreview ? 'Carregando descrição do item...' : previewDetail?.description}
-              </p>
-              {isPreviewError && (
-                <p className="text-xs text-rose-300">
-                  Não foi possível carregar a descrição.{' '}
-                  <button type="button" className="underline" onClick={() => void refetchPreview()}>
-                    Tentar novamente
-                  </button>
+        <div className="min-h-[86px] px-5 py-3 bg-indigo-950/25 border-b border-slate-800 flex items-center gap-3 shrink-0">
+          {previewItemName ? (
+            <>
+              <ItemSprite
+                name={previewItemName}
+                spriteUrl={previewDetail?.spriteUrl}
+                className="w-9 h-9 object-contain bg-slate-900 rounded-lg p-1 border border-slate-800 shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-indigo-200 capitalize">
+                  {previewItemName.replace(/-/g, ' ')}
                 </p>
-              )}
-            </div>
-          </div>
-        )}
+                <p className="text-xs text-slate-300 line-clamp-2">
+                  {isLoadingPreview ? 'Carregando descrição do item...' : previewDetail?.description}
+                </p>
+                {isPreviewError && (
+                  <p className="text-xs text-rose-300">
+                    Não foi possível carregar a descrição.{' '}
+                    <button type="button" className="underline" onClick={() => void refetchPreview()}>
+                      Tentar novamente
+                    </button>
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={!previewItemName || previewItemName === currentItem}
+                onClick={() => {
+                  onSelectItem(previewItemName);
+                  onClose();
+                }}
+                className="shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {previewItemName === currentItem ? 'Item equipado' : 'Confirmar item'}
+              </button>
+            </>
+          ) : (
+            <p className="text-xs text-slate-400">
+              Clique em um item para manter a descrição visível antes de confirmar.
+            </p>
+          )}
+        </div>
 
         <div className="flex-1 overflow-y-auto p-4">
           {isLoading ? (
@@ -209,18 +226,15 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
             <>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {displayedItems.map((item) => {
-                  const isSelected = currentItem === item.name;
+                  const isEquipped = currentItem === item.name;
+                  const isPreviewed = previewItemName === item.name;
                   return (
                     <button
                       key={item.name}
                       type="button"
-                      onMouseEnter={() => setPreviewItemName(item.name)}
-                      onClick={() => {
-                        onSelectItem(item.name);
-                        onClose();
-                      }}
+                      onClick={() => setPreviewItemName(item.name)}
                       className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all ${
-                        isSelected
+                        isPreviewed
                           ? 'bg-indigo-600/20 border-indigo-500 text-white'
                           : 'bg-slate-950/80 border-slate-800 hover:border-indigo-500/60 text-slate-200'
                       }`}
@@ -230,9 +244,14 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
                         loading="lazy"
                         className="w-7 h-7 object-contain shrink-0"
                       />
-                      <span className="text-xs font-medium capitalize truncate">
+                      <span className="min-w-0 flex-1 text-xs font-medium capitalize truncate">
                         {item.name.replace(/-/g, ' ')}
                       </span>
+                      {isEquipped && (
+                        <span className="shrink-0 text-[9px] font-semibold text-emerald-300">
+                          Equipado
+                        </span>
+                      )}
                     </button>
                   );
                 })}
