@@ -306,12 +306,12 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               </span>
             </div>
             {defensiveMatchups && (
-              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs lg:flex-1 lg:min-h-0">
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs lg:h-14 lg:flex-none">
                 <div
                   role="region"
                   aria-label="Fraquezas"
                   tabIndex={0}
-                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-lg bg-rose-950/20 border border-rose-900/40"
+                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-lg bg-rose-950/20 border border-rose-900/40 lg:h-14 lg:overflow-y-auto"
                 >
                   <p className="text-[11px] font-semibold text-rose-300 flex items-center gap-1">
                     <ShieldAlert className="w-3 h-3" />
@@ -334,7 +334,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                   role="region"
                   aria-label="Resistências"
                   tabIndex={0}
-                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-lg bg-emerald-950/20 border border-emerald-900/40"
+                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-lg bg-emerald-950/20 border border-emerald-900/40 lg:h-14 lg:overflow-y-auto"
                 >
                   <p className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3" />

@@ -991,7 +991,7 @@ export const TeamBuilderPage: React.FC = () => {
         </div>
       ) : (
         <div className="shrink-0 space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(190px,22%)_minmax(0,1fr)] lg:min-h-[33rem] items-stretch gap-2">
+          <div className="grid grid-cols-1 lg:h-[33rem] lg:grid-cols-[minmax(190px,22%)_minmax(0,1fr)] items-stretch gap-2">
             <TeamPokemonTabs
               members={activeTeam.members}
               activeSlot={selectedSlot}
