@@ -550,7 +550,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             )}
           </div>
 
-          <div className="showdown-moves-panel p-4 lg:p-2 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col gap-3 lg:gap-1.5">
+          <div className="showdown-moves-panel p-4 lg:p-2 rounded-xl bg-slate-950/70 border border-slate-800 flex min-h-0 flex-col gap-3 lg:gap-1.5">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-300">
                 <Swords className="w-3.5 h-3.5 text-indigo-400" />
@@ -559,7 +559,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               <span className="min-w-0 truncate text-right text-[10px] text-slate-500">{getVersionLabel(versionGroup)}</span>
             </div>
 
-            <div className="grid grid-cols-1 auto-rows-fr flex-1 gap-2 lg:gap-1">
+            <div className="grid min-h-0 grid-cols-1 auto-rows-fr flex-1 gap-2 overflow-y-auto lg:gap-1">
               {[0, 1, 2, 3].map((idx) => (
                 <div
                   key={idx}
@@ -615,7 +615,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
           </div>
 
         {/* Natureza, velocidade e distribuição de EVs */}
-        <div className="showdown-stat-editor rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 lg:space-y-1 flex flex-col">
+        <div className="showdown-stat-editor min-h-0 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 lg:space-y-1 flex flex-col overflow-y-auto">
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">
               Natureza:
