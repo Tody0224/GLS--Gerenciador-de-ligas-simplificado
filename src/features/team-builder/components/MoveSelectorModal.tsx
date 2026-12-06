@@ -14,6 +14,7 @@ import {
 import { fetchMoveDetail } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
 import { useEscapeKey } from '../../../hooks/useEscapeKey';
+import { filterAndSortMoves, MovePriorityFilter, MoveSort } from './moveSelectorFilters';
 
 interface MoveSelectorModalProps {
   isOpen: boolean;
@@ -41,6 +42,8 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<'' | 'physical' | 'special' | 'status'>('');
   const [minPower, setMinPower] = useState<string>('');
   const [minAccuracy, setMinAccuracy] = useState<string>('');
+  const [priorityFilter, setPriorityFilter] = useState<MovePriorityFilter>('all');
+  const [sortOrder, setSortOrder] = useState<MoveSort>('name');
   const [includeAllGames, setIncludeAllGames] = useState(false);
   useEscapeKey(isOpen, onClose);
 
@@ -51,6 +54,8 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
       setCategoryFilter('');
       setMinPower('');
       setMinAccuracy('');
+      setPriorityFilter('all');
+      setSortOrder('name');
       setIncludeAllGames(false);
     }
   }, [isOpen, speciesName, versionGroup]);
@@ -142,7 +147,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
     const minPowNum = minPower ? Number(minPower) : null;
     const minAccNum = minAccuracy ? Number(minAccuracy) : null;
 
-    return activeMoveNames
+    const moves = activeMoveNames
       .map((name) => moveDetailsMap[name] ?? null)
       .filter((move): move is MoveDetail => {
         if (!move) return false;
@@ -155,7 +160,8 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
         if (minAccNum !== null && move.accuracy !== null && move.accuracy < minAccNum) return false;
         return true;
       });
-  }, [activeMoveNames, moveDetailsMap, searchTerm, typeFilter, categoryFilter, minPower, minAccuracy]);
+    return filterAndSortMoves(moves, priorityFilter, sortOrder);
+  }, [activeMoveNames, moveDetailsMap, searchTerm, typeFilter, categoryFilter, minPower, minAccuracy, priorityFilter, sortOrder]);
 
   if (!isOpen) return null;
 
@@ -306,6 +312,30 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
             placeholder="Precisão mín. (ex: 90)"
             className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
           />
+          <select
+            aria-label="Filtrar por prioridade"
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value as MovePriorityFilter)}
+            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+          >
+            <option value="all">Todas as prioridades</option>
+            <option value="positive">Prioridade positiva</option>
+            <option value="neutral">Prioridade normal (0)</option>
+            <option value="negative">Prioridade negativa</option>
+          </select>
+
+          <select
+            aria-label="Ordenar golpes"
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value as MoveSort)}
+            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+          >
+            <option value="name">Ordenar por nome</option>
+            <option value="power-desc">Poder: maior primeiro</option>
+            <option value="power-asc">Poder: menor primeiro</option>
+            <option value="accuracy-desc">Precisão: maior primeiro</option>
+            <option value="accuracy-asc">Precisão: menor primeiro</option>
+          </select>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
@@ -371,6 +401,10 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
                       <span className="font-bold text-slate-100">
                         {move.accuracy !== null ? `${move.accuracy}%` : '—'}
                       </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[10px]">PRIOR.</span>
+                      <span className="font-bold text-slate-100">{move.priority > 0 ? `+${move.priority}` : move.priority}</span>
                     </div>
                     <div>
                       <span className="text-slate-500 block text-[10px]">PP</span>
