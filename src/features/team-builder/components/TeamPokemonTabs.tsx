@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Plus, AlertTriangle, CheckCircle2, Trash2 } from 'lucide-react';
 import { TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
@@ -11,6 +11,7 @@ interface TeamPokemonTabsProps {
   regulation: Regulation | null;
   onSelectSlot: (slotIndex: number) => void;
   onRemoveSlot: (slotIndex: number) => void;
+  onSwapSlots: (fromIndex: number, toIndex: number) => void;
 }
 
 export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
@@ -19,7 +20,43 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
   regulation,
   onSelectSlot,
   onRemoveSlot,
+  onSwapSlots,
 }) => {
+  const [draggedSlot, setDraggedSlot] = useState<number | null>(null);
+  const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
+
+  const dragProps = (index: number, canDrag: boolean) => ({
+    draggable: canDrag,
+    title: canDrag ? 'Arraste para trocar a ordem do Pokémon' : undefined,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(index));
+      setDraggedSlot(index);
+    },
+    onDragEnd: () => {
+      setDraggedSlot(null);
+      setDragOverSlot(null);
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (draggedSlot === null) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setDragOverSlot(index);
+    },
+    onDragLeave: () => setDragOverSlot((current) => (current === index ? null : current)),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      const from = draggedSlot;
+      setDraggedSlot(null);
+      setDragOverSlot(null);
+      if (from !== null && from !== index) onSwapSlots(from, index);
+    },
+  });
+  const dragClasses = (index: number) =>
+    `${draggedSlot === index ? 'opacity-50' : ''} ${
+      dragOverSlot === index && draggedSlot !== index ? 'ring-2 ring-indigo-500' : ''
+    }`;
+
   return (
     <div
       role="tablist"
@@ -39,7 +76,8 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
               data-selected={isSelected}
               type="button"
               onClick={() => onSelectSlot(index)}
-              className={`showdown-team-slot min-h-[64px] flex items-center justify-center gap-2 px-3 py-3 rounded-xl border text-sm font-semibold transition-all ${
+              {...dragProps(index, false)}
+              className={`showdown-team-slot min-h-[64px] flex items-center justify-center gap-2 px-3 py-3 rounded-xl border text-sm font-semibold transition-all ${dragClasses(index)} ${
                 isSelected
                   ? 'bg-slate-900 border-indigo-500 text-indigo-300 shadow-sm'
                   : 'bg-slate-900/40 border-slate-800/90 text-slate-500 hover:text-slate-300 hover:border-slate-700'
@@ -58,7 +96,8 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
             key={index}
             role="presentation"
             data-selected={isSelected}
-            className={`showdown-team-slot group min-w-0 flex items-center gap-1 px-2 py-2 rounded-xl border transition-all ${
+            {...dragProps(index, true)}
+            className={`showdown-team-slot group min-w-0 flex items-center gap-1 px-2 py-2 rounded-xl border transition-all ${dragClasses(index)} ${
               !isAllowed
                 ? isSelected
                   ? 'bg-rose-950/40 border-rose-500 text-white'

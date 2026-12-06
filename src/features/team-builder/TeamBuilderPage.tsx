@@ -1005,6 +1005,13 @@ export const TeamBuilderPage: React.FC = () => {
                 }
               }}
               onRemoveSlot={(idx) => setTeamSlotMember(activeTeam.id, idx, null)}
+              onSwapSlots={(from, to) => {
+                const nextMembers = [...activeTeam.members];
+                [nextMembers[from], nextMembers[to]] = [nextMembers[to] ?? null, nextMembers[from] ?? null];
+                replaceTeamMembers(activeTeam.id, nextMembers);
+                if (selectedSlot === from) setSelectedSlot(to);
+                else if (selectedSlot === to) setSelectedSlot(from);
+              }}
             />
             <div className="min-w-0 lg:min-h-0">
               {selectedMember ? (

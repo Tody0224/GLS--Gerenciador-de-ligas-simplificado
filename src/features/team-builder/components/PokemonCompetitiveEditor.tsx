@@ -143,6 +143,8 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
   onRequestReplacePokemon,
 }) => {
   const [movePickerSlot, setMovePickerSlot] = useState<number | null>(null);
+  const [draggedMoveSlot, setDraggedMoveSlot] = useState<number | null>(null);
+  const [dragOverMoveSlot, setDragOverMoveSlot] = useState<number | null>(null);
   const [isItemPickerOpen, setIsItemPickerOpen] = useState(false);
 
   const { data: detail, isLoading, isError, refetch } = useQuery({
@@ -558,17 +560,55 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
 
             <div className="grid grid-cols-1 auto-rows-fr flex-1 gap-2 lg:gap-1">
               {[0, 1, 2, 3].map((idx) => (
-                <MoveSlotRow
+                <div
                   key={idx}
-                  index={idx}
-                  moveName={member.moves[idx] ?? null}
-                  onOpenPicker={() => setMovePickerSlot(idx)}
-                  onClear={() => {
+                  draggable={Boolean(member.moves[idx])}
+                  title={member.moves[idx] ? 'Arraste para trocar a posição do golpe' : undefined}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(idx));
+                    setDraggedMoveSlot(idx);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedMoveSlot(null);
+                    setDragOverMoveSlot(null);
+                  }}
+                  onDragOver={(e) => {
+                    if (draggedMoveSlot === null) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    setDragOverMoveSlot(idx);
+                  }}
+                  onDragLeave={() => setDragOverMoveSlot((current) => (current === idx ? null : current))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const from = draggedMoveSlot;
+                    setDraggedMoveSlot(null);
+                    setDragOverMoveSlot(null);
+                    if (from === null || from === idx) return;
                     const nextMoves = [...member.moves];
-                    nextMoves[idx] = null;
+                    [nextMoves[from], nextMoves[idx]] = [nextMoves[idx] ?? null, nextMoves[from] ?? null];
                     onUpdate({ moves: nextMoves });
                   }}
-                />
+                  className={`h-full rounded-lg transition-shadow ${
+                    draggedMoveSlot === idx ? 'opacity-50' : ''
+                  } ${
+                    dragOverMoveSlot === idx && draggedMoveSlot !== idx
+                      ? 'ring-2 ring-indigo-500'
+                      : ''
+                  }`}
+                >
+                  <MoveSlotRow
+                    index={idx}
+                    moveName={member.moves[idx] ?? null}
+                    onOpenPicker={() => setMovePickerSlot(idx)}
+                    onClear={() => {
+                      const nextMoves = [...member.moves];
+                      nextMoves[idx] = null;
+                      onUpdate({ moves: nextMoves });
+                    }}
+                  />
+                </div>
               ))}
             </div>
           </div>
