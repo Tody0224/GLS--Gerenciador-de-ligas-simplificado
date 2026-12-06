@@ -129,9 +129,14 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
               return (
                 <div key={proposal.id} className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm font-semibold text-white">
-                      {proposal.action === 'ban' ? 'Banir' : 'Desbanir'}{' '}
-                      <span className="capitalize">{pokemon?.name.replace(/-/g, ' ') ?? `Pokémon #${proposal.pokemonId}`}</span>
+                    <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                      {pokemon?.spriteUrl && (
+                        <img src={pokemon.spriteUrl} alt="" className="h-10 w-10 object-contain" loading="lazy" />
+                      )}
+                      <span>
+                        {proposal.action === 'ban' ? 'Banir' : 'Desbanir'}{' '}
+                        <span className="capitalize">{pokemon?.name.replace(/-/g, ' ') ?? `Pokémon #${proposal.pokemonId}`}</span>
+                      </span>
                     </div>
                     <span className="text-xs font-semibold text-indigo-300">{status}</span>
                   </div>
