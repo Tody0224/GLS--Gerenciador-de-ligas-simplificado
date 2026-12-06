@@ -22,6 +22,8 @@ O GLS não simula as batalhas. Ele gera os confrontos e as chaves; as partidas a
 
 Depois do draft ou do leilão, o organizador inicia a fase Suíça assim que todos os elencos/equipes estiverem concluídos.
 
+Antes do início do campeonato, draft ou leilão, participantes podem propor o banimento ou desbanimento de Pokémon. Cada inscrito no momento da proposta pode votar uma vez; a aprovação exige maioria desses participantes. A decisão altera a regulação do campeonato, e equipes afetadas por um banimento precisam ser reenviadas. Votações abertas são canceladas se os inscritos mudarem ou a competição começar.
+
 ## Team Builder e regulações de campeonatos
 
 - As pesquisas de Pokémon permitem ordenar pelos seis atributos base, em ordem crescente ou decrescente. A ordenação considera todos os resultados filtrados antes da paginação e carrega os atributos quando necessário.

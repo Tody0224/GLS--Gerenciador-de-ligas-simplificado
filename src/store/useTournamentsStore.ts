@@ -63,15 +63,21 @@ export function extractInviteCode(rawInput: string): string {
   return trimmed.toUpperCase();
 }
 
-async function pushTournamentToServer(tournament: Tournament): Promise<void> {
+async function pushTournamentToServer(tournament: Tournament): Promise<Tournament | undefined> {
   const response = await fetch(`/api/tournaments/${tournament.id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tournament }),
   });
   if (!response.ok) {
+    if (response.status === 409) {
+      const data = (await response.json()) as { error?: string };
+      throw new Error(data.error ?? 'O servidor recusou a atualização do campeonato.');
+    }
     throw new Error(`HTTP ${response.status}`);
   }
+  const data = (await response.json()) as { tournament?: Tournament };
+  return data.tournament;
 }
 
 async function deleteTournamentFromServer(tournamentId: string): Promise<void> {
@@ -164,6 +170,12 @@ interface TournamentsState {
     selectedPokemonIds: number[],
     activePokemonIds: number[]
   ) => Promise<ActionResult>;
+  proposePokemonBan: (
+    tournamentId: string, pokemonId: number, action: 'ban' | 'unban'
+  ) => Promise<ActionResult>;
+  voteOnPokemonBan: (
+    tournamentId: string, proposalId: string, choice: 'yes' | 'no'
+  ) => Promise<ActionResult>;
   updateTournamentRegulation: (regulation: Regulation) => void;
   refreshTournamentRegulationSnapshot: (tournamentId: string, regulation: Regulation) => Promise<ActionResult>;
   createTournament: (params: CreateTournamentParams) => Tournament;
@@ -212,6 +224,12 @@ export const useTournamentsStore = create<TournamentsState>()(
       syncError: null,
       pendingTournamentIds: [],
       pendingTournamentDeleteIds: [],
+
+      proposePokemonBan: async (tournamentId, pokemonId, action) =>
+        sendPokemonVoteAction(tournamentId, 'pokemon-proposals', { pokemonId, action }),
+
+      voteOnPokemonBan: async (tournamentId, proposalId, choice) =>
+        sendPokemonVoteAction(tournamentId, `pokemon-proposals/${encodeURIComponent(proposalId)}/vote`, { choice }),
 
       syncTournamentsFromServer: async () => {
         if (get().isSyncing) return;
@@ -1458,6 +1476,43 @@ function incrementTournamentSyncVersion(tournamentId: string): void {
   );
 }
 
+async function sendPokemonVoteAction(
+  tournamentId: string,
+  path: string,
+  body: Record<string, unknown>
+): Promise<ActionResult> {
+  const session = useAuthStore.getState().session;
+  if (!session) return { ok: false, error: 'Entre na sua conta para participar da votação.' };
+  if (useTournamentsStore.getState().pendingTournamentIds.includes(tournamentId)) {
+    await syncQueuedTournament(tournamentId);
+    if (useTournamentsStore.getState().pendingTournamentIds.includes(tournamentId)) {
+      return { ok: false, error: 'Sincronize as alterações do campeonato antes de votar.' };
+    }
+  }
+  const requestVersion = tournamentSyncVersions.get(tournamentId) ?? 0;
+  try {
+    const result = await postTournamentAction(
+      `/api/tournaments/${encodeURIComponent(tournamentId)}/${path}`,
+      { ...body, userId: session.userId }
+    );
+    if (!result.ok || !result.tournament) return { ok: false, error: result.error };
+    if ((tournamentSyncVersions.get(tournamentId) ?? 0) === requestVersion) {
+      const updatedTournament = result.tournament;
+      useTournamentsStore.setState((state) => ({
+        tournaments: state.tournaments.map((tournament) =>
+          tournament.id === tournamentId ? updatedTournament : tournament
+        ),
+      }));
+    } else {
+      await syncQueuedTournament(tournamentId);
+      await useTournamentsStore.getState().syncTournamentsFromServer();
+    }
+    return { ok: true, tournamentId };
+  } catch {
+    return { ok: false, error: 'Não foi possível registrar a ação. Verifique a conexão e tente novamente.' };
+  }
+}
+
 function syncQueuedTournament(tournamentId: string): Promise<void> {
   const activeWorker = tournamentSyncWorkers.get(tournamentId);
   if (activeWorker) return activeWorker;
@@ -1479,19 +1534,22 @@ async function processQueuedTournamentChanges(tournamentId: string): Promise<voi
     const requestVersion = tournamentSyncVersions.get(tournamentId) ?? 0;
     const isDeletePending = state.pendingTournamentDeleteIds.includes(tournamentId);
 
+    let savedTournament: Tournament | undefined;
     try {
       if (isDeletePending) {
         await deleteTournamentFromServer(tournamentId);
       } else {
         const tournament = state.tournaments.find((item) => item.id === tournamentId);
         if (!tournament || !state.pendingTournamentIds.includes(tournamentId)) return;
-        await pushTournamentToServer(tournament);
+        savedTournament = await pushTournamentToServer(tournament);
       }
-    } catch {
+    } catch (error) {
       useTournamentsStore.setState({
         syncError: isDeletePending
           ? 'Não foi possível excluir o campeonato no servidor. A exclusão será reenviada quando a conexão voltar.'
-          : 'Não foi possível enviar as alterações do campeonato ao servidor. Elas serão reenviadas quando a conexão voltar.',
+          : error instanceof Error && !error.message.startsWith('HTTP ')
+            ? `Não foi possível enviar as alterações do campeonato: ${error.message}`
+            : 'Não foi possível enviar as alterações do campeonato ao servidor. Elas serão reenviadas quando a conexão voltar.',
       });
       return;
     }
@@ -1506,6 +1564,21 @@ async function processQueuedTournamentChanges(tournamentId: string): Promise<voi
         (id) => id !== tournamentId
       );
       return {
+        tournaments: savedTournament?.pokemonBanProposals
+          ? current.tournaments.map((tournament) => tournament.id === tournamentId
+              ? {
+                  ...tournament,
+                  regulationSnapshot: savedTournament.regulationSnapshot,
+                  pokemonBanProposals: savedTournament.pokemonBanProposals,
+                  pokemonVoteOverrides: savedTournament.pokemonVoteOverrides,
+                  participants: tournament.participants.map((participant) =>
+                    savedTournament.participants.find((saved) => saved.userId === participant.userId)?.teamStatus === 'pending'
+                      ? { ...participant, teamStatus: 'pending' as const }
+                      : participant
+                  ),
+                }
+              : tournament)
+          : current.tournaments,
         pendingTournamentIds,
         pendingTournamentDeleteIds,
         syncError:

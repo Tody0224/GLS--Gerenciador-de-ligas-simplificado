@@ -5,6 +5,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import {
+  cancelOpenPokemonVotes,
+  castPokemonVote,
+  hasInvalidPokemonVoteTeams,
+  mergeTournamentVotes,
+  proposePokemonVote,
+} from './tournamentPokemonVotes.js';
 
 const { Pool } = pg;
 
@@ -1770,6 +1777,40 @@ app.get('/api/tournaments', async (req, res) => {
   }
 });
 
+app.post('/api/tournaments/:id/pokemon-proposals', async (req, res) => {
+  const { userId, pokemonId, action } = req.body ?? {};
+  if (typeof userId !== 'string' || !userId) {
+    return res.status(400).json({ ok: false, error: 'Participante inválido.' });
+  }
+  try {
+    const result = await updateTournamentAtomically(req.params.id, (tournament) =>
+      proposePokemonVote(tournament, userId, pokemonId, action)
+    );
+    if (!result.ok) return res.status(result.status).json({ ok: false, error: result.error });
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament, userId) });
+  } catch (err) {
+    console.error('Erro ao criar proposta de Pokémon:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao criar proposta de Pokémon.' });
+  }
+});
+
+app.post('/api/tournaments/:id/pokemon-proposals/:proposalId/vote', async (req, res) => {
+  const { userId, choice } = req.body ?? {};
+  if (typeof userId !== 'string' || !userId) {
+    return res.status(400).json({ ok: false, error: 'Participante inválido.' });
+  }
+  try {
+    const result = await updateTournamentAtomically(req.params.id, (tournament) =>
+      castPokemonVote(tournament, userId, req.params.proposalId, choice)
+    );
+    if (!result.ok) return res.status(result.status).json({ ok: false, error: result.error });
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament, userId) });
+  } catch (err) {
+    console.error('Erro ao registrar voto de Pokémon:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao registrar voto de Pokémon.' });
+  }
+});
+
 app.post('/api/tournaments/:id/draft-pick', async (req, res) => {
   const { id } = req.params;
   const { userId, pokemonId } = req.body ?? {};
@@ -1802,9 +1843,11 @@ app.post('/api/tournaments/:id/start-draft', async (req, res) => {
   }
 
   try {
-    const result = await updateTournamentAtomically(id, (tournament) =>
-      startTournamentSnakeDraft(tournament, organizerUserId, eligiblePokemonIds)
-    );
+    const result = await updateTournamentAtomically(id, (tournament) => {
+      const started = startTournamentSnakeDraft(tournament, organizerUserId, eligiblePokemonIds);
+      if (started.ok) cancelOpenPokemonVotes(tournament);
+      return started;
+    });
     if (!result.ok) {
       return res.status(result.status ?? 400).json({
         ok: false,
@@ -1826,9 +1869,11 @@ app.post('/api/tournaments/:id/start-auction', async (req, res) => {
   }
 
   try {
-    const result = await updateTournamentAtomically(id, (tournament) =>
-      startTournamentPokemonAuction(tournament, organizerUserId, eligiblePokemonIds)
-    );
+    const result = await updateTournamentAtomically(id, (tournament) => {
+      const started = startTournamentPokemonAuction(tournament, organizerUserId, eligiblePokemonIds);
+      if (started.ok) cancelOpenPokemonVotes(tournament);
+      return started;
+    });
     if (!result.ok) {
       return res.status(result.status ?? 400).json({
         ok: false,
@@ -1976,10 +2021,17 @@ app.put('/api/tournaments/:id', async (req, res) => {
         ) {
           savedTournament = rows[0].data;
         } else {
-          savedTournament = mergePreservedAuctionLineups(
+          savedTournament = mergeTournamentVotes(mergePreservedAuctionLineups(
             tournament,
             rows.length ? rows[0].data : null
-          );
+          ), rows.length ? rows[0].data : null);
+          if (rows.length && rows[0].data.status === 'inscricoes_abertas' &&
+              savedTournament.status === 'suico_em_andamento' &&
+              hasInvalidPokemonVoteTeams(savedTournament)) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
+            return res.status(409).json({ ok: false, error: 'Há equipes incompatíveis com os Pokémon banidos por votação.' });
+          }
           await client.query(
             `INSERT INTO gls_tournaments (id, data, updated_at)
              VALUES ($1, $2::jsonb, NOW())
@@ -2015,14 +2067,22 @@ app.put('/api/tournaments/:id', async (req, res) => {
         tournament: toPublicTournament(db.tournaments[idx]),
       });
     } else if (idx === -1) {
-      db.tournaments.unshift(tournament);
+      db.tournaments.unshift(mergeTournamentVotes(tournament, null));
     } else {
-      db.tournaments[idx] = mergePreservedAuctionLineups(tournament, db.tournaments[idx]);
+      const merged = mergeTournamentVotes(
+        mergePreservedAuctionLineups(tournament, db.tournaments[idx]),
+        db.tournaments[idx]
+      );
+      if (db.tournaments[idx].status === 'inscricoes_abertas' &&
+          merged.status === 'suico_em_andamento' && hasInvalidPokemonVoteTeams(merged)) {
+        return res.status(409).json({ ok: false, error: 'Há equipes incompatíveis com os Pokémon banidos por votação.' });
+      }
+      db.tournaments[idx] = merged;
     }
     saveLocalDatabase(db);
     return res.json({
       ok: true,
-      tournament: toPublicTournament(idx === -1 ? tournament : db.tournaments[idx]),
+      tournament: toPublicTournament(idx === -1 ? db.tournaments[0] : db.tournaments[idx]),
     });
   } catch (err) {
     console.error('Erro em PUT /api/tournaments:', err);

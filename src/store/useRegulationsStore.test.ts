@@ -105,6 +105,58 @@ afterEach(() => {
 });
 
 describe('regulation synchronization', () => {
+  it('preserves local tournament edits made while a Pokémon proposal is in flight', async () => {
+    useAuthStore.setState({
+      session: { userId: 'player', username: 'Jogador', loggedInAt: '2026-01-01T00:00:00Z' },
+    });
+    const initial = { ...tournament, participants: [makeParticipant('player', 'Jogador')] };
+    useTournamentsStore.setState({ tournaments: [initial] });
+    const proposal = {
+      id: 'proposal', pokemonId: 25, action: 'ban' as const, proposedByUserId: 'player',
+      eligibleUserIds: ['player'], votes: {}, status: 'open' as const, createdAt: initial.createdAt,
+    };
+    let serverTournament = { ...initial, pokemonBanProposals: [proposal] };
+    let resolveProposal!: (response: Response) => void;
+    const pendingProposal = new Promise<Response>((resolve) => { resolveProposal = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return pendingProposal;
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body)) as { tournament: Tournament };
+        serverTournament = { ...body.tournament, pokemonBanProposals: [proposal] };
+        return new Response(JSON.stringify({ ok: true, tournament: serverTournament }));
+      }
+      return new Response(JSON.stringify({ ok: true, tournaments: [serverTournament] }));
+    }));
+
+    const action = useTournamentsStore.getState().proposePokemonBan(initial.id, 25, 'ban');
+    useTournamentsStore.getState().updateTournamentConfig(initial.id, { name: 'Nome atualizado' });
+    resolveProposal(new Response(JSON.stringify({ ok: true, tournament: { ...initial, pokemonBanProposals: [proposal] } })));
+    expect((await action).ok).toBe(true);
+    const current = useTournamentsStore.getState().tournaments[0];
+    expect(current.name).toBe('Nome atualizado');
+    expect(current.pokemonBanProposals?.[0].id).toBe('proposal');
+  });
+
+  it('reflects server-applied bans and pending teams after saving a stale tournament', async () => {
+    const player = makeParticipant('player', 'Jogador');
+    const initial = { ...tournament, participants: [{ ...player, teamStatus: 'submitted' as const }] };
+    const saved = {
+      ...initial,
+      regulationSnapshot: { ...regulation, bannedPokemonIds: [25] },
+      participants: [{ ...player, teamStatus: 'pending' as const }],
+      pokemonBanProposals: [],
+      pokemonVoteOverrides: { 25: 'ban' as const },
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, tournament: saved }))));
+    useTournamentsStore.setState({ tournaments: [initial] });
+    useTournamentsStore.getState().updateTournamentConfig(initial.id, { name: 'Alterado' });
+    await vi.waitFor(() => expect(useTournamentsStore.getState().pendingTournamentIds).toEqual([]));
+    const current = useTournamentsStore.getState().tournaments[0];
+    expect(current.regulationSnapshot.bannedPokemonIds).toEqual([25]);
+    expect(current.participants[0].teamStatus).toBe('pending');
+    expect(current.name).toBe('Alterado');
+  });
+
   it('updates the linked participant regulation without changing an unrelated namesake', () => {
     vi.stubGlobal('crypto', { randomUUID: () => 'participant-copy' });
     useAuthStore.setState({

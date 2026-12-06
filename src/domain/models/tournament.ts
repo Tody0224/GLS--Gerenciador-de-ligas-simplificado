@@ -15,6 +15,18 @@ export type TournamentFormat = 'standard' | 'snake_draft' | 'pokemon_auction';
 export type SnakeDraftStatus = 'not_started' | 'in_progress' | 'completed';
 export type PokemonAuctionStatus = 'not_started' | 'in_progress' | 'completed';
 
+export interface PokemonBanProposal {
+  id: string;
+  pokemonId: number;
+  action: 'ban' | 'unban';
+  proposedByUserId: string;
+  eligibleUserIds: string[];
+  votes: Record<string, 'yes' | 'no'>;
+  status: 'open' | 'approved' | 'rejected' | 'cancelled';
+  createdAt: string;
+  closedAt?: string;
+}
+
 export interface PokemonAuctionBid {
   userId: string;
   amount: number;
@@ -157,6 +169,8 @@ export interface Tournament {
   currentSwissRound: number;
   /** Cópia das regras da regulação, sincronizada quando o organizador a altera */
   regulationSnapshot: Regulation;
+  pokemonBanProposals?: PokemonBanProposal[];
+  pokemonVoteOverrides?: Record<string, 'ban' | 'unban'>;
   participants: TournamentParticipant[];
   matches: TournamentMatch[];
   championUserId: string | null;

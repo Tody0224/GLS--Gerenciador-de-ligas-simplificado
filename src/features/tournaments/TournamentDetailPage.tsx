@@ -24,6 +24,7 @@ import {
   Dices,
   Gavel,
   UserRoundPlus,
+  Vote,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useToastStore } from '../../store/useToastStore';
@@ -51,8 +52,9 @@ import { SnakeDraftPanel } from './components/SnakeDraftPanel';
 import { PokemonAuctionPanel } from './components/PokemonAuctionPanel';
 import { TournamentPhaseTimeline } from './components/TournamentPhaseTimeline';
 import { InviteFriendsPanel } from './components/InviteFriendsPanel';
+import { PokemonBanVotingPanel } from './components/PokemonBanVotingPanel';
 
-type DetailTab = 'draft' | 'auction' | 'swiss' | 'top_cut' | 'participants' | 'friends';
+type DetailTab = 'draft' | 'auction' | 'swiss' | 'top_cut' | 'participants' | 'friends' | 'votes';
 
 export const TournamentDetailPage: React.FC = () => {
   const { tournamentId = '' } = useParams<{ tournamentId: string }>();
@@ -77,6 +79,8 @@ export const TournamentDetailPage: React.FC = () => {
     submitAuctionBid,
     resolveAuctionLot,
     submitMatchPokemonLineup,
+    proposePokemonBan,
+    voteOnPokemonBan,
     leaveTournament,
     startSwissPhase,
     submitSwissMatchResult,
@@ -835,6 +839,18 @@ export const TournamentDetailPage: React.FC = () => {
         </button>
         <button
           type="button"
+          onClick={() => setActiveTab('votes')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+            activeTab === 'votes'
+              ? 'bg-indigo-600 text-white shadow'
+              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+          }`}
+        >
+          <Vote className="w-4 h-4" />
+          <span>Votação de Pokémon</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveTab('friends')}
           className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
             activeTab === 'friends'
@@ -848,6 +864,14 @@ export const TournamentDetailPage: React.FC = () => {
       </div>
 
       <div className="space-y-5">
+      {activeTab === 'votes' && (
+        <PokemonBanVotingPanel
+          tournament={tournament}
+          currentUserId={session?.userId ?? ''}
+          onPropose={(pokemonId, action) => proposePokemonBan(tournament.id, pokemonId, action)}
+          onVote={(proposalId, choice) => voteOnPokemonBan(tournament.id, proposalId, choice)}
+        />
+      )}
       {activeTab === 'friends' && (
         <InviteFriendsPanel
           tournament={tournament}
