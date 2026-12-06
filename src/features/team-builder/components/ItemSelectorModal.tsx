@@ -90,7 +90,7 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[85vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-2xl h-[85vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
@@ -168,7 +168,7 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
           </div>
         </div>
 
-        <div className="min-h-[86px] px-5 py-3 bg-indigo-950/25 border-b border-slate-800 flex items-center gap-3 shrink-0">
+        <div className="h-[96px] px-5 py-3 bg-indigo-950/25 border-b border-slate-800 flex items-center gap-3 shrink-0 overflow-hidden">
           {previewItemName ? (
             <>
               <ItemSprite
@@ -211,7 +211,7 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {isLoading ? (
             <div className="py-12 text-center text-sm text-slate-400">
               Carregando catálogo de itens competitivos...
