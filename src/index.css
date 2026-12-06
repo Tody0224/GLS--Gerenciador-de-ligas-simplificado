@@ -70,9 +70,16 @@
   }
 
   .showdown-team-builder {
+    padding-inline: max(1rem, calc((100% - 80rem) / 2 + 1rem));
     scrollbar-gutter: stable;
     scrollbar-width: thin;
     scrollbar-color: #475569 transparent;
+  }
+
+  @media (min-width: 640px) {
+    .showdown-team-builder {
+      padding-inline: max(1.5rem, calc((100% - 80rem) / 2 + 1.5rem));
+    }
   }
 
   .showdown-team-builder > .showdown-command-bar {
@@ -224,8 +231,12 @@
 
     .showdown-editor-header {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.5fr);
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto;
       align-items: start;
+      gap: 0.5rem;
+      min-height: 11rem;
+      flex-shrink: 0;
       padding: 0.5rem 1rem;
     }
 
@@ -257,6 +268,12 @@
     .showdown-item-panel { grid-area: item; }
     .showdown-moves-panel { grid-area: moves; }
     .showdown-stat-editor { grid-area: stats; }
+  }
+
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .showdown-editor-header {
+      min-height: 12.5rem;
+    }
   }
 
   @media (max-width: 639px) {

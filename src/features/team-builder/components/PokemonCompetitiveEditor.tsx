@@ -257,7 +257,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
   return (
     <div className="showdown-editor rounded-2xl bg-slate-900 border border-indigo-500/50 shadow-xl lg:min-h-full lg:flex lg:flex-col">
       <div className="showdown-editor-header flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div className="flex items-center gap-4 min-w-0">
+        <div className="flex items-center gap-4 min-w-0 lg:h-full lg:min-h-0">
           <div className="flex flex-col items-center gap-1 shrink-0">
             <img
               src={member.shiny && detail.shinyArtworkUrl ? detail.shinyArtworkUrl : detail.artworkUrl}
@@ -280,8 +280,8 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               <span>{detail.shinyArtworkUrl ? 'Shiny' : 'Shiny indisponível'}</span>
             </button>
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:flex lg:flex-col">
+            <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
                 Slot #{slotIndex + 1}
               </span>
@@ -303,8 +303,13 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               </span>
             </div>
             {defensiveMatchups && (
-              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div className="space-y-1 p-2 lg:p-1 rounded-lg bg-rose-950/20 border border-rose-900/40">
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs lg:flex-1 lg:min-h-0">
+                <div
+                  role="region"
+                  aria-label="Fraquezas"
+                  tabIndex={0}
+                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-lg bg-rose-950/20 border border-rose-900/40"
+                >
                   <p className="text-[11px] font-semibold text-rose-300 flex items-center gap-1">
                     <ShieldAlert className="w-3 h-3" />
                     <span>Fraquezas</span>
@@ -322,7 +327,12 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                     )}
                   </div>
                 </div>
-                <div className="space-y-1 p-2 lg:p-1 rounded-lg bg-emerald-950/20 border border-emerald-900/40">
+                <div
+                  role="region"
+                  aria-label="Resistências"
+                  tabIndex={0}
+                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-lg bg-emerald-950/20 border border-emerald-900/40"
+                >
                   <p className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3" />
                     <span>Resistências</span>
@@ -353,55 +363,34 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
           </div>
         </div>
 
-        <div className="showdown-header-controls w-full min-w-0 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="grid flex-1 min-w-[10rem] grid-cols-[minmax(0,1fr)_4.5rem] gap-2">
-              <label className="flex min-w-0 items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
-                <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Apelido</span>
-                <input
-                  type="text"
-                  value={member.nickname ?? ''}
-                  onChange={(e) => onUpdate({ nickname: e.target.value })}
-                  placeholder={detail.name}
-                  className="w-full min-w-0 bg-transparent text-xs text-white focus:outline-none"
-                />
-              </label>
+        <div className="showdown-header-controls w-full min-w-0 flex flex-wrap items-center gap-2">
+          <div className="grid flex-1 min-w-[10rem] max-w-[22rem] grid-cols-[minmax(0,1fr)_4.5rem] gap-2">
+            <label className="flex min-w-0 items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+              <span className="sr-only">Apelido</span>
+              <input
+                type="text"
+                value={member.nickname ?? ''}
+                onChange={(e) => onUpdate({ nickname: e.target.value })}
+                placeholder="Apelido"
+                className="w-full min-w-0 bg-transparent text-xs text-white focus:placeholder-transparent focus:outline-none"
+              />
+            </label>
 
-              <label className="flex min-w-0 items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Nv.</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={member.level}
-                  onChange={(e) =>
-                    onUpdate({
-                      level: Math.max(1, Math.min(100, Number(e.target.value) || 50)),
-                    })
-                  }
-                  className="w-full min-w-0 bg-transparent text-xs font-mono text-white text-right focus:outline-none"
-                />
-              </label>
-            </div>
-            <div className="flex items-center justify-end gap-2 ml-auto">
-              <button
-                type="button"
-                onClick={onRequestReplacePokemon}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Trocar</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onRemove}
-                aria-label="Remover Pokémon do slot"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/70 text-xs font-medium text-rose-200"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <label className="flex min-w-0 items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Nv.</span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={member.level}
+                onChange={(e) =>
+                  onUpdate({
+                    level: Math.max(1, Math.min(100, Number(e.target.value) || 50)),
+                  })
+                }
+                className="w-full min-w-0 bg-transparent text-xs font-mono text-white text-right focus:outline-none"
+              />
+            </label>
           </div>
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">Gênero:</span>
@@ -443,6 +432,25 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             {availableGenders.length === 0 && (
               <span className="text-[10px] text-amber-300">Indisponível</span>
             )}
+          </div>
+          <div className="flex items-center justify-end gap-2 ml-auto">
+            <button
+              type="button"
+              onClick={onRequestReplacePokemon}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Trocar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label="Remover Pokémon do slot"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/70 text-xs font-medium text-rose-200"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       </div>
@@ -524,14 +532,9 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                   alt={member.heldItem}
                   className="w-8 h-8 object-contain bg-slate-950 rounded-md p-0.5 border border-slate-800 shrink-0"
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-white capitalize truncate">
-                    {member.heldItem.replace(/-/g, ' ')}
-                  </p>
-                  <p className="text-[10px] text-slate-400 line-clamp-2 leading-tight">
-                    {itemDetail?.description ?? 'Carregando efeito...'}
-                  </p>
-                </div>
+                <p className="min-w-0 flex-1 text-xs font-bold text-white capitalize truncate">
+                  {member.heldItem.replace(/-/g, ' ')}
+                </p>
               </div>
             ) : (
               <button
@@ -641,7 +644,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
 
           </div>
 
-          <div className="overflow-x-auto space-y-1">
+          <div className="overflow-x-auto space-y-1 lg:flex lg:flex-col lg:flex-1">
             <div className="min-w-[420px] grid grid-cols-[3.5rem_2.75rem_minmax(9rem,1fr)_4.5rem_3rem] gap-1 sm:gap-2 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 px-2 sm:px-3">
               <span>Stat</span>
               <span className="text-right">Base</span>
@@ -661,7 +664,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               return (
                 <div
                   key={stat}
-                  className="min-w-[420px] grid grid-cols-[3.5rem_2.75rem_minmax(9rem,1fr)_4.5rem_3rem] items-center gap-1 sm:gap-2 bg-slate-900/90 px-2 sm:px-3 py-2 rounded-lg border border-slate-800/80"
+                  className="min-w-[420px] grid grid-cols-[3.5rem_2.75rem_minmax(9rem,1fr)_4.5rem_3rem] items-center gap-1 sm:gap-2 bg-slate-900/90 px-2 sm:px-3 py-2 rounded-lg border border-slate-800/80 lg:flex-1"
                 >
                   <div className="flex items-center gap-1">
                     <span className={`w-1.5 h-1.5 rounded-full ${STAT_BAR_COLORS[stat]} shrink-0`} />

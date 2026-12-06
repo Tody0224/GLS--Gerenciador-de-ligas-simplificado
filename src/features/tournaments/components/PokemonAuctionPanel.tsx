@@ -5,6 +5,9 @@ import { AsyncStateNotice } from '../../../components/feedback/AsyncStateNotice'
 import { Tournament } from '../../../domain/models/tournament';
 import { fetchAllPokemonIndex } from '../../../services/pokeapi/endpoints';
 import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
+import { PokemonStatSort, sortPokemonByStats } from '../../../domain/calculators/pokemonStatSort';
+import { PokemonStatSortSelect } from '../../../components/pokemon/PokemonStatSortSelect';
+import { usePokemonBaseStats } from '../../../hooks/usePokemonBaseStats';
 
 interface AuctionActionResult {
   ok: boolean;
@@ -32,6 +35,7 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
 }) => {
   const auction = tournament.pokemonAuction;
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [selectedPokemonId, setSelectedPokemonId] = useState<number | null>(null);
   const [openingBid, setOpeningBid] = useState(1);
   const [bidAmount, setBidAmount] = useState(0);
@@ -81,7 +85,7 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
         isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot)
     );
   }, [auction, pokemonIndex, tournament.regulationSnapshot]);
-  const searchResults = useMemo(() => {
+  const matchingPokemon = useMemo(() => {
     const normalized = search.trim().toLowerCase().replace(/\s+/g, '-');
     return availablePokemon
       .filter(
@@ -89,9 +93,13 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
           !normalized ||
           pokemon.name.toLowerCase().includes(normalized) ||
           String(pokemon.id) === normalized
-      )
-      .slice(0, 60);
+      );
   }, [availablePokemon, search]);
+  const { statsById, isLoading: isLoadingStats, isError: isStatsError, refetch: refetchStats } =
+    usePokemonBaseStats(matchingPokemon, sortBy !== 'default' && auction?.status === 'in_progress');
+  const searchResults = useMemo(() => (
+    statsById ? sortPokemonByStats(matchingPokemon, (pokemon) => pokemon.id, statsById, sortBy) : matchingPokemon
+  ).slice(0, 60), [matchingPokemon, statsById, sortBy]);
   const remainingSeconds = activeLot
     ? Math.max(0, Math.ceil((Date.parse(activeLot.closesAt) - now) / 1000))
     : 0;
@@ -373,6 +381,12 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-sm text-white"
                   />
                 </div>
+                <PokemonStatSortSelect value={sortBy} onChange={setSortBy} />
+                {isStatsError ? (
+                  <AsyncStateNotice state="error" message="Não foi possível carregar os atributos base dos Pokémon." onRetry={() => void refetchStats()} />
+                ) : isLoadingStats ? (
+                  <AsyncStateNotice state="loading" message="Carregando atributos base para ordenar..." />
+                ) : (
                 <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
                   {searchResults.map((pokemon) => (
                     <button
@@ -390,6 +404,7 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
                     </button>
                   ))}
                 </div>
+                )}
                 <form onSubmit={submitNomination} className="flex flex-wrap items-end gap-2">
                   <label className="min-w-36 flex-1 space-y-1">
                     <span className="block text-xs font-semibold text-slate-300">Lance inicial</span>

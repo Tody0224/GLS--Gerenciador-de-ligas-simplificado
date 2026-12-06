@@ -8,10 +8,10 @@ export const NATIONAL_DEX_VERSION_GROUP = 'national-dex-latest';
 export const CHAMPIONS_VERSION_GROUP = 'champions';
 export const CHAMPIONS_FALLBACK_VERSION_GROUP = 'scarlet-violet';
 
-// Ordem dos jogos de referência da Pokédex Nacional (do mais recente para o mais antigo)
+// Ordem dos jogos de referência da Pokédex Nacional, excluindo Legends.
 export const MAINLINE_VERSION_PRIORITY: string[] = [
+  CHAMPIONS_VERSION_GROUP,
   'scarlet-violet',
-  'legends-arceus',
   'brilliant-diamond-shining-pearl',
   'sword-shield',
   'ultra-sun-ultra-moon',
@@ -72,7 +72,7 @@ export function normalizeVersionGroup(versionGroup: string): string {
 
 /**
  * Resolve o versionGroup mais recente em que um Pokémon possui golpes cadastrados,
- * seguindo a prioridade cronológica dos jogos principais.
+ * seguindo a prioridade dos jogos elegíveis.
  */
 export function resolveLatestMainlineVersionGroup(
   availableVersionGroups: Iterable<string>

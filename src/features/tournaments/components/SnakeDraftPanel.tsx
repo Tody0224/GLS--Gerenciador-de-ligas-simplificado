@@ -6,6 +6,9 @@ import { getSnakeDraftPriority } from '../../../domain/calculators/snakeDraft';
 import { Tournament } from '../../../domain/models/tournament';
 import { fetchAllPokemonIndex } from '../../../services/pokeapi/endpoints';
 import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
+import { PokemonStatSort, sortPokemonByStats } from '../../../domain/calculators/pokemonStatSort';
+import { PokemonStatSortSelect } from '../../../components/pokemon/PokemonStatSortSelect';
+import { usePokemonBaseStats } from '../../../hooks/usePokemonBaseStats';
 
 interface SnakeDraftPanelProps {
   tournament: Tournament;
@@ -25,6 +28,7 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
   onSubmitPick,
 }) => {
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [selectedPokemonId, setSelectedPokemonId] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -65,12 +69,16 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
         isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot)
     );
   }, [draft, pokemonIndex, regulationPokemon, tournament.regulationSnapshot]);
-  const searchResults = useMemo(() => {
+  const matchingPokemon = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase().replace(/\s+/g, '-');
     return availablePokemon
-      .filter((pokemon) => !normalizedSearch || pokemon.name.includes(normalizedSearch))
-      .slice(0, 12);
+      .filter((pokemon) => !normalizedSearch || pokemon.name.includes(normalizedSearch));
   }, [availablePokemon, search]);
+  const { statsById, isLoading: isLoadingStats, isError: isStatsError, refetch: refetchStats } =
+    usePokemonBaseStats(matchingPokemon, sortBy !== 'default' && draft?.status === 'in_progress');
+  const searchResults = useMemo(() => (
+    statsById ? sortPokemonByStats(matchingPokemon, (pokemon) => pokemon.id, statsById, sortBy) : matchingPokemon
+  ).slice(0, 12), [matchingPokemon, statsById, sortBy]);
 
   if (!draft || tournament.format !== 'snake_draft') return null;
 
@@ -290,7 +298,13 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
                 />
               </label>
 
-              {searchResults.length > 0 ? (
+              <PokemonStatSortSelect value={sortBy} onChange={setSortBy} />
+
+              {isStatsError ? (
+                <AsyncStateNotice state="error" message="Não foi possível carregar os atributos base dos Pokémon." onRetry={() => void refetchStats()} />
+              ) : isLoadingStats ? (
+                <AsyncStateNotice state="loading" message="Carregando atributos base para ordenar..." />
+              ) : searchResults.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                   {searchResults.map((pokemon) => (
                     <button

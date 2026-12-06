@@ -134,12 +134,12 @@ export function validateTeamAgainstRegulation(
       }
 
       const hasVersionLearnset = detail.moves.some(
-        (m) => m.versionGroup === effectiveVersionGroup
+        (m) => normalizeVersionGroup(m.versionGroup) === effectiveVersionGroup
       );
       if (hasVersionLearnset) {
         for (const moveName of filledMoves) {
           const isValidForVersion = detail.moves.some(
-            (m) => m.moveName === moveName && m.versionGroup === effectiveVersionGroup
+            (m) => m.moveName === moveName && normalizeVersionGroup(m.versionGroup) === effectiveVersionGroup
           );
           if (!isValidForVersion) {
             issues.push({

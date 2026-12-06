@@ -35,6 +35,8 @@ import {
   getOfficialSpriteUrl,
 } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
+import { PokemonStatSortSelect } from '../../../components/pokemon/PokemonStatSortSelect';
+import { PokemonStatSort, sortPokemonByStats } from '../../../domain/calculators/pokemonStatSort';
 
 interface SpeedComparisonViewProps {
   teams: CompetitiveTeam[];
@@ -88,6 +90,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [reverseOrder, setReverseOrder] = useState(false);
+  const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [focusedSlotIndex, setFocusedSlotIndex] = useState<number | 'all'>('all');
 
   // Modificadores de batalha em tempo real (Tailwind, Choice Scarf, Trick Room, Paralisia)
@@ -186,6 +189,13 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
     }
     return map;
   }, [memberDetails]);
+
+  const statsById = useMemo(() => {
+    const stats = new Map<number, PokemonDetail['baseStats']>();
+    for (const [id, detail] of detailsById) stats.set(id, detail.baseStats);
+    for (const [id, detail] of memberDetailsById) stats.set(id, detail.baseStats);
+    return stats;
+  }, [detailsById, memberDetailsById]);
 
   const benchmarkMeta = useMemo(
     () =>
@@ -419,12 +429,15 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
       return true;
     });
 
+    if (sortBy !== 'default') {
+      return sortPokemonByStats(filtered, (entry) => entry.pokemonId, statsById, sortBy);
+    }
     if (reverseOrder) {
       filtered = [...filtered].reverse();
     }
 
     return filtered;
-  }, [fullLadder, userTeamEntries, scope, typeFilter, searchTerm, reverseOrder]);
+  }, [fullLadder, scope, typeFilter, searchTerm, reverseOrder, sortBy, statsById]);
 
   const maxSpeedInLadder = useMemo(() => {
     if (fullLadder.length === 0) return 250;
@@ -498,7 +511,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
 
             <button
               type="button"
-              onClick={() => setReverseOrder((prev) => !prev)}
+              onClick={() => { setSortBy('default'); setReverseOrder((prev) => !prev); }}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors"
             >
               <ArrowUpDown className="w-3.5 h-3.5 text-indigo-400" />
@@ -896,6 +909,9 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                 </option>
               ))}
             </select>
+            <div className="w-full sm:w-56">
+              <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Velocidade de batalha" />
+            </div>
           </div>
         </div>
 

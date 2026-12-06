@@ -62,13 +62,13 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
 
   const nationalDexLatestMoveNames = useMemo(() => {
     if (!latestMainlineVersionGroup) return [];
-    const filtered = learnableMoves.filter((m) => m.versionGroup === latestMainlineVersionGroup);
+    const filtered = learnableMoves.filter((m) => normalizeVersionGroup(m.versionGroup) === latestMainlineVersionGroup);
     return Array.from(new Set(filtered.map((m) => m.moveName))).sort();
   }, [learnableMoves, latestMainlineVersionGroup]);
 
   const directVersionMoveNames = useMemo(() => {
     if (versionGroup === NATIONAL_DEX_VERSION_GROUP) return [];
-    const filtered = learnableMoves.filter((m) => m.versionGroup === normalizeVersionGroup(versionGroup));
+    const filtered = learnableMoves.filter((m) => normalizeVersionGroup(m.versionGroup) === normalizeVersionGroup(versionGroup));
     return Array.from(new Set(filtered.map((m) => m.moveName))).sort();
   }, [learnableMoves, versionGroup]);
 
@@ -88,10 +88,12 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
     if (includeAllGames) {
       return { activeMoveNames: [], fallbackMode: 'unavailable' as const };
     }
-    if (versionGroup === NATIONAL_DEX_VERSION_GROUP && nationalDexLatestMoveNames.length > 0) {
+    if (versionGroup === NATIONAL_DEX_VERSION_GROUP) {
       return {
         activeMoveNames: nationalDexLatestMoveNames,
-        fallbackMode: 'national_dex_latest' as const,
+        fallbackMode: nationalDexLatestMoveNames.length > 0
+          ? 'national_dex_latest' as const
+          : 'national_dex_unavailable' as const,
       };
     }
     if (directVersionMoveNames.length > 0) {
@@ -216,9 +218,15 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
           <div className="px-6 py-2.5 bg-emerald-950/50 border-b border-emerald-800/60 text-xs text-emerald-200 flex items-center gap-2">
             <Info className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
-              <strong>Pokédex Nacional (lista de golpes mais recente):</strong> carregada a partir do jogo principal mais recente em que este Pokémon apareceu (
+              <strong>Pokédex Nacional (lista de golpes mais recente):</strong> carregada a partir do jogo elegível mais recente com golpes cadastrados para este Pokémon (
               <strong>{getVersionLabel(latestMainlineVersionGroup)}</strong>).
             </span>
+          </div>
+        )}
+
+        {fallbackMode === 'national_dex_unavailable' && (
+          <div className="px-6 py-2.5 bg-amber-950/50 border-b border-amber-800/60 text-xs text-amber-200">
+            Nenhuma lista de golpes de um jogo elegível está disponível para este Pokémon na PokéAPI.
           </div>
         )}
 

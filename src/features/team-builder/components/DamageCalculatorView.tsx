@@ -54,6 +54,10 @@ import {
   getOfficialSpriteUrl,
 } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
+import { PokemonStatSortSelect } from '../../../components/pokemon/PokemonStatSortSelect';
+import { AsyncStateNotice } from '../../../components/feedback/AsyncStateNotice';
+import { PokemonStatSort, sortPokemonByStats } from '../../../domain/calculators/pokemonStatSort';
+import { usePokemonBaseStats } from '../../../hooks/usePokemonBaseStats';
 import { useToastStore } from '../../../store/useToastStore';
 
 interface DamageCalculatorViewProps {
@@ -208,6 +212,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     null,
   ]);
   const [opponentSearch, setOpponentSearch] = useState('');
+  const [opponentSort, setOpponentSort] = useState<PokemonStatSort>('default');
 
   // Condições de campo
   const [field, setField] = useState<DamageFieldConditions>({
@@ -297,14 +302,14 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
       const latestVg = resolveLatestMainlineVersionGroup(rawMoves.map((m) => m.versionGroup));
       if (latestVg) {
         const filtered = Array.from(
-          new Set(rawMoves.filter((m) => m.versionGroup === latestVg).map((m) => m.moveName))
+          new Set(rawMoves.filter((m) => normalizeVersionGroup(m.versionGroup) === latestVg).map((m) => m.moveName))
         ).sort();
         if (filtered.length > 0) return filtered;
       }
       return [];
     } else {
       const direct = Array.from(
-        new Set(rawMoves.filter((m) => m.versionGroup === normalizeVersionGroup(versionGroup)).map((m) => m.moveName))
+        new Set(rawMoves.filter((m) => normalizeVersionGroup(m.versionGroup) === normalizeVersionGroup(versionGroup)).map((m) => m.moveName))
       ).sort();
       if (direct.length > 0) return direct;
 
@@ -353,18 +358,24 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
     ]);
   }, [opponentPokemonDetail?.id, opponentLearnableMoves]);
 
-  const filteredDropdownPokemon = useMemo(() => {
+  const matchingDropdownPokemon = useMemo(() => {
     const q = opponentSearch.trim().toLowerCase();
-    if (!q) return allowedRegulationPokemon.slice(0, 60);
+    if (!q) return allowedRegulationPokemon;
     return allowedRegulationPokemon
       .filter(
         (p) =>
           p.name.toLowerCase().includes(q) ||
           formatPokeApiSlugToShowdown(p.name).toLowerCase().includes(q) ||
           String(p.id) === q
-      )
-      .slice(0, 60);
+      );
   }, [allowedRegulationPokemon, opponentSearch]);
+  const { statsById: opponentStats, isLoading: isLoadingOpponentStats, isError: isOpponentStatsError, refetch: refetchOpponentStats } =
+    usePokemonBaseStats(matchingDropdownPokemon, isOpponentDropdownOpen && opponentSort !== 'default');
+  const filteredDropdownPokemon = useMemo(() => (
+    opponentStats
+      ? sortPokemonByStats(matchingDropdownPokemon, (pokemon) => pokemon.id, opponentStats, opponentSort)
+      : matchingDropdownPokemon
+  ).slice(0, 60), [matchingDropdownPokemon, opponentStats, opponentSort]);
 
   const filteredMoveSuggestions = useMemo(() => {
     const q = customMoveInput.trim().toLowerCase().replace(/\s+/g, '-');
@@ -1281,10 +1292,17 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       </button>
                     )}
                   </div>
+                  <div className="mt-2">
+                    <PokemonStatSortSelect value={opponentSort} onChange={setOpponentSort} defaultLabel="Pokédex (#)" />
+                  </div>
                 </div>
 
                 <div className="max-h-60 overflow-y-auto divide-y divide-slate-900">
-                  {filteredDropdownPokemon.length === 0 ? (
+                  {isOpponentStatsError ? (
+                    <AsyncStateNotice state="error" message="Não foi possível carregar os atributos base dos Pokémon." onRetry={() => void refetchOpponentStats()} />
+                  ) : isLoadingOpponentStats ? (
+                    <AsyncStateNotice state="loading" message="Carregando atributos base para ordenar..." />
+                  ) : filteredDropdownPokemon.length === 0 ? (
                     <div className="px-3 py-4 text-center text-xs text-slate-400">
                       Nenhum Pokémon permitido nesta regulation corresponde a "{opponentSearch}".
                     </div>

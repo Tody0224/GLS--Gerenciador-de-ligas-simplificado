@@ -62,8 +62,9 @@ import { ImportPokePasteModal } from './components/ImportPokePasteModal';
 import { TeamCoverageAndSynergyView } from './components/TeamCoverageAndSynergyView';
 import { DamageCalculatorView } from './components/DamageCalculatorView';
 import { exportTeamToPokePaste } from '../../domain/serializers/pokepasteSerializer';
-
-type CatalogSortMode = 'pokedex' | 'speed-desc' | 'speed-asc' | 'bst-desc';
+import { PokemonStatSort, sortPokemonByStats } from '../../domain/calculators/pokemonStatSort';
+import { PokemonStatSortSelect } from '../../components/pokemon/PokemonStatSortSelect';
+import { usePokemonBaseStats } from '../../hooks/usePokemonBaseStats';
 
 export const TeamBuilderPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
@@ -104,7 +105,7 @@ export const TeamBuilderPage: React.FC = () => {
   const [moveInput, setMoveInput] = useState('');
   const [selectedMoveFilters, setSelectedMoveFilters] = useState<string[]>([]);
 
-  const [sortBy, setSortBy] = useState<CatalogSortMode>('pokedex');
+  const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [speedTierFilter, setSpeedTierFilter] = useState<SpeedTierId | 'all'>('all');
   const [minBaseSpeed, setMinBaseSpeed] = useState<string>('');
   const [maxBaseSpeed, setMaxBaseSpeed] = useState<string>('');
@@ -348,7 +349,7 @@ export const TeamBuilderPage: React.FC = () => {
   }, [maxBaseSpeed]);
 
   const needsCatalogStats =
-    sortBy !== 'pokedex' ||
+    sortBy !== 'default' ||
     speedTierFilter !== 'all' ||
     parsedMinSpeed !== null ||
     parsedMaxSpeed !== null;
@@ -400,31 +401,13 @@ export const TeamBuilderPage: React.FC = () => {
     searchTerm,
   ]);
 
-  const catalogDetailQueries = useQueries({
-    queries: needsCatalogStats
-      ? baseFilteredPokemon.map((p) => ({
-          queryKey: ['pokemon-detail', p.id],
-          queryFn: () => fetchPokemonDetail(p.id),
-          staleTime: 1000 * 60 * 30,
-        }))
-      : [],
-  });
-
-  const catalogDetailsMap = useMemo(() => {
-    const map = new Map<number, PokemonDetail>();
-    if (!needsCatalogStats) return map;
-    catalogDetailQueries.forEach((q) => {
-      if (q.data) {
-        map.set(q.data.id, q.data);
-      }
-    });
-    return map;
-  }, [needsCatalogStats, catalogDetailQueries]);
-
-  const isLoadingCatalogStats =
-    needsCatalogStats && catalogDetailQueries.some((q) => q.isLoading);
-  const isCatalogStatsError =
-    needsCatalogStats && catalogDetailQueries.some((q) => q.isError);
+  const {
+    statsById: catalogStats,
+    isLoading: isLoadingCatalogStats,
+    isError: isCatalogStatsError,
+    refetch: refetchCatalogStats,
+  } = usePokemonBaseStats(baseFilteredPokemon, needsCatalogStats && !isLoadingPokemon &&
+    !isLoadingType1 && !isLoadingType2 && !isLoadingAbility && !isLoadingMoves);
   const hasSearchError =
     isPokemonIndexError ||
     isAbilitiesIndexError ||
@@ -446,9 +429,7 @@ export const TeamBuilderPage: React.FC = () => {
     moveQueries.forEach((query) => {
       if (query.isError) refetches.push(query.refetch());
     });
-    catalogDetailQueries.forEach((query) => {
-      if (query.isError) refetches.push(query.refetch());
-    });
+    if (isCatalogStatsError) refetches.push(refetchCatalogStats());
     await Promise.allSettled(refetches);
   };
 
@@ -461,9 +442,9 @@ export const TeamBuilderPage: React.FC = () => {
       parsedMaxSpeed !== null
     ) {
       list = list.filter((p) => {
-        const detail = catalogDetailsMap.get(p.id);
-        if (!detail) return false;
-        const baseSpe = detail.baseStats.speed;
+        const stats = catalogStats?.get(p.id);
+        if (!stats) return false;
+        const baseSpe = stats.speed;
         if (speedTierFilter !== 'all' && getBaseSpeedTier(baseSpe).id !== speedTierFilter) {
           return false;
         }
@@ -473,33 +454,10 @@ export const TeamBuilderPage: React.FC = () => {
       });
     }
 
-    if (sortBy === 'pokedex') {
-      return list;
-    }
-
-    return [...list].sort((a, b) => {
-      const detA = catalogDetailsMap.get(a.id);
-      const detB = catalogDetailsMap.get(b.id);
-      if (!detA && !detB) return a.id - b.id;
-      if (!detA) return 1;
-      if (!detB) return -1;
-
-      if (sortBy === 'speed-desc') {
-        const diff = detB.baseStats.speed - detA.baseStats.speed;
-        return diff !== 0 ? diff : a.id - b.id;
-      }
-      if (sortBy === 'speed-asc') {
-        const diff = detA.baseStats.speed - detB.baseStats.speed;
-        return diff !== 0 ? diff : a.id - b.id;
-      }
-      const bstA = Object.values(detA.baseStats).reduce((s, v) => s + v, 0);
-      const bstB = Object.values(detB.baseStats).reduce((s, v) => s + v, 0);
-      const diff = bstB - bstA;
-      return diff !== 0 ? diff : a.id - b.id;
-    });
+    return catalogStats ? sortPokemonByStats(list, (pokemon) => pokemon.id, catalogStats, sortBy) : list;
   }, [
     baseFilteredPokemon,
-    catalogDetailsMap,
+    catalogStats,
     speedTierFilter,
     parsedMinSpeed,
     parsedMaxSpeed,
@@ -583,7 +541,7 @@ export const TeamBuilderPage: React.FC = () => {
     setAbilityFilter('');
     setMoveInput('');
     setSelectedMoveFilters([]);
-    setSortBy('pokedex');
+    setSortBy('default');
     setSpeedTierFilter('all');
     setMinBaseSpeed('');
     setMaxBaseSpeed('');
@@ -603,7 +561,7 @@ export const TeamBuilderPage: React.FC = () => {
       secondaryType ||
       abilityFilter ||
       selectedMoveFilters.length > 0 ||
-      sortBy !== 'pokedex' ||
+      sortBy !== 'default' ||
       speedTierFilter !== 'all' ||
       minBaseSpeed.trim() !== '' ||
       maxBaseSpeed.trim() !== ''
@@ -641,7 +599,7 @@ export const TeamBuilderPage: React.FC = () => {
 
   if (!activeTeam) {
     return (
-      <div className="space-y-6">
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 space-y-6">
         {targetTournament && (
           <div className="rounded-2xl bg-indigo-950/40 border border-indigo-500/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs text-indigo-100">
@@ -742,7 +700,7 @@ export const TeamBuilderPage: React.FC = () => {
   const targetSlotIndex = selectedSlot;
 
   return (
-    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto pr-2">
+    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto">
       {targetTournament && (
         <div className="shrink-0 rounded-xl bg-indigo-950/40 border border-indigo-500/50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-indigo-100">
@@ -1033,15 +991,22 @@ export const TeamBuilderPage: React.FC = () => {
         </div>
       ) : (
         <div className="shrink-0 space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(190px,22%)_minmax(0,1fr)] lg:min-h-[37rem] items-stretch gap-2">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(190px,22%)_minmax(0,1fr)] lg:min-h-[33rem] items-stretch gap-2">
             <TeamPokemonTabs
               members={activeTeam.members}
               activeSlot={selectedSlot}
               regulation={currentRegulation}
-              onSelectSlot={setSelectedSlot}
+              onSelectSlot={(idx) => {
+                setSelectedSlot(idx);
+                if (!activeTeam.members[idx]) {
+                  window.setTimeout(() => {
+                    catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 0);
+                }
+              }}
               onRemoveSlot={(idx) => setTeamSlotMember(activeTeam.id, idx, null)}
             />
-            <div className="min-w-0">
+            <div className="min-w-0 lg:min-h-0">
               {selectedMember ? (
                 <div className="pt-2 lg:pt-0 lg:h-full">
                   <PokemonCompetitiveEditor
@@ -1203,16 +1168,7 @@ export const TeamBuilderPage: React.FC = () => {
               <ArrowUpDown className="w-3.5 h-3.5 text-indigo-400" />
               <span>Ordenar Catálogo</span>
             </label>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as CatalogSortMode)}
-              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
-            >
-              <option value="pokedex">Pokédex (#)</option>
-              <option value="speed-desc">Velocidade: Maior → Menor</option>
-              <option value="speed-asc">Velocidade: Menor → Maior</option>
-              <option value="bst-desc">Total de atributos: Maior → Menor</option>
-            </select>
+            <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Pokédex (#)" includeBst />
           </div>
 
           <div className="space-y-1">

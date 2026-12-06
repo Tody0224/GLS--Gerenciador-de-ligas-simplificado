@@ -24,8 +24,9 @@ Depois do draft ou do leilão, o organizador inicia a fase Suíça assim que tod
 
 ## Team Builder e regulações de campeonatos
 
+- As pesquisas de Pokémon permitem ordenar pelos seis atributos base, em ordem crescente ou decrescente. A ordenação considera todos os resultados filtrados antes da paginação e carrega os atributos quando necessário.
 - O gênero disponível depende da espécie e da forma; a importação e a exportação usam os marcadores `(M)` e `(F)` do Pokémon Showdown.
-- Na Pokédex Nacional, o jogo de referência é o grupo principal mais recente disponível na PokéAPI, desconsiderando Legends: Z-A. A lista inclui tutor, lembrança e golpes de pré-evoluções. A disponibilidade individual não garante a legalidade de todas as combinações de golpes.
+- Na Pokédex Nacional, o jogo de referência é o jogo elegível mais recente com golpes cadastrados para o Pokémon na PokéAPI. Champions tem prioridade quando há dados disponíveis; Legends: Z-A e Legends: Arceus são desconsiderados. A lista inclui tutor, lembrança e golpes de pré-evoluções. A disponibilidade individual não garante a legalidade de todas as combinações de golpes.
 - Regulações importadas de campeonatos ficam vinculadas ao snapshot e são atualizadas com os bans recebidos do campeonato. Para editar uma versão independente, duplique a regulação.
 
 ## Como rodar localmente

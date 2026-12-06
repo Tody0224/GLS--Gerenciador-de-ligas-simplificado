@@ -18,6 +18,10 @@ import {
 import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
 import { useRegulationsStore } from '../../../store/useRegulationsStore';
 import { PokemonDetailModal } from '../../../components/pokemon/PokemonDetailModal';
+import { PokemonStatSortSelect } from '../../../components/pokemon/PokemonStatSortSelect';
+import { AsyncStateNotice } from '../../../components/feedback/AsyncStateNotice';
+import { PokemonStatSort, sortPokemonByStats } from '../../../domain/calculators/pokemonStatSort';
+import { usePokemonBaseStats } from '../../../hooks/usePokemonBaseStats';
 
 interface RegulationPokemonManagerProps {
   regulation: Regulation;
@@ -33,6 +37,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState('');
   const [statusFilter, setStatusFilter] = useState<CatalogFilter>('all');
+  const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [visibleLimit, setVisibleLimit] = useState(36);
   const [detailPokemonId, setDetailPokemonId] = useState<number | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -75,7 +80,13 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
     });
   }, [allPokemon, searchTerm, typeIdSet, statusFilter, regulation]);
 
-  const displayedCatalog = filteredCatalog.slice(0, visibleLimit);
+  const { statsById, isLoading: isLoadingStats, isError: isStatsError, refetch: refetchStats } =
+    usePokemonBaseStats(filteredCatalog, sortBy !== 'default' && !isLoadingIndex && !isLoadingType);
+  const orderedCatalog = useMemo(
+    () => statsById ? sortPokemonByStats(filteredCatalog, (pokemon) => pokemon.id, statsById, sortBy) : filteredCatalog,
+    [filteredCatalog, statsById, sortBy]
+  );
+  const displayedCatalog = orderedCatalog.slice(0, visibleLimit);
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
@@ -83,6 +94,8 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
       !sentinel ||
       isLoadingIndex ||
       isLoadingType ||
+      isLoadingStats ||
+      isStatsError ||
       displayedCatalog.length >= filteredCatalog.length
     ) {
       return;
@@ -103,6 +116,8 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
     filteredCatalog.length,
     isLoadingIndex,
     isLoadingType,
+    isLoadingStats,
+    isStatsError,
   ]);
 
   const markedPokemonList = useMemo(
@@ -254,10 +269,19 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                 <option value="banned">Apenas Banidos</option>
               </select>
             </div>
+            <div className="w-full sm:w-56">
+              <PokemonStatSortSelect
+                value={sortBy}
+                onChange={(value) => { setSortBy(value); setVisibleLimit(36); }}
+                defaultLabel="Pokédex (#)"
+              />
+            </div>
           </div>
         </div>
 
-        {isLoadingIndex || isLoadingType ? (
+        {isStatsError ? (
+          <AsyncStateNotice state="error" message="Não foi possível carregar os atributos base dos Pokémon." onRetry={() => void refetchStats()} />
+        ) : isLoadingIndex || isLoadingType || isLoadingStats ? (
           <div className="py-12 text-center text-sm text-slate-400">
             Carregando catálogo de Pokémon...
           </div>

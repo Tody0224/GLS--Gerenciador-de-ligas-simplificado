@@ -27,6 +27,9 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { LoadingSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { AsyncStateNotice } from '../../components/feedback/AsyncStateNotice';
 import { PokemonDetailModal } from '../../components/pokemon/PokemonDetailModal';
+import { PokemonStatSortSelect } from '../../components/pokemon/PokemonStatSortSelect';
+import { PokemonStatSort, sortPokemonByStats } from '../../domain/calculators/pokemonStatSort';
+import { usePokemonBaseStats } from '../../hooks/usePokemonBaseStats';
 
 export const PokedexPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
@@ -41,6 +44,7 @@ export const PokedexPage: React.FC = () => {
     userRegulations.find((r) => r.id === activeRegulationId) ?? userRegulations[0] ?? null;
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [primaryType, setPrimaryType] = useState('');
   const [secondaryType, setSecondaryType] = useState('');
   const [abilityFilter, setAbilityFilter] = useState('');
@@ -168,6 +172,7 @@ export const PokedexPage: React.FC = () => {
     if (isPrimaryTypeError) refetches.push(refetchPrimaryType());
     if (isSecondaryTypeError) refetches.push(refetchSecondaryType());
     if (isAbilityFilterError) refetches.push(refetchAbilityFilter());
+    if (isStatsError) refetches.push(refetchStats());
     moveQueries.forEach((query) => {
       if (query.isError) refetches.push(query.refetch());
     });
@@ -202,6 +207,7 @@ export const PokedexPage: React.FC = () => {
     setAbilityFilter('');
     setMoveInput('');
     setSelectedMoveFilters([]);
+    setSortBy('default');
   };
 
   useEffect(() => {
@@ -213,6 +219,7 @@ export const PokedexPage: React.FC = () => {
     normalizedAbility,
     selectedMoveFilters,
     referenceVersionGroup,
+    sortBy,
   ]);
 
   const filteredPokemon = useMemo(() => {
@@ -242,14 +249,22 @@ export const PokedexPage: React.FC = () => {
     searchTerm,
   ]);
 
-  const displayedPokemon = filteredPokemon.slice(0, visibleLimit);
+  const { statsById, isLoading: isLoadingStats, isError: isStatsError, refetch: refetchStats } =
+    usePokemonBaseStats(filteredPokemon, sortBy !== 'default' && !isLoadingIndex &&
+      !isLoadingType1 && !isLoadingType2 && !isLoadingAbility && !isLoadingMoves);
+  const orderedPokemon = useMemo(
+    () => statsById ? sortPokemonByStats(filteredPokemon, (pokemon) => pokemon.id, statsById, sortBy) : filteredPokemon,
+    [filteredPokemon, statsById, sortBy]
+  );
+  const displayedPokemon = orderedPokemon.slice(0, visibleLimit);
 
   const isFiltering =
     isLoadingIndex ||
     isLoadingType1 ||
     isLoadingType2 ||
     isLoadingAbility ||
-    isLoadingMoves;
+    isLoadingMoves ||
+    isLoadingStats;
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
@@ -278,7 +293,8 @@ export const PokedexPage: React.FC = () => {
       primaryType ||
       secondaryType ||
       abilityFilter ||
-      selectedMoveFilters.length > 0
+      selectedMoveFilters.length > 0 ||
+      sortBy !== 'default'
   );
 
   return (
@@ -427,6 +443,10 @@ export const PokedexPage: React.FC = () => {
           </div>
         </div>
 
+        <div className="max-w-xs">
+          <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Pokédex (#)" />
+        </div>
+
         {selectedMoveFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <span className="inline-flex items-center gap-1 text-xs text-slate-400">
@@ -453,7 +473,7 @@ export const PokedexPage: React.FC = () => {
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
-      {hasSearchError ? (
+      {hasSearchError || isStatsError ? (
         <AsyncStateNotice
           state="error"
           message="Não foi possível carregar os dados da pesquisa na PokéAPI. Confira a conexão e tente novamente."

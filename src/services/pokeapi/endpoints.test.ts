@@ -8,6 +8,7 @@ import { fetchPokeApi } from './client';
 import { resolveLatestMainlineVersionGroup } from '../../domain/constants/versionGroups';
 import {
   fetchPokemonDetail,
+  fetchPokemonBaseStats,
   fetchPokemonIdsByAbility,
   fetchPokemonIdsByMove,
 } from './endpoints';
@@ -76,6 +77,19 @@ afterEach(() => {
 });
 
 describe('PokéAPI learnset and filters', () => {
+  it('carrega os seis atributos base e rejeita dados incompletos', async () => {
+    const names = ['hp', 'attack', 'defense', 'special-attack', 'special-defense', 'speed'];
+    const raw = {
+      stats: names.map((name, index) => ({ stat: { name }, base_stat: (index + 1) * 10 })),
+    };
+    mockApi({ '/pokemon/208': raw });
+    await expect(fetchPokemonBaseStats(208)).resolves.toEqual({
+      hp: 10, attack: 20, defense: 30, specialAttack: 40, specialDefense: 50, speed: 60,
+    });
+    mockApi({ '/pokemon/208': { stats: raw.stats.slice(0, 5) } });
+    await expect(fetchPokemonBaseStats(208)).rejects.toThrow('speed');
+  });
+
   it('uses the available shiny artwork or sprite and reports when neither exists', async () => {
     const raw = pokemonResponse(25, 'pikachu', []);
     mockApi({

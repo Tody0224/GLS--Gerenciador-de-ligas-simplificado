@@ -12,6 +12,7 @@ import {
 } from '../../domain/constants/competitiveItems';
 import {
   AbilityDetail,
+  BaseStats,
   ItemDetail,
   MoveDetail,
   NamedResourceItem,
@@ -332,7 +333,7 @@ export async function fetchPokemonIdsByMove(
       }
 
       const learnsInVersion = detail.moves.some(
-        (m) => m.moveName === normalizedMove && m.versionGroup === effectiveVersionGroup
+        (m) => m.moveName === normalizedMove && normalizeVersionGroup(m.versionGroup) === effectiveVersionGroup
       );
       if (learnsInVersion) {
         validIds.add(detail.id);
@@ -401,6 +402,25 @@ export async function fetchItemDetail(itemName: string): Promise<ItemDetail> {
     name: raw.name,
     spriteUrl: raw.sprites.default ?? getItemSpriteUrl(raw.name),
     description,
+  };
+}
+
+export async function fetchPokemonBaseStats(id: number): Promise<BaseStats> {
+  const raw = await fetchPokeApi<Pick<RawPokemonResponse, 'stats'>>(`/pokemon/${id}`);
+  const getStat = (name: string) => {
+    const value = raw.stats.find((stat) => stat.stat.name === name)?.base_stat;
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new Error(`Atributo ${name} indisponível para o Pokémon ${id}.`);
+    }
+    return value;
+  };
+  return {
+    hp: getStat('hp'),
+    attack: getStat('attack'),
+    defense: getStat('defense'),
+    specialAttack: getStat('special-attack'),
+    specialDefense: getStat('special-defense'),
+    speed: getStat('speed'),
   };
 }
 
