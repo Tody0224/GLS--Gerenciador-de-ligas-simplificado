@@ -528,7 +528,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             {member.heldItem ? (
               <div
                 onClick={() => setIsItemPickerOpen(true)}
-                className="cursor-pointer p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/60 flex items-center gap-2.5"
+                className="h-12 cursor-pointer p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/60 flex items-center gap-2.5"
               >
                 <ItemSprite
                   name={member.heldItem}
@@ -543,7 +543,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               <button
                 type="button"
                 onClick={() => setIsItemPickerOpen(true)}
-                className="w-full py-2 px-2.5 rounded-lg border border-dashed border-slate-700 hover:border-indigo-500 text-[11px] text-slate-400 hover:text-indigo-300 text-left"
+                className="h-12 w-full py-2 px-2.5 rounded-lg border border-dashed border-slate-700 hover:border-indigo-500 text-[11px] text-slate-400 hover:text-indigo-300 text-left"
               >
                 Nenhum item (Clique para equipar)
               </button>
