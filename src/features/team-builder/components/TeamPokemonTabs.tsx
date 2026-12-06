@@ -26,7 +26,7 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
       aria-label="Abas dos Pokémon da equipe"
       className="showdown-team-tabs grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 lg:auto-rows-fr gap-2"
     >
-      {[0, 3, 1, 4, 2, 5].map((index) => {
+      {[0, 1, 2, 3, 4, 5].map((index) => {
         const member = members[index];
         const isSelected = activeSlot === index;
 

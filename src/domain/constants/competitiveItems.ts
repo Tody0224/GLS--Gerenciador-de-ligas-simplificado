@@ -12,7 +12,7 @@ export const COMPETITIVE_ITEM_CATEGORY_LABELS: Record<CompetitiveItemCategory, s
   defensive: 'Defensivos e Utilidade',
   weather_setup: 'Clima, Terreno e Preparação',
   berries: 'Frutas',
-  species_mega: 'Específicos e Mega Evolução',
+  species_mega: 'Específicos, Mega e Cristais Z',
 };
 
 const OFFENSIVE_ITEMS = new Set<string>([
@@ -76,6 +76,8 @@ const OFFENSIVE_ITEMS = new Set<string>([
   'dark-gem',
   'steel-gem',
   'fairy-gem',
+  'pink-bow',
+  'polkadot-bow',
 ]);
 
 const DEFENSIVE_UTILITY_ITEMS = new Set<string>([
@@ -107,6 +109,14 @@ const DEFENSIVE_UTILITY_ITEMS = new Set<string>([
   'iron-ball',
   'lagging-tail',
   'sticky-barb',
+  'full-incense',
+  'macho-brace',
+  'power-bracer',
+  'power-belt',
+  'power-lens',
+  'power-band',
+  'power-anklet',
+  'power-weight',
 ]);
 
 const WEATHER_SETUP_ITEMS = new Set<string>([
@@ -137,12 +147,20 @@ const WEATHER_SETUP_ITEMS = new Set<string>([
   'cell-battery',
   'luminous-moss',
   'snowball',
+  'berserk-gene',
 ]);
 
 const COMPETITIVE_BERRIES = new Set<string>([
   'sitrus-berry',
   'lum-berry',
   'chesto-berry',
+  'cheri-berry',
+  'pecha-berry',
+  'rawst-berry',
+  'aspear-berry',
+  'leppa-berry',
+  'oran-berry',
+  'persim-berry',
   'aguav-berry',
   'figy-berry',
   'iapapa-berry',
@@ -181,7 +199,63 @@ const COMPETITIVE_BERRIES = new Set<string>([
   'babiri-berry',
   'chilan-berry',
   'roseli-berry',
+  'razz-berry',
+  'bluk-berry',
+  'nanab-berry',
+  'wepear-berry',
+  'pinap-berry',
+  'pomeg-berry',
+  'kelpsy-berry',
+  'qualot-berry',
+  'hondew-berry',
+  'grepa-berry',
+  'tamato-berry',
+  'cornn-berry',
+  'magost-berry',
+  'rabuta-berry',
+  'nomel-berry',
+  'spelon-berry',
+  'pamtre-berry',
+  'watmel-berry',
+  'durin-berry',
+  'belue-berry',
+  'berry',
+  'bitter-berry',
+  'burnt-berry',
+  'gold-berry',
+  'ice-berry',
+  'mint-berry',
+  'miracle-berry',
+  'mystery-berry',
+  'prz-cure-berry',
+  'psn-cure-berry',
 ]);
+
+const Z_CRYSTALS = new Set<string>([
+  'normalium-z', 'firium-z', 'waterium-z', 'electrium-z', 'grassium-z',
+  'icium-z', 'fightinium-z', 'poisonium-z', 'groundium-z', 'flyinium-z',
+  'psychium-z', 'buginium-z', 'rockium-z', 'ghostium-z', 'dragonium-z',
+  'darkinium-z', 'steelium-z', 'fairium-z', 'pikanium-z', 'decidium-z',
+  'incinium-z', 'primarium-z', 'tapunium-z', 'marshadium-z', 'aloraichium-z',
+  'snorlium-z', 'eevium-z', 'mewnium-z', 'pikashunium-z', 'solganium-z',
+  'lunalium-z', 'ultranecrozium-z', 'mimikium-z', 'lycanium-z', 'kommonium-z',
+]);
+
+const LEGACY_BATTLE_ITEMS: Record<string, string> = {
+  'berry': 'Restaura 10 PS quando os PS do portador ficam baixos.',
+  'bitter-berry': 'Cura a confusão do portador.',
+  'burnt-berry': 'Cura o congelamento do portador.',
+  'gold-berry': 'Restaura 30 PS quando os PS do portador ficam baixos.',
+  'ice-berry': 'Cura a queimadura do portador.',
+  'mint-berry': 'Cura o sono do portador.',
+  'miracle-berry': 'Cura problemas de status e confusão do portador.',
+  'mystery-berry': 'Restaura 5 PP de um golpe esgotado.',
+  'prz-cure-berry': 'Cura a paralisia do portador.',
+  'psn-cure-berry': 'Cura o envenenamento do portador.',
+  'berserk-gene': 'Aumenta o Ataque do portador em dois estágios e o deixa confuso.',
+  'pink-bow': 'Aumenta o poder dos golpes do tipo Normal.',
+  'polkadot-bow': 'Aumenta o poder dos golpes do tipo Normal.',
+};
 
 const SPECIES_AND_MEGA_ITEMS = new Set<string>([
   'light-ball',
@@ -246,6 +320,7 @@ const SPECIES_AND_MEGA_ITEMS = new Set<string>([
   'shock-drive',
   'abomasite',
   'absolite',
+  'absolite-z',
   'aerodactylite',
   'aggronite',
   'alakazite',
@@ -253,19 +328,45 @@ const SPECIES_AND_MEGA_ITEMS = new Set<string>([
   'ampharosite',
   'audinite',
   'banettite',
+  'barbaracite',
+  'baxcalibrite',
   'beedrillite',
   'blastoisinite',
   'blazikenite',
   'cameruptite',
+  'chandelurite',
   'charizardite-x',
   'charizardite-y',
+  'chesnaughtite',
+  'chimechite',
+  'clefablite',
+  'crabominite',
+  'darkranite',
+  'delphoxite',
   'diancite',
+  'dragalgite',
+  'dragoninite',
+  'drampanite',
+  'eelektrossite',
+  'emboarite',
+  'excadrite',
+  'falinksite',
+  'feraligite',
+  'floettite',
+  'froslassite',
   'galladite',
   'garchompite',
+  'garchompite-z',
   'gardevoirite',
   'gengarite',
   'glalitite',
+  'glimmoranite',
+  'golisopite',
+  'golurkite',
+  'greninjite',
   'gyaradosite',
+  'hawluchanite',
+  'heatranite',
   'heracronite',
   'houndoominite',
   'kangaskhanite',
@@ -273,24 +374,42 @@ const SPECIES_AND_MEGA_ITEMS = new Set<string>([
   'latiosite',
   'lopunnite',
   'lucarionite',
+  'lucarionite-z',
+  'magearnite',
+  'malamarite',
   'manectite',
   'mawilite',
   'medichamite',
+  'meganiumite',
+  'meowsticite',
   'metagrossite',
   'mewtwonite-x',
   'mewtwonite-y',
   'pidgeotite',
   'pinsirite',
+  'pyroarite',
+  'raichunite-x',
+  'raichunite-y',
   'sablenite',
   'salamencite',
   'sceptilite',
+  'scolipite',
+  'scovillainite',
+  'scraftinite',
   'scizorite',
   'sharpedonite',
+  'skarmorite',
   'slowbronite',
+  'staraptite',
+  'starminite',
   'steelixite',
   'swampertite',
+  'tatsugirinite',
   'tyranitarite',
   'venusaurite',
+  'victreebelite',
+  'zeraorite',
+  'zygardite',
   'blue-orb',
   'red-orb',
 ]);
@@ -301,10 +420,22 @@ export const COMPETITIVE_ITEM_SLUGS = new Set<string>([
   ...WEATHER_SETUP_ITEMS,
   ...COMPETITIVE_BERRIES,
   ...SPECIES_AND_MEGA_ITEMS,
+  ...Z_CRYSTALS,
 ]);
 
 export function normalizeItemSlug(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, '-');
+  return name.trim().toLowerCase().replace(/\s+/g, '-').replace(/--held$/, '');
+}
+
+export function getLegacyBattleItem(name: string): { id: number; description: string } | null {
+  const entries = Object.entries(LEGACY_BATTLE_ITEMS);
+  const index = entries.findIndex(([slug]) => slug === normalizeItemSlug(name));
+  return index < 0 ? null : { id: -index - 1, description: entries[index][1] };
+}
+
+export function getPokeApiItemSlug(name: string): string {
+  const normalized = normalizeItemSlug(name);
+  return Z_CRYSTALS.has(normalized) ? `${normalized}--held` : normalized;
 }
 
 export function isCompetitiveItem(name: string): boolean {

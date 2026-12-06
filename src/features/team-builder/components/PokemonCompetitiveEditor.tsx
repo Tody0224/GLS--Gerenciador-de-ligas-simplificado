@@ -37,9 +37,9 @@ import {
   fetchItemDetail,
   fetchMoveDetail,
   fetchPokemonDetail,
-  getItemSpriteUrl,
 } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
+import { ItemSprite } from '../../../components/pokemon/ItemSprite';
 import { MoveSelectorModal } from './MoveSelectorModal';
 import { ItemSelectorModal } from './ItemSelectorModal';
 
@@ -527,9 +527,9 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 onClick={() => setIsItemPickerOpen(true)}
                 className="cursor-pointer p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/60 flex items-center gap-2.5"
               >
-                <img
-                  src={itemDetail?.spriteUrl ?? getItemSpriteUrl(member.heldItem)}
-                  alt={member.heldItem}
+                <ItemSprite
+                  name={member.heldItem}
+                  spriteUrl={itemDetail?.spriteUrl}
                   className="w-8 h-8 object-contain bg-slate-950 rounded-md p-0.5 border border-slate-800 shrink-0"
                 />
                 <p className="min-w-0 flex-1 text-xs font-bold text-white capitalize truncate">

@@ -5,8 +5,9 @@ import { X, Search, Backpack } from 'lucide-react';
 import {
   fetchHoldableItemsIndex,
   fetchItemDetail,
-  getItemSpriteUrl,
 } from '../../../services/pokeapi/endpoints';
+import { ItemSprite } from '../../../components/pokemon/ItemSprite';
+import { AsyncStateNotice } from '../../../components/feedback/AsyncStateNotice';
 import {
   COMPETITIVE_ITEM_CATEGORY_LABELS,
   CompetitiveItemCategory,
@@ -50,13 +51,13 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
     }
   }, [isOpen, currentItem]);
 
-  const { data: holdableItems = [], isLoading } = useQuery({
+  const { data: holdableItems = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['competitive-items-index'],
     queryFn: fetchHoldableItemsIndex,
     enabled: isOpen,
   });
 
-  const { data: previewDetail, isLoading: isLoadingPreview } = useQuery({
+  const { data: previewDetail, isLoading: isLoadingPreview, isError: isPreviewError, refetch: refetchPreview } = useQuery({
     queryKey: ['item-detail', previewItemName],
     queryFn: () => fetchItemDetail(previewItemName!),
     enabled: isOpen && Boolean(previewItemName),
@@ -100,7 +101,7 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
                 Selecionar Item Competitivo (item equipado)
               </h3>
               <p className="text-xs text-slate-400">
-                Apenas itens competitivos válidos em batalha ({holdableItems.length} itens filtrados)
+                Itens equipáveis com efeito em combate ({holdableItems.length} itens). A disponibilidade depende do jogo e da regulação.
               </p>
             </div>
           </div>
@@ -169,9 +170,9 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
 
         {previewItemName && (
           <div className="px-5 py-3 bg-indigo-950/25 border-b border-slate-800 flex items-center gap-3 shrink-0">
-            <img
-              src={previewDetail?.spriteUrl ?? getItemSpriteUrl(previewItemName)}
-              alt={previewItemName}
+            <ItemSprite
+              name={previewItemName}
+              spriteUrl={previewDetail?.spriteUrl}
               className="w-9 h-9 object-contain bg-slate-900 rounded-lg p-1 border border-slate-800 shrink-0"
             />
             <div className="min-w-0 flex-1">
@@ -179,10 +180,16 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
                 {previewItemName.replace(/-/g, ' ')}
               </p>
               <p className="text-xs text-slate-300 line-clamp-2">
-                {isLoadingPreview
-                  ? 'Carregando descrição do item...'
-                  : previewDetail?.description}
+                {isLoadingPreview ? 'Carregando descrição do item...' : previewDetail?.description}
               </p>
+              {isPreviewError && (
+                <p className="text-xs text-rose-300">
+                  Não foi possível carregar a descrição.{' '}
+                  <button type="button" className="underline" onClick={() => void refetchPreview()}>
+                    Tentar novamente
+                  </button>
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -192,6 +199,8 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
             <div className="py-12 text-center text-sm text-slate-400">
               Carregando catálogo de itens competitivos...
             </div>
+          ) : isError ? (
+            <AsyncStateNotice state="error" message="Não foi possível carregar os itens." onRetry={async () => { await refetch(); }} />
           ) : filteredItems.length === 0 ? (
             <div className="py-12 text-center text-sm text-slate-400">
               Nenhum item competitivo encontrado com esse filtro.
@@ -216,9 +225,8 @@ export const ItemSelectorModal: React.FC<ItemSelectorModalProps> = ({
                           : 'bg-slate-950/80 border-slate-800 hover:border-indigo-500/60 text-slate-200'
                       }`}
                     >
-                      <img
-                        src={getItemSpriteUrl(item.name)}
-                        alt={item.name}
+                      <ItemSprite
+                        name={item.name}
                         loading="lazy"
                         className="w-7 h-7 object-contain shrink-0"
                       />

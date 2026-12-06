@@ -8,23 +8,19 @@ export const NATIONAL_DEX_VERSION_GROUP = 'national-dex-latest';
 export const CHAMPIONS_VERSION_GROUP = 'champions';
 export const CHAMPIONS_FALLBACK_VERSION_GROUP = 'scarlet-violet';
 
-// Ordem dos jogos de referência da Pokédex Nacional, excluindo Legends.
+// Ordem dos jogos de referência da Pokédex Nacional, excluindo Legends e remakes.
 export const MAINLINE_VERSION_PRIORITY: string[] = [
   CHAMPIONS_VERSION_GROUP,
   'scarlet-violet',
-  'brilliant-diamond-shining-pearl',
   'sword-shield',
   'ultra-sun-ultra-moon',
   'sun-moon',
-  'omega-ruby-alpha-sapphire',
   'x-y',
   'black-2-white-2',
   'black-white',
-  'heartgold-soulsilver',
   'platinum',
   'diamond-pearl',
   'emerald',
-  'firered-leafgreen',
   'ruby-sapphire',
   'crystal',
   'gold-silver',

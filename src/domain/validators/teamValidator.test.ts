@@ -38,7 +38,7 @@ const team: CompetitiveTeam = {
   }],
 };
 
-function validateMoves(moves: PokemonMoveLearnDetail[]) {
+function validateMoves(moves: PokemonMoveLearnDetail[], versionGroup = NATIONAL_DEX_VERSION_GROUP) {
   const steelix: PokemonDetail = {
     id: 208,
     name: 'steelix',
@@ -49,7 +49,7 @@ function validateMoves(moves: PokemonMoveLearnDetail[]) {
     artworkUrl: '',
     moves,
   };
-  return validateTeamAgainstRegulation(team, regulation, { 208: steelix });
+  return validateTeamAgainstRegulation(team, { ...regulation, versionGroup }, { 208: steelix });
 }
 
 function move(moveName: string, versionGroup: string): PokemonMoveLearnDetail {
@@ -57,12 +57,17 @@ function move(moveName: string, versionGroup: string): PokemonMoveLearnDetail {
 }
 
 describe('validação de golpes da Pokédex Nacional', () => {
-  it('usa BDSP em vez de Legends e reconhece a grafia alternativa do grupo', () => {
+  it('ignora BDSP na National Dex, mas mantém a seleção direta e sua grafia alternativa', () => {
     expect(validateMoves([
       move('iron-tail', 'brilliant-diamond-and-shining-pearl'),
+      move('other-move', 'sword-shield'),
       move('other-move', 'legends-arceus'),
-      move('other-move', 'legends-za'),
-    ])).toEqual([]);
+    ])).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringContaining('sword-shield') })]);
+    expect(validateMoves([
+      move('iron-tail', 'brilliant-diamond-and-shining-pearl'),
+    ], 'brilliant-diamond-shining-pearl')).toEqual([]);
+    expect(validateMoves([move('iron-tail', 'brilliant-diamond-shining-pearl')]))
+      .toEqual([expect.objectContaining({ severity: 'warning', message: expect.stringContaining('indisponível') })]);
   });
 
   it('prioriza Champions, sem aceitar golpes exclusivos de jogos anteriores', () => {

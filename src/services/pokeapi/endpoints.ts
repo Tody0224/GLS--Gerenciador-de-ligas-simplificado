@@ -8,7 +8,10 @@ import {
 } from '../../domain/constants/versionGroups';
 import {
   COMPETITIVE_ITEM_SLUGS,
+  getLegacyBattleItem,
+  getPokeApiItemSlug,
   isCompetitiveItem,
+  normalizeItemSlug,
 } from '../../domain/constants/competitiveItems';
 import {
   AbilityDetail,
@@ -169,8 +172,9 @@ export function getOfficialSpriteUrl(id: number): string {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
 }
 
-export function getItemSpriteUrl(itemName: string): string {
-  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${itemName}.png`;
+export function getItemSpriteUrl(itemName: string): string | null {
+  if (getLegacyBattleItem(itemName)) return null;
+  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${getPokeApiItemSlug(itemName)}.png`;
 }
 
 const EXCLUDED_POKEMON_FORM_NAMES = new Set([
@@ -232,11 +236,12 @@ export async function fetchHoldableItemsIndex(): Promise<NamedResourceItem[]> {
   const map = new Map<string, NamedResourceItem>();
   for (const item of [...allItems.results, ...holdable.items, ...holdableActive.items]) {
     if (!isCompetitiveItem(item.name)) continue;
+    const name = normalizeItemSlug(item.name);
     const id = extractIdFromUrl(item.url);
-    if (id < 10000 && !map.has(item.name)) {
-      map.set(item.name, {
+    if (id < 10000 && !map.has(name)) {
+      map.set(name, {
         id,
-        name: item.name,
+        name,
       });
     }
   }
@@ -244,7 +249,7 @@ export async function fetchHoldableItemsIndex(): Promise<NamedResourceItem[]> {
   let fallbackId = 9000;
   for (const slug of COMPETITIVE_ITEM_SLUGS) {
     if (!map.has(slug)) {
-      map.set(slug, { id: fallbackId++, name: slug });
+      map.set(slug, { id: getLegacyBattleItem(slug)?.id ?? fallbackId++, name: slug });
     }
   }
 
@@ -388,7 +393,12 @@ export async function fetchMoveDetail(moveName: string): Promise<MoveDetail> {
 }
 
 export async function fetchItemDetail(itemName: string): Promise<ItemDetail> {
-  const raw = await fetchPokeApi<RawItemResponse>(`/item/${itemName.toLowerCase()}`);
+  const name = normalizeItemSlug(itemName);
+  const legacy = getLegacyBattleItem(name);
+  if (legacy) {
+    return { ...legacy, name, spriteUrl: null };
+  }
+  const raw = await fetchPokeApi<RawItemResponse>(`/item/${getPokeApiItemSlug(name)}`);
   const enEffect = raw.effect_entries.find((e) => e.language.name === 'en');
   const enFlavor = raw.flavor_text_entries.find((f) => f.language.name === 'en');
   const description = (
@@ -399,7 +409,7 @@ export async function fetchItemDetail(itemName: string): Promise<ItemDetail> {
 
   return {
     id: raw.id,
-    name: raw.name,
+    name: normalizeItemSlug(raw.name),
     spriteUrl: raw.sprites.default ?? getItemSpriteUrl(raw.name),
     description,
   };

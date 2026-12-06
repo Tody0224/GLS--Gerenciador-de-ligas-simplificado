@@ -5,8 +5,12 @@ vi.mock('./client', () => ({
 }));
 
 import { fetchPokeApi } from './client';
+import { getCompetitiveItemCategory, isCompetitiveItem } from '../../domain/constants/competitiveItems';
 import { resolveLatestMainlineVersionGroup } from '../../domain/constants/versionGroups';
 import {
+  fetchHoldableItemsIndex,
+  fetchItemDetail,
+  getItemSpriteUrl,
   fetchPokemonDetail,
   fetchPokemonBaseStats,
   fetchPokemonIdsByAbility,
@@ -77,6 +81,92 @@ afterEach(() => {
 });
 
 describe('PokéAPI learnset and filters', () => {
+  it('inclui Mega Stones recentes no catálogo mesmo com o índice da API desatualizado', async () => {
+    mockApi({
+      '/item?limit=2500': {
+        results: [
+          { name: 'meowsticite', url: 'https://pokeapi.co/api/v2/item/2270/' },
+          { name: 'potion', url: 'https://pokeapi.co/api/v2/item/17/' },
+        ],
+      },
+      '/item-attribute/holdable': { items: [] },
+      '/item-attribute/holdable-active': { items: [] },
+    });
+
+    const items = await fetchHoldableItemsIndex();
+    expect(items.filter((item) => item.name === 'meowsticite')).toEqual([
+      { id: 2270, name: 'meowsticite' },
+    ]);
+    expect(items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'absolite-z' }),
+      expect.objectContaining({ name: 'tatsugirinite' }),
+      expect.objectContaining({ name: 'gengarite' }),
+    ]));
+    expect(items).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: 'potion' })]));
+    expect(isCompetitiveItem('Meowsticite')).toBe(true);
+    expect(getCompetitiveItemCategory('Meowsticite')).toBe('species_mega');
+
+    mockApi({
+      '/item?limit=2500': { results: [] },
+      '/item-attribute/holdable': { items: [] },
+      '/item-attribute/holdable-active': { items: [] },
+    });
+    await expect(fetchHoldableItemsIndex()).resolves.toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'meowsticite' })])
+    );
+  });
+
+  it('inclui itens de combate e cristais Z equipados, sem itens de uso do treinador', async () => {
+    mockApi({
+      '/item?limit=2500': {
+        results: [
+          { name: 'normalium-z--held', url: 'https://pokeapi.co/api/v2/item/817/' },
+          { name: 'normalium-z--bag', url: 'https://pokeapi.co/api/v2/item/938/' },
+          { name: 'potion', url: 'https://pokeapi.co/api/v2/item/17/' },
+          { name: 'x-attack', url: 'https://pokeapi.co/api/v2/item/57/' },
+        ],
+      },
+      '/item-attribute/holdable': { items: [] },
+      '/item-attribute/holdable-active': { items: [] },
+    });
+    const items = await fetchHoldableItemsIndex();
+    expect(items.filter((item) => item.name === 'normalium-z')).toEqual([
+      { id: 817, name: 'normalium-z' },
+    ]);
+    expect(items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'cheri-berry' }),
+      expect.objectContaining({ name: 'leppa-berry' }),
+      expect.objectContaining({ name: 'pomeg-berry' }),
+      expect.objectContaining({ name: 'full-incense' }),
+      expect.objectContaining({ name: 'power-bracer' }),
+      expect.objectContaining({ name: 'kommonium-z' }),
+      expect.objectContaining({ name: 'gold-berry' }),
+    ]));
+    for (const name of ['potion', 'x-attack', 'normalium-z--bag']) {
+      expect(items.some((item) => item.name === name)).toBe(false);
+    }
+    expect(getCompetitiveItemCategory('cheri-berry')).toBe('berries');
+    expect(getCompetitiveItemCategory('normalium-z--held')).toBe('species_mega');
+  });
+
+  it('carrega o cristal Z equipado e apresenta dados locais dos itens antigos', async () => {
+    mockApi({
+      '/item/normalium-z--held': {
+        id: 817, name: 'normalium-z--held', sprites: { default: null },
+        effect_entries: [{ language: { name: 'en' }, short_effect: 'Z-Move' }],
+        flavor_text_entries: [],
+      },
+    });
+    await expect(fetchItemDetail('normalium-z')).resolves.toMatchObject({
+      id: 817, name: 'normalium-z', description: 'Z-Move',
+      spriteUrl: expect.stringContaining('normalium-z--held.png'),
+    });
+    await expect(fetchItemDetail('gold-berry')).resolves.toMatchObject({
+      name: 'gold-berry', spriteUrl: null, description: expect.stringContaining('30 PS'),
+    });
+    expect(getItemSpriteUrl('gold-berry')).toBeNull();
+  });
+
   it('carrega os seis atributos base e rejeita dados incompletos', async () => {
     const names = ['hp', 'attack', 'defense', 'special-attack', 'special-defense', 'speed'];
     const raw = {
