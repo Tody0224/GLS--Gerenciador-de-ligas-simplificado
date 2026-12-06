@@ -99,10 +99,10 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
       aria-labelledby="import-regulation-title"
     >
       <div
-        className="w-full max-w-xl rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
+        className="w-full max-w-xl h-[88vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
             <FileJson className="w-5 h-5 text-indigo-400" />
             <h3 id="import-regulation-title" className="text-lg font-bold text-white">
@@ -119,7 +119,7 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="min-h-0 flex-1 p-6 space-y-4 overflow-y-auto">
           {/* Upload / Drag & Drop de arquivo .json */}
           <div>
             <input
@@ -221,7 +221,7 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-800 bg-slate-950/50">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-800 bg-slate-950/50 shrink-0">
           <button
             type="button"
             onClick={handleResetAndClose}

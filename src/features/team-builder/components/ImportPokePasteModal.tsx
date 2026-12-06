@@ -178,7 +178,7 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
       aria-labelledby="import-pokepaste-title"
     >
       <div
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl h-[90vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
@@ -198,7 +198,7 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 space-y-4 overflow-y-auto">
+        <div className="min-h-0 flex-1 p-6 space-y-4 overflow-y-auto">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="pokepaste-textarea"

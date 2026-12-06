@@ -173,7 +173,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[90vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-4xl h-[90vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0 gap-3">
@@ -339,7 +339,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
           </select>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-2">
           {isLoadingMoves ? (
             <div className="py-16 text-center text-sm text-slate-400">
               Carregando golpes compatíveis com {getVersionLabel(versionGroup)}...
