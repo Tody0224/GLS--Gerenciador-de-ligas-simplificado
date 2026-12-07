@@ -1043,7 +1043,7 @@ export const TeamBuilderPage: React.FC = () => {
         ref={catalogSectionRef}
         className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5"
       >
-        <div className="sm:sticky sm:top-0 sm:z-20 -mx-5 px-5 pt-5 pb-4 rounded-t-2xl bg-slate-900 space-y-5 shadow-lg">
+        <div className="-mx-5 px-5 pt-5 pb-4 rounded-t-2xl bg-slate-900 space-y-5 shadow-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold text-white">
