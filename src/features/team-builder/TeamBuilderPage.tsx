@@ -1292,7 +1292,7 @@ export const TeamBuilderPage: React.FC = () => {
             role="region"
             aria-label="Lista de Pokémon permitidos"
             tabIndex={0}
-            className="max-h-[60vh] overflow-y-auto pr-2"
+            className="max-h-[60vh] overflow-y-auto overscroll-y-contain pr-2"
           >
             <div className="flex flex-wrap justify-center gap-4">
               {displayedPokemon.map((pokemon) => {
