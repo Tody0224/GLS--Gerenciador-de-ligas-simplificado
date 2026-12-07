@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   cancelOpenPokemonVotes,
+  cancelPokemonVote,
   castPokemonVote,
   clearPokemonVoteHistory,
+  deletePokemonVote,
   mergeTournamentVotes,
   proposePokemonVote,
 } from './tournamentPokemonVotes.js';
@@ -28,13 +30,55 @@ describe('votação de Pokémon no campeonato', () => {
     const proposal = t.pokemonBanProposals[0];
     expect(castPokemonVote(t, 'a', proposal.id, 'yes').ok).toBe(true);
     expect(t.regulationSnapshot.bannedPokemonIds).toEqual([]);
-    expect(castPokemonVote(t, 'a', proposal.id, 'yes').ok).toBe(false);
     expect(castPokemonVote(t, 'b', proposal.id, 'yes').ok).toBe(true);
     expect(proposal.status).toBe('approved');
     expect(t.regulationSnapshot.bannedPokemonIds).toEqual([25]);
     expect(t.participants[0].teamStatus).toBe('pending');
     expect(t.participants[1].teamStatus).toBe('submitted');
     expect(castPokemonVote(t, 'c', proposal.id, 'no').ok).toBe(false);
+  });
+
+  it('permite mudar o voto enquanto aberta e conta apenas o voto mais recente', () => {
+    const t = tournament();
+    proposePokemonVote(t, 'a', 25, 'ban');
+    const proposal = t.pokemonBanProposals[0];
+    expect(castPokemonVote(t, 'a', proposal.id, 'yes').ok).toBe(true);
+    expect(castPokemonVote(t, 'a', proposal.id, 'no').ok).toBe(true);
+    expect(proposal.votes).toEqual({ a: 'no' });
+    expect(castPokemonVote(t, 'b', proposal.id, 'yes').ok).toBe(true);
+    expect(proposal.status).toBe('open');
+    expect(castPokemonVote(t, 'a', proposal.id, 'yes').ok).toBe(true);
+    expect(proposal.status).toBe('approved');
+    expect(castPokemonVote(t, 'a', proposal.id, 'no').status).toBe(409);
+  });
+
+  it('permite cancelar apenas a própria proposta aberta e mantém o histórico', () => {
+    const t = tournament();
+    proposePokemonVote(t, 'a', 25, 'ban');
+    const proposal = t.pokemonBanProposals[0];
+    expect(cancelPokemonVote(t, 'b', proposal.id).status).toBe(403);
+    expect(cancelPokemonVote(t, 'a', proposal.id).ok).toBe(true);
+    expect(proposal.status).toBe('cancelled');
+    expect(proposal.cancellationReason).toBe('proposer_cancelled');
+    expect(proposal.closedAt).toBeTruthy();
+    expect(cancelPokemonVote(t, 'a', proposal.id).status).toBe(409);
+    expect(castPokemonVote(t, 'b', proposal.id, 'yes').status).toBe(409);
+    expect(t.regulationSnapshot.bannedPokemonIds).toEqual([]);
+    expect(proposePokemonVote(t, 'a', 25, 'ban').ok).toBe(true);
+  });
+
+  it('permite apenas ao organizador excluir propostas sem reverter decisões aprovadas', () => {
+    const t = tournament();
+    proposePokemonVote(t, 'a', 25, 'ban');
+    const proposal = t.pokemonBanProposals[0];
+    castPokemonVote(t, 'a', proposal.id, 'yes');
+    castPokemonVote(t, 'b', proposal.id, 'yes');
+    expect(deletePokemonVote(t, 'a', proposal.id).status).toBe(403);
+    expect(deletePokemonVote(t, 'owner', proposal.id).ok).toBe(true);
+    expect(t.pokemonBanProposals).toEqual([]);
+    expect(t.regulationSnapshot.bannedPokemonIds).toEqual([25]);
+    expect(t.pokemonVoteOverrides[25]).toBe('ban');
+    expect(deletePokemonVote(t, 'owner', proposal.id).status).toBe(404);
   });
 
   it('rejeita quando não há mais votos suficientes para aprovar', () => {

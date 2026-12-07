@@ -3,7 +3,7 @@ import { GAME_VERSION_OPTIONS, normalizeVersionGroup } from '../constants/versio
 
 export type PortableRegulationInput = Omit<
   Regulation,
-  'id' | 'updatedAt' | 'ownerUserId' | 'sourceTournamentId'
+  'id' | 'updatedAt' | 'ownerUserId' | 'sourceTournamentId' | 'appliedTournamentVotes'
 >;
 
 export interface RegulationExportEnvelope {

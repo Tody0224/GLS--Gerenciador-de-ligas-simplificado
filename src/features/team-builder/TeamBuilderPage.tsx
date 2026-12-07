@@ -133,11 +133,8 @@ export const TeamBuilderPage: React.FC = () => {
   const tournamentRegulationInAccount = useMemo(() => {
     if (!targetTournament) return null;
     const snap = targetTournament.regulationSnapshot;
-    return (
-      userRegulations.find(
-        (r) => r.id === snap.id || r.sourceTournamentId === targetTournament.id
-      ) ?? null
-    );
+    return userRegulations.find((r) => r.sourceTournamentId === targetTournament.id) ??
+      userRegulations.find((r) => r.id === snap.id) ?? null;
   }, [targetTournament, userRegulations]);
 
   useEffect(() => {

@@ -23,7 +23,7 @@ export interface PokemonBanProposal {
   eligibleUserIds: string[];
   votes: Record<string, 'yes' | 'no'>;
   status: 'open' | 'approved' | 'rejected' | 'cancelled';
-  cancellationReason?: 'tournament_started' | 'participants_changed' | 'regulation_changed';
+  cancellationReason?: 'tournament_started' | 'participants_changed' | 'regulation_changed' | 'proposer_cancelled';
   createdAt: string;
   closedAt?: string;
 }
@@ -172,6 +172,7 @@ export interface Tournament {
   regulationSnapshot: Regulation;
   pokemonBanProposals?: PokemonBanProposal[];
   pokemonVoteOverrides?: Record<string, 'ban' | 'unban'>;
+  pokemonVoteOverrideVersions?: Record<string, string>;
   participants: TournamentParticipant[];
   matches: TournamentMatch[];
   championUserId: string | null;

@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
   cancelOpenPokemonVotes,
+  cancelPokemonVote,
   castPokemonVote,
   clearPokemonVoteHistory,
+  deletePokemonVote,
   hasInvalidPokemonVoteTeams,
   mergeTournamentVotes,
   proposePokemonVote,
@@ -123,7 +125,7 @@ function createInitialSeedData() {
     },
   ];
 
-  return { users, friendships, messages, tournaments: [] };
+  return { users, friendships, messages, tournaments: [], accountSessions: [], accountData: {} };
 }
 
 function toPublicUser(u) {
@@ -162,6 +164,8 @@ function loadLocalDatabase() {
       friendships: Array.isArray(parsed.friendships) ? parsed.friendships : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       tournaments: Array.isArray(parsed.tournaments) ? parsed.tournaments : [],
+      accountSessions: Array.isArray(parsed.accountSessions) ? parsed.accountSessions : [],
+      accountData: parsed.accountData && typeof parsed.accountData === 'object' ? parsed.accountData : {},
     };
   } catch (err) {
     console.error('Erro ao ler db.json, recriando banco local:', err);
@@ -225,6 +229,19 @@ async function initPostgresDatabase() {
       id TEXT PRIMARY KEY,
       data JSONB NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS gls_account_sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS gls_account_data (
+      user_id TEXT PRIMARY KEY,
+      revision INTEGER NOT NULL,
+      data JSONB NOT NULL
     );
   `);
 
@@ -310,6 +327,119 @@ function mapPgMessage(row) {
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+
+async function createAccountToken(userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  if (pool) {
+    await pool.query('INSERT INTO gls_account_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)', [tokenHash, userId, expiresAt]);
+  } else {
+    const db = loadLocalDatabase();
+    db.accountSessions = db.accountSessions.filter((session) => session.expiresAt > new Date().toISOString());
+    db.accountSessions.push({ tokenHash, userId, expiresAt });
+    saveLocalDatabase(db);
+  }
+  return token;
+}
+
+async function accountUser(req) {
+  const match = /^Bearer ([a-f0-9]{64})$/.exec(req.get('Authorization') || '');
+  if (!match) return null;
+  const hash = crypto.createHash('sha256').update(match[1]).digest('hex');
+  if (pool) {
+    const { rows } = await pool.query('SELECT user_id FROM gls_account_sessions WHERE token_hash = $1 AND expires_at > NOW()', [hash]);
+    return rows[0]?.user_id ?? null;
+  }
+  const session = loadLocalDatabase().accountSessions.find((item) => item.tokenHash === hash && item.expiresAt > new Date().toISOString());
+  return session?.userId ?? null;
+}
+
+app.delete('/api/account-session', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Sessão inválida ou expirada.' });
+    const token = req.get('Authorization').slice('Bearer '.length);
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+    if (pool) {
+      await pool.query('DELETE FROM gls_account_sessions WHERE token_hash = $1', [hash]);
+    } else {
+      const db = loadLocalDatabase();
+      db.accountSessions = db.accountSessions.filter((session) => session.tokenHash !== hash);
+      saveLocalDatabase(db);
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Erro ao encerrar sessão da conta:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao encerrar sessão da conta.' });
+  }
+});
+
+app.get('/api/account-data', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Entre novamente para sincronizar seus dados.' });
+    if (pool) {
+      const { rows } = await pool.query('SELECT revision, data FROM gls_account_data WHERE user_id = $1', [userId]);
+      return res.json({ ok: true, revision: rows[0]?.revision ?? 0, data: rows[0]?.data ?? { teams: {}, regulations: {} } });
+    }
+    const saved = loadLocalDatabase().accountData[userId];
+    return res.json({ ok: true, revision: saved?.revision ?? 0, data: saved?.data ?? { teams: {}, regulations: {} } });
+  } catch (err) {
+    console.error('Erro ao carregar dados da conta:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao carregar dados da conta.' });
+  }
+});
+
+app.put('/api/account-data', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Entre novamente para sincronizar seus dados.' });
+    const { revision, data } = req.body ?? {};
+    if (!Number.isSafeInteger(revision) || revision < 0 || !data || typeof data !== 'object' ||
+        !data.teams || typeof data.teams !== 'object' || Array.isArray(data.teams) ||
+        !data.regulations || typeof data.regulations !== 'object' || Array.isArray(data.regulations)) {
+      return res.status(400).json({ ok: false, error: 'Dados da conta inválidos.' });
+    }
+    for (const entries of [data.teams, data.regulations]) {
+      for (const [id, value] of Object.entries(entries)) {
+        if (value !== null && (!value || typeof value !== 'object' || Array.isArray(value) || value.id !== id || value.ownerUserId !== userId)) {
+          return res.status(400).json({ ok: false, error: 'Dados da conta inválidos.' });
+        }
+      }
+    }
+    if (pool) {
+      const { rows } = await pool.query(
+        `INSERT INTO gls_account_data (user_id, revision, data)
+         SELECT $1, 1, $3::jsonb WHERE $2 = 0
+         ON CONFLICT (user_id) DO UPDATE SET revision = gls_account_data.revision + 1, data = EXCLUDED.data
+         WHERE gls_account_data.revision = $2
+         RETURNING revision`,
+        [userId, revision, JSON.stringify(data)]
+      );
+      // Existing records need an UPDATE because the INSERT's SELECT is empty for nonzero revisions.
+      if (revision !== 0) {
+        const updated = await pool.query(
+          'UPDATE gls_account_data SET revision = revision + 1, data = $3::jsonb WHERE user_id = $1 AND revision = $2 RETURNING revision',
+          [userId, revision, JSON.stringify(data)]
+        );
+        if (!updated.rows.length) return res.status(409).json({ ok: false, error: 'Dados alterados em outro dispositivo.' });
+        return res.json({ ok: true, revision: updated.rows[0].revision });
+      }
+      if (!rows.length) return res.status(409).json({ ok: false, error: 'Dados alterados em outro dispositivo.' });
+      return res.json({ ok: true, revision: rows[0].revision });
+    }
+    const db = loadLocalDatabase();
+    const current = db.accountData[userId];
+    if ((current?.revision ?? 0) !== revision) return res.status(409).json({ ok: false, error: 'Dados alterados em outro dispositivo.' });
+    db.accountData[userId] = { revision: revision + 1, data };
+    saveLocalDatabase(db);
+    return res.json({ ok: true, revision: revision + 1 });
+  } catch (err) {
+    console.error('Erro ao salvar dados da conta:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao salvar dados da conta.' });
+  }
+});
 
 // ==========================================
 // HEALTH CHECK
@@ -425,7 +555,7 @@ app.post('/api/auth/register', async (req, res) => {
 
       return res.status(201).json({
         ok: true,
-        session: { userId: id, username: trimmed },
+        session: { userId: id, username: trimmed, token: await createAccountToken(id) },
         user: {
           id,
           username: trimmed,
@@ -459,7 +589,7 @@ app.post('/api/auth/register', async (req, res) => {
 
     return res.status(201).json({
       ok: true,
-      session: { userId: newUser.id, username: newUser.username },
+      session: { userId: newUser.id, username: newUser.username, token: await createAccountToken(newUser.id) },
       user: toPublicUser(newUser),
     });
   } catch (err) {
@@ -525,7 +655,7 @@ app.post('/api/auth/login', async (req, res) => {
 
     return res.json({
       ok: true,
-      session: { userId: user.id, username: user.username },
+      session: { userId: user.id, username: user.username, token: await createAccountToken(user.id) },
     });
   } catch (err) {
     console.error('Erro em POST /api/auth/login:', err);
@@ -1779,11 +1909,10 @@ app.get('/api/tournaments', async (req, res) => {
 });
 
 app.post('/api/tournaments/:id/pokemon-proposals', async (req, res) => {
-  const { userId, pokemonId, action } = req.body ?? {};
-  if (typeof userId !== 'string' || !userId) {
-    return res.status(400).json({ ok: false, error: 'Participante inválido.' });
-  }
   try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Entre novamente para criar propostas.' });
+    const { pokemonId, action } = req.body ?? {};
     const result = await updateTournamentAtomically(req.params.id, (tournament) =>
       proposePokemonVote(tournament, userId, pokemonId, action)
     );
@@ -1796,11 +1925,10 @@ app.post('/api/tournaments/:id/pokemon-proposals', async (req, res) => {
 });
 
 app.post('/api/tournaments/:id/pokemon-proposals/:proposalId/vote', async (req, res) => {
-  const { userId, choice } = req.body ?? {};
-  if (typeof userId !== 'string' || !userId) {
-    return res.status(400).json({ ok: false, error: 'Participante inválido.' });
-  }
   try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Entre novamente para votar.' });
+    const { choice } = req.body ?? {};
     const result = await updateTournamentAtomically(req.params.id, (tournament) =>
       castPokemonVote(tournament, userId, req.params.proposalId, choice)
     );
@@ -1813,11 +1941,9 @@ app.post('/api/tournaments/:id/pokemon-proposals/:proposalId/vote', async (req, 
 });
 
 app.post('/api/tournaments/:id/pokemon-proposals/clear-history', async (req, res) => {
-  const { userId } = req.body ?? {};
-  if (typeof userId !== 'string' || !userId) {
-    return res.status(400).json({ ok: false, error: 'Organizador inválido.' });
-  }
   try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Entre novamente para apagar o histórico.' });
     const result = await updateTournamentAtomically(req.params.id, (tournament) =>
       clearPokemonVoteHistory(tournament, userId)
     );
@@ -1826,6 +1952,36 @@ app.post('/api/tournaments/:id/pokemon-proposals/clear-history', async (req, res
   } catch (err) {
     console.error('Erro ao apagar histórico de propostas de Pokémon:', err);
     return res.status(500).json({ ok: false, error: 'Erro ao apagar histórico de propostas.' });
+  }
+});
+
+app.post('/api/tournaments/:id/pokemon-proposals/:proposalId/delete', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Entre novamente para excluir propostas.' });
+    const result = await updateTournamentAtomically(req.params.id, (tournament) =>
+      deletePokemonVote(tournament, userId, req.params.proposalId)
+    );
+    if (!result.ok) return res.status(result.status).json({ ok: false, error: result.error });
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament, userId) });
+  } catch (err) {
+    console.error('Erro ao excluir proposta de Pokémon:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao excluir proposta.' });
+  }
+});
+
+app.post('/api/tournaments/:id/pokemon-proposals/:proposalId/cancel', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Entre novamente para cancelar propostas.' });
+    const result = await updateTournamentAtomically(req.params.id, (tournament) =>
+      cancelPokemonVote(tournament, userId, req.params.proposalId)
+    );
+    if (!result.ok) return res.status(result.status).json({ ok: false, error: result.error });
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament, userId) });
+  } catch (err) {
+    console.error('Erro ao cancelar proposta de Pokémon:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao cancelar proposta.' });
   }
 });
 

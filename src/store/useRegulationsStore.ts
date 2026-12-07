@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Regulation } from '../domain/models/regulation';
+import { Tournament } from '../domain/models/tournament';
 import { PortableRegulationInput } from '../domain/serializers/regulationSerializer';
 import { useAuthStore } from './useAuthStore';
 import { useTournamentsStore } from './useTournamentsStore';
@@ -8,9 +9,11 @@ import { useTournamentsStore } from './useTournamentsStore';
 interface RegulationsState {
   regulations: Regulation[];
   activeRegulationId: string | null;
+  dismissedTournamentRegulations: Record<string, string[]>;
   claimLegacyRegulations: (userId: string) => void;
   addRegulation: (regulation: Omit<Regulation, 'id' | 'updatedAt'>) => Regulation;
   ensureTournamentRegulation: (tournamentId: string, snapshot: Regulation) => Regulation;
+  syncTournamentRegulation: (tournament: Tournament, userId: string, createIfMissing: boolean) => void;
   importRegulations: (items: PortableRegulationInput[]) => Regulation[];
   updateRegulation: (id: string, patch: Partial<Omit<Regulation, 'id'>>) => void;
   deleteRegulation: (id: string) => void;
@@ -24,6 +27,7 @@ export const useRegulationsStore = create<RegulationsState>()(
     (set, get) => ({
       regulations: [],
       activeRegulationId: null,
+      dismissedTournamentRegulations: {},
 
       claimLegacyRegulations: (userId) => {
         set((state) => {
@@ -56,13 +60,20 @@ export const useRegulationsStore = create<RegulationsState>()(
 
       ensureTournamentRegulation: (tournamentId, snapshot) => {
         const userId = useAuthStore.getState().session?.userId;
+        if (userId && get().dismissedTournamentRegulations[userId]?.includes(tournamentId)) {
+          set((state) => ({
+            dismissedTournamentRegulations: {
+              ...state.dismissedTournamentRegulations,
+              [userId]: state.dismissedTournamentRegulations[userId].filter((id) => id !== tournamentId),
+            },
+          }));
+        }
         const belongsToUser = (reg: Regulation) => !reg.ownerUserId || reg.ownerUserId === userId;
-        const original = get().regulations.find((reg) => reg.id === snapshot.id && belongsToUser(reg));
-        if (original) return original;
-
         const existing = get().regulations.find(
           (reg) => reg.sourceTournamentId === tournamentId && belongsToUser(reg)
         );
+        const original = get().regulations.find((reg) => reg.id === snapshot.id && belongsToUser(reg));
+        if (!existing && original) return original;
         const data = {
           name: snapshot.name,
           description: snapshot.description,
@@ -87,6 +98,63 @@ export const useRegulationsStore = create<RegulationsState>()(
           }));
         }
         return updated;
+      },
+
+      syncTournamentRegulation: (tournament, userId, createIfMissing) => {
+        const isOrganizer = tournament.organizerUserId === userId;
+        const isParticipant = tournament.participants.some((participant) => participant.userId === userId);
+        const hasLinkedRegulation = get().regulations.some((reg) =>
+          reg.sourceTournamentId === tournament.id && (!reg.ownerUserId || reg.ownerUserId === userId)
+        );
+        if (!isOrganizer && !isParticipant && !hasLinkedRegulation) return;
+        if (!hasLinkedRegulation && get().dismissedTournamentRegulations[userId]?.includes(tournament.id)) return;
+
+        if (tournament.pokemonVoteOverrides) {
+          set((state) => {
+            const original = state.regulations.find(
+              (reg) => reg.id === tournament.regulationSnapshot.id &&
+                (!reg.ownerUserId || reg.ownerUserId === userId) && !reg.sourceTournamentId
+            );
+            if (!original) return state;
+            const applied = { ...original.appliedTournamentVotes?.[tournament.id] };
+            let allowed = [...original.allowedPokemonIds];
+            let banned = [...original.bannedPokemonIds];
+            let changed = false;
+            for (const [id, action] of Object.entries(tournament.pokemonVoteOverrides ?? {})) {
+              const version = tournament.pokemonVoteOverrideVersions?.[id] ?? `legacy:${action}`;
+              const previous = applied[id];
+              if (previous === version || (previous && !previous.startsWith('legacy:') &&
+                  (version.startsWith('legacy:') || previous >= version))) continue;
+              const pokemonId = Number(id);
+              if (original.ruleType === 'only_selected') {
+                allowed = allowed.filter((value) => value !== pokemonId);
+                if (action === 'unban') allowed.push(pokemonId);
+              } else {
+                banned = banned.filter((value) => value !== pokemonId);
+                if (action === 'ban') banned.push(pokemonId);
+              }
+              applied[id] = version;
+              changed = true;
+            }
+            if (!changed) return state;
+            return {
+              regulations: state.regulations.map((reg) => reg === original ? {
+                ...reg,
+                allowedPokemonIds: allowed,
+                bannedPokemonIds: banned,
+                appliedTournamentVotes: { ...reg.appliedTournamentVotes, [tournament.id]: applied },
+                updatedAt: new Date().toISOString(),
+              } : reg),
+            };
+          });
+        }
+        const hasRegulation = get().regulations.some((reg) =>
+          (!reg.ownerUserId || reg.ownerUserId === userId) &&
+          (reg.sourceTournamentId === tournament.id || reg.id === tournament.regulationSnapshot.id)
+        );
+        if (hasRegulation || (createIfMissing && (isOrganizer || isParticipant))) {
+          get().ensureTournamentRegulation(tournament.id, tournament.regulationSnapshot);
+        }
       },
 
       importRegulations: (items) => {
@@ -125,9 +193,28 @@ export const useRegulationsStore = create<RegulationsState>()(
 
       deleteRegulation: (id) => {
         set((state) => {
+          const removed = state.regulations.find((regulation) => regulation.id === id);
+          const userId = useAuthStore.getState().session?.userId;
+          const tournamentIds = userId && removed && (!removed.ownerUserId || removed.ownerUserId === userId)
+            ? useTournamentsStore.getState().tournaments
+                .filter((tournament) => tournament.id === removed.sourceTournamentId ||
+                  (tournament.regulationSnapshot.id === id &&
+                    (tournament.organizerUserId === userId || tournament.participants.some((participant) => participant.userId === userId))))
+                .map((tournament) => tournament.id)
+            : [];
+          if (removed?.sourceTournamentId && userId && (!removed.ownerUserId || removed.ownerUserId === userId) &&
+              !tournamentIds.includes(removed.sourceTournamentId)) {
+            tournamentIds.push(removed.sourceTournamentId);
+          }
           const remaining = state.regulations.filter((r) => r.id !== id);
           return {
             regulations: remaining,
+            dismissedTournamentRegulations: userId && tournamentIds.length
+              ? {
+                  ...state.dismissedTournamentRegulations,
+                  [userId]: Array.from(new Set([...(state.dismissedTournamentRegulations[userId] ?? []), ...tournamentIds])),
+                }
+              : state.dismissedTournamentRegulations,
             activeRegulationId:
               state.activeRegulationId === id ? (remaining[0]?.id ?? null) : state.activeRegulationId,
           };
@@ -138,7 +225,7 @@ export const useRegulationsStore = create<RegulationsState>()(
         const source = get().regulations.find((r) => r.id === id);
         if (!source) return null;
         const currentUserId = useAuthStore.getState().session?.userId ?? source.ownerUserId;
-        const { sourceTournamentId: _sourceTournamentId, ...independentSource } = source;
+        const { sourceTournamentId: _sourceTournamentId, appliedTournamentVotes: _appliedTournamentVotes, ...independentSource } = source;
         const copy: Regulation = {
           ...independentSource,
           ownerUserId: currentUserId,

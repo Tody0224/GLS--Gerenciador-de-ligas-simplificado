@@ -12,6 +12,10 @@ SPA full-stack para organizar ligas competitivas de Pokémon. O GLS reúne auten
 - **Social:** pedidos de amizade, lista de amigos, mensagens, anexos de regulação/equipe e convites de campeonato.
 - **Sincronização:** Zustand com persistência local no navegador, API Express e PostgreSQL opcional. Os dados da conta são atualizados por polling a cada 15 segundos enquanto a aba está visível.
 
+Equipes e regulações são sincronizadas com a conta quando a API está disponível. Dados locais existentes são enviados após entrar na conta; sessões anteriores à sincronização precisam entrar novamente. Alterações pendentes permanecem no navegador e são reenviadas quando a conexão retorna: aguarde a sincronização antes de limpar os dados do site. Dados apagados do navegador antes de serem sincronizados não podem ser recuperados pela conta. O armazenamento local JSON do servidor também precisa ser persistente e ter backups.
+
+Evite editar a mesma conta em várias abas simultaneamente; aguarde a sincronização antes de continuar em outra aba.
+
 ## Formatos de campeonato
 
 - **Tradicional:** participantes entram, enviam uma equipe válida e disputam as fases Suíça e Top Cut.
@@ -22,7 +26,7 @@ O GLS não simula as batalhas. Ele gera os confrontos e as chaves; as partidas a
 
 Depois do draft ou do leilão, o organizador inicia a fase Suíça assim que todos os elencos/equipes estiverem concluídos.
 
-Antes do início do campeonato, draft ou leilão, participantes podem propor o banimento ou desbanimento de Pokémon. Cada inscrito no momento da proposta pode votar uma vez; a aprovação exige maioria desses participantes. A decisão altera a regulação do campeonato, e equipes afetadas por um banimento precisam ser reenviadas. Votações abertas são canceladas se os inscritos mudarem ou a competição começar.
+Antes do início do campeonato, draft ou leilão, participantes podem propor o banimento ou desbanimento de Pokémon e alterar seu voto enquanto a proposta estiver aberta. A aprovação exige maioria dos participantes atuais. O autor pode cancelar sua proposta aberta, e o organizador pode excluir qualquer sugestão; excluir uma proposta aprovada não desfaz a decisão. A decisão atualiza a regulação vinculada dos inscritos e a regulação original do organizador, e equipes afetadas por um banimento precisam ser reenviadas. A entrada ou saída de participantes recalcula o eleitorado; o início da competição cancela votações abertas.
 
 ## Team Builder e regulações de campeonatos
 

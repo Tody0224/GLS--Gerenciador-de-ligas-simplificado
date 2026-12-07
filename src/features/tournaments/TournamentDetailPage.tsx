@@ -81,6 +81,8 @@ export const TournamentDetailPage: React.FC = () => {
     submitMatchPokemonLineup,
     proposePokemonBan,
     voteOnPokemonBan,
+    deletePokemonBanProposal,
+    cancelPokemonBanProposal,
     clearPokemonBanHistory,
     leaveTournament,
     startSwissPhase,
@@ -192,9 +194,8 @@ export const TournamentDetailPage: React.FC = () => {
     (r) => r.id === tournament.regulationSnapshot.id
   );
 
-  const existingImportedReg = userRegulations.find(
-    (r) => r.id === tournament.regulationSnapshot.id || r.sourceTournamentId === tournament.id
-  );
+  const existingImportedReg = userRegulations.find((r) => r.sourceTournamentId === tournament.id) ??
+    userRegulations.find((r) => r.id === tournament.regulationSnapshot.id);
 
   const handleRefreshTournamentRegulation = async () => {
     if (!liveOrganizerRegulation) return;
@@ -872,6 +873,8 @@ export const TournamentDetailPage: React.FC = () => {
           isOrganizer={isOrganizer}
           onPropose={(pokemonId, action) => proposePokemonBan(tournament.id, pokemonId, action)}
           onVote={(proposalId, choice) => voteOnPokemonBan(tournament.id, proposalId, choice)}
+          onDelete={(proposalId) => deletePokemonBanProposal(tournament.id, proposalId)}
+          onCancel={(proposalId) => cancelPokemonBanProposal(tournament.id, proposalId)}
           onClearHistory={() => clearPokemonBanHistory(tournament.id)}
         />
       )}

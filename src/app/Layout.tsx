@@ -19,10 +19,11 @@ import { useTournamentsStore } from '../store/useTournamentsStore';
 import { useToastStore } from '../store/useToastStore';
 import { ChangePasswordModal } from '../features/auth/ChangePasswordModal';
 import { AsyncStateNotice } from '../components/feedback/AsyncStateNotice';
+import { startAccountSync, useAccountSyncStatus } from '../services/storage/accountSync';
 
 export const Layout: React.FC = () => {
   const { session, logout, syncUsersFromStorage } = useAuthStore();
-  const { regulations, activeRegulationId, claimLegacyRegulations, ensureTournamentRegulation } = useRegulationsStore();
+  const { regulations, activeRegulationId, claimLegacyRegulations, syncTournamentRegulation } = useRegulationsStore();
   const { claimLegacyTeams } = useTeamsStore();
   const { friendships, messages, initSocialForUser } = useSocialStore();
   const {
@@ -33,6 +34,9 @@ export const Layout: React.FC = () => {
     pendingTournamentDeleteIds,
   } = useTournamentsStore();
   const pushToast = useToastStore((s) => s.pushToast);
+  const accountSyncError = useAccountSyncStatus((s) => s.error);
+  const isAccountSyncing = useAccountSyncStatus((s) => s.isSyncing);
+  const accountHasLoaded = useAccountSyncStatus((s) => s.hasLoaded);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isTeamBuilder = pathname === '/team-builder';
@@ -58,6 +62,7 @@ export const Layout: React.FC = () => {
 
     claimLegacyRegulations(session.userId);
     claimLegacyTeams(session.userId);
+    const stopAccountSync = startAccountSync(session.userId, session.token);
     void initSocialForUser(session.userId);
     void syncUsersFromStorage();
     void syncTournamentsFromServer();
@@ -70,9 +75,13 @@ export const Layout: React.FC = () => {
       }
     }, 15000);
 
-    return () => window.clearInterval(interval);
+    return () => {
+      stopAccountSync();
+      window.clearInterval(interval);
+    };
   }, [
     session?.userId,
+    session?.token,
     claimLegacyRegulations,
     claimLegacyTeams,
     initSocialForUser,
@@ -82,12 +91,10 @@ export const Layout: React.FC = () => {
 
   useEffect(() => {
     if (!session?.userId) return;
-    for (const regulation of regulations) {
-      if (!regulation.sourceTournamentId || (regulation.ownerUserId && regulation.ownerUserId !== session.userId)) continue;
-      const tournament = tournaments.find((item) => item.id === regulation.sourceTournamentId);
-      if (tournament) ensureTournamentRegulation(tournament.id, tournament.regulationSnapshot);
+    for (const tournament of tournaments) {
+      syncTournamentRegulation(tournament, session.userId, accountHasLoaded);
     }
-  }, [session?.userId, regulations, tournaments, ensureTournamentRegulation]);
+  }, [session?.userId, regulations, tournaments, syncTournamentRegulation, accountHasLoaded]);
 
   const socialBadgeCount = useMemo(() => {
     if (!session?.userId) return 0;
@@ -264,17 +271,19 @@ export const Layout: React.FC = () => {
         </NavLink>
       </nav>
 
-      {(syncError || showSyncLoading) && (
-        <div className="fixed bottom-24 right-4 z-40 max-w-sm shadow-2xl sm:bottom-4">
+      {(accountSyncError || isAccountSyncing || syncError || showSyncLoading) && (
+        <div className="fixed bottom-24 right-4 z-40 flex max-w-sm flex-col gap-2 shadow-2xl sm:bottom-4">
+          {accountSyncError && <AsyncStateNotice state="error" message={accountSyncError} />}
+          {!accountSyncError && isAccountSyncing && <AsyncStateNotice state="loading" message="Sincronizando equipes e regulações..." />}
           {syncError ? (
             <AsyncStateNotice
               state="error"
               message={syncError}
               onRetry={syncTournamentsFromServer}
             />
-          ) : (
+          ) : showSyncLoading ? (
             <AsyncStateNotice state="loading" message="Salvando alterações..." />
-          )}
+          ) : null}
         </div>
       )}
 

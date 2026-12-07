@@ -140,9 +140,8 @@ export const TournamentInvitePage: React.FC = () => {
     selectedTeam && hasAtLeastOnePokemon && blockingErrors.length === 0
   );
 
-  const existingImportedReg = userRegulations.find(
-    (r) => r.id === tournament.regulationSnapshot.id || r.sourceTournamentId === tournament.id
-  );
+  const existingImportedReg = userRegulations.find((r) => r.sourceTournamentId === tournament.id) ??
+    userRegulations.find((r) => r.id === tournament.regulationSnapshot.id);
 
   const ensureRegulationInAccount = () => {
     const imported = ensureTournamentRegulation(tournament.id, tournament.regulationSnapshot);

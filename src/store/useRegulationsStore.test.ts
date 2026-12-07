@@ -92,7 +92,7 @@ function makeTeamMember(pokemonId: number, slot: number): TeamMember {
 
 afterEach(() => {
   useAuthStore.setState({ session: null });
-  useRegulationsStore.setState({ regulations: [], activeRegulationId: null });
+  useRegulationsStore.setState({ regulations: [], activeRegulationId: null, dismissedTournamentRegulations: {} });
   useTournamentsStore.setState({
     tournaments: [],
     isSyncing: false,
@@ -191,6 +191,76 @@ describe('regulation synchronization', () => {
       updatedAt: '2026-01-02T00:00:00Z',
     });
     expect(useRegulationsStore.getState().regulations).toBe(before);
+  });
+
+  it('updates the organizer original for approved bans and unbans without replaying older votes', () => {
+    useAuthStore.setState({
+      session: { userId: 'organizer', username: 'Organizador', loggedInAt: '2026-01-01T00:00:00Z' },
+    });
+    const original = { ...regulation, ownerUserId: 'organizer', name: 'Minha regulação' };
+    const other = { ...original, id: 'other' };
+    useRegulationsStore.setState({ regulations: [original, other] });
+    const ban = {
+      ...tournament,
+      regulationSnapshot: { ...regulation, bannedPokemonIds: [25] },
+      pokemonVoteOverrides: { '25': 'ban' as const },
+      pokemonVoteOverrideVersions: { '25': '2026-01-02T00:00:00.000Z|vote-1' },
+    };
+    useRegulationsStore.getState().syncTournamentRegulation(ban, 'organizer', true);
+    expect(useRegulationsStore.getState().regulations[0].bannedPokemonIds).toEqual([25]);
+    expect(useRegulationsStore.getState().regulations[0].name).toBe('Minha regulação');
+    expect(useRegulationsStore.getState().regulations[1]).toEqual(other);
+    const unban = {
+      ...ban,
+      pokemonVoteOverrides: { '25': 'unban' as const },
+      pokemonVoteOverrideVersions: { '25': '2026-01-03T00:00:00.000Z|vote-2' },
+    };
+    useRegulationsStore.getState().syncTournamentRegulation(unban, 'organizer', true);
+    expect(useRegulationsStore.getState().regulations[0].bannedPokemonIds).toEqual([]);
+    useRegulationsStore.getState().syncTournamentRegulation(ban, 'organizer', true);
+    expect(useRegulationsStore.getState().regulations[0].bannedPokemonIds).toEqual([]);
+  });
+
+  it('creates and refreshes the linked regulation for participants, including whitelist unbans', () => {
+    vi.stubGlobal('crypto', { randomUUID: () => 'participant-copy' });
+    useAuthStore.setState({
+      session: { userId: 'player', username: 'Jogador', loggedInAt: '2026-01-01T00:00:00Z' },
+    });
+    const joined = {
+      ...tournament,
+      participants: [makeParticipant('player', 'Jogador')],
+      regulationSnapshot: { ...regulation, ruleType: 'only_selected' as const, allowedPokemonIds: [25] },
+    };
+    useRegulationsStore.getState().syncTournamentRegulation(joined, 'player', false);
+    expect(useRegulationsStore.getState().regulations).toEqual([]);
+    useRegulationsStore.getState().syncTournamentRegulation(joined, 'player', true);
+    const linked = useRegulationsStore.getState().regulations[0];
+    expect(linked.sourceTournamentId).toBe(joined.id);
+    expect(linked.ownerUserId).toBe('player');
+    const updated = {
+      ...joined,
+      regulationSnapshot: { ...joined.regulationSnapshot, allowedPokemonIds: [25, 6], updatedAt: '2026-01-02T00:00:00Z' },
+    };
+    useRegulationsStore.getState().syncTournamentRegulation(updated, 'player', true);
+    expect(useRegulationsStore.getState().regulations).toHaveLength(1);
+    expect(useRegulationsStore.getState().regulations[0].allowedPokemonIds).toEqual([25, 6]);
+    expect(useRegulationsStore.getState().regulations[0].id).toBe(linked.id);
+  });
+
+  it('does not recreate a deliberately deleted linked regulation until explicitly imported again', () => {
+    vi.stubGlobal('crypto', { randomUUID: () => 'participant-copy' });
+    useAuthStore.setState({
+      session: { userId: 'player', username: 'Jogador', loggedInAt: '2026-01-01T00:00:00Z' },
+    });
+    const joined = { ...tournament, participants: [makeParticipant('player', 'Jogador')] };
+    useTournamentsStore.setState({ tournaments: [joined] });
+    useRegulationsStore.getState().syncTournamentRegulation(joined, 'player', true);
+    useRegulationsStore.getState().deleteRegulation('participant-copy');
+    useRegulationsStore.getState().syncTournamentRegulation(joined, 'player', true);
+    expect(useRegulationsStore.getState().regulations).toEqual([]);
+    useRegulationsStore.getState().ensureTournamentRegulation(joined.id, joined.regulationSnapshot);
+    expect(useRegulationsStore.getState().regulations).toHaveLength(1);
+    expect(useRegulationsStore.getState().dismissedTournamentRegulations.player).toEqual([]);
   });
 
   it('refreshes only the requested tournament and reports a failed save', async () => {

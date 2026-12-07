@@ -91,9 +91,10 @@ async function postTournamentAction(
   url: string,
   body: Record<string, unknown>
 ): Promise<{ ok: boolean; error?: string; tournament?: Tournament }> {
+  const token = useAuthStore.getState().session?.token;
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   });
   const data = (await response.json()) as {
@@ -177,6 +178,8 @@ interface TournamentsState {
     tournamentId: string, proposalId: string, choice: 'yes' | 'no'
   ) => Promise<ActionResult>;
   clearPokemonBanHistory: (tournamentId: string) => Promise<ActionResult>;
+  deletePokemonBanProposal: (tournamentId: string, proposalId: string) => Promise<ActionResult>;
+  cancelPokemonBanProposal: (tournamentId: string, proposalId: string) => Promise<ActionResult>;
   updateTournamentRegulation: (regulation: Regulation) => void;
   refreshTournamentRegulationSnapshot: (tournamentId: string, regulation: Regulation) => Promise<ActionResult>;
   createTournament: (params: CreateTournamentParams) => Tournament;
@@ -234,6 +237,12 @@ export const useTournamentsStore = create<TournamentsState>()(
 
       clearPokemonBanHistory: async (tournamentId) =>
         sendPokemonVoteAction(tournamentId, 'pokemon-proposals/clear-history', {}),
+
+      deletePokemonBanProposal: async (tournamentId, proposalId) =>
+        sendPokemonVoteAction(tournamentId, `pokemon-proposals/${encodeURIComponent(proposalId)}/delete`, {}),
+
+      cancelPokemonBanProposal: async (tournamentId, proposalId) =>
+        sendPokemonVoteAction(tournamentId, `pokemon-proposals/${encodeURIComponent(proposalId)}/cancel`, {}),
 
       syncTournamentsFromServer: async () => {
         if (get().isSyncing) return;
@@ -1575,6 +1584,7 @@ async function processQueuedTournamentChanges(tournamentId: string): Promise<voi
                   regulationSnapshot: savedTournament.regulationSnapshot,
                   pokemonBanProposals: savedTournament.pokemonBanProposals,
                   pokemonVoteOverrides: savedTournament.pokemonVoteOverrides,
+                  pokemonVoteOverrideVersions: savedTournament.pokemonVoteOverrideVersions,
                   participants: tournament.participants.map((participant) =>
                     savedTournament.participants.find((saved) => saved.userId === participant.userId)?.teamStatus === 'pending'
                       ? { ...participant, teamStatus: 'pending' as const }

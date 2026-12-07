@@ -203,6 +203,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           userId: data.session.userId,
           username: data.session.username,
           loggedInAt: new Date().toISOString(),
+          token: data.session.token,
         };
         persistSession(session, rememberMe);
         set({ session });
@@ -273,6 +274,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           userId: data.session.userId,
           username: data.session.username,
           loggedInAt: new Date().toISOString(),
+          token: data.session.token,
         };
         persistSession(session, rememberMe);
         set({ session });
@@ -374,6 +376,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: () => {
+    const token = get().session?.token;
+    if (token) {
+      void fetch('/api/account-session', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      }).then((response) => {
+        if (!response.ok) console.warn('Não foi possível encerrar a sessão no servidor:', response.status);
+      }).catch((error: unknown) => console.warn('Não foi possível encerrar a sessão no servidor:', error));
+    }
     persistSession(null);
     set({ session: null });
   },
