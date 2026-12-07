@@ -97,6 +97,7 @@ export const TeamBuilderPage: React.FC = () => {
   const [copiedPasteMode, setCopiedPasteMode] = useState<'full' | 'ots' | null>(null);
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
   const catalogSearchRef = useRef<HTMLInputElement | null>(null);
+  const catalogResultsRef = useRef<HTMLDivElement | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -354,6 +355,7 @@ export const TeamBuilderPage: React.FC = () => {
 
   useEffect(() => {
     setVisibleLimit(18);
+    if (catalogResultsRef.current) catalogResultsRef.current.scrollTop = 0;
   }, [
     currentRegulation?.id,
     searchTerm,
@@ -1041,7 +1043,7 @@ export const TeamBuilderPage: React.FC = () => {
         ref={catalogSectionRef}
         className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5"
       >
-        <div className="sticky top-0 z-20 -mx-5 px-5 pt-5 pb-4 max-h-[50vh] overflow-y-auto rounded-t-2xl bg-slate-900 space-y-5 shadow-lg">
+        <div className="sm:sticky sm:top-0 sm:z-20 -mx-5 px-5 pt-5 pb-4 rounded-t-2xl bg-slate-900 space-y-5 shadow-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold text-white">
@@ -1285,7 +1287,13 @@ export const TeamBuilderPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <>
+          <div
+            ref={catalogResultsRef}
+            role="region"
+            aria-label="Lista de Pokémon permitidos"
+            tabIndex={0}
+            className="max-h-[60vh] overflow-y-auto pr-2"
+          >
             <div className="flex flex-wrap justify-center gap-4">
               {displayedPokemon.map((pokemon) => {
                 const alreadyInTeam = activeTeam.members.some(
@@ -1355,7 +1363,7 @@ export const TeamBuilderPage: React.FC = () => {
                 </button>
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
         </div>
