@@ -24,10 +24,9 @@ import { CompetitiveTeam, TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
 import { BaseStats, MoveDetail, PokemonDetail, StatKey } from '../../../domain/models/pokemon';
 import {
-  formatNatureEffectLabel,
-  NATURES,
   STAT_SHORT_LABELS,
 } from '../../../domain/constants/natures';
+import { NatureSelect } from './NatureSelect';
 import { COMPETITIVE_ITEM_SLUGS } from '../../../domain/constants/competitiveItems';
 import {
   CHAMPIONS_FALLBACK_VERSION_GROUP,
@@ -1087,7 +1086,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
 
                 <div className="text-right text-[11px] text-slate-400 space-y-0.5">
                   <div>
-                    Nature: <strong className="text-slate-200">{selectedMember.nature}</strong>
+                    Natureza: <strong className="text-slate-200">{selectedMember.nature}</strong>
                   </div>
                   <div>
                     Item:{' '}
@@ -1435,18 +1434,12 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               {/* Nature, Habilidade e Item */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-0.5">Nature</label>
-                  <select
+                  <label className="block text-[10px] text-slate-400 mb-0.5">Natureza</label>
+                  <NatureSelect
                     value={opponentNature}
-                    onChange={(e) => setOpponentNature(e.target.value)}
+                    onChange={setOpponentNature}
                     className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
-                  >
-                    {NATURES.map((n) => (
-                      <option key={n.name} value={n.name}>
-                        {formatNatureEffectLabel(n)}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div>

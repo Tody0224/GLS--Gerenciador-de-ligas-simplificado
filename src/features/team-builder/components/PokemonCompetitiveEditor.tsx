@@ -18,8 +18,6 @@ import { Regulation } from '../../../domain/models/regulation';
 import { StatKey } from '../../../domain/models/pokemon';
 import {
   applyNatureSign,
-  formatNatureEffectLabel,
-  NATURES,
   STAT_SHORT_LABELS,
 } from '../../../domain/constants/natures';
 import { getVersionLabel } from '../../../domain/constants/versionGroups';
@@ -43,6 +41,7 @@ import { TypeBadge } from '../../../components/pokemon/TypeBadge';
 import { ItemSprite } from '../../../components/pokemon/ItemSprite';
 import { MoveSelectorModal } from './MoveSelectorModal';
 import { ItemSelectorModal } from './ItemSelectorModal';
+import { NatureSelect } from './NatureSelect';
 
 interface PokemonCompetitiveEditorProps {
   slotIndex: number;
@@ -620,17 +619,11 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">
               Natureza:
             </span>
-            <select
+            <NatureSelect
               value={member.nature}
-              onChange={(e) => onUpdate({ nature: e.target.value })}
+              onChange={(nature) => onUpdate({ nature })}
               className="w-full max-w-xs min-w-0 px-3 py-1.5 lg:py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
-            >
-              {NATURES.map((nat) => (
-                <option key={nat.name} value={nat.name}>
-                  {formatNatureEffectLabel(nat)}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div className="px-2.5 py-1.5 lg:py-1 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">

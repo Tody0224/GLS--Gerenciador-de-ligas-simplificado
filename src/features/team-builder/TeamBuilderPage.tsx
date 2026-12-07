@@ -28,7 +28,6 @@ import { useTeamsStore } from '../../store/useTeamsStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
 import { useTournamentsStore } from '../../store/useTournamentsStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { getPokemonTypeLabel, POKEMON_TYPES } from '../../domain/constants/types';
 import { getVersionLabel } from '../../domain/constants/versionGroups';
 import { AsyncStateNotice } from '../../components/feedback/AsyncStateNotice';
 import {
@@ -65,6 +64,8 @@ import { exportTeamToPokePaste } from '../../domain/serializers/pokepasteSeriali
 import { PokemonStatSort, sortPokemonByStats } from '../../domain/calculators/pokemonStatSort';
 import { PokemonStatSortSelect } from '../../components/pokemon/PokemonStatSortSelect';
 import { usePokemonBaseStats } from '../../hooks/usePokemonBaseStats';
+import { nextSelectedSlot } from './nextSelectedSlot';
+import { PokemonTypeFilter } from './components/PokemonTypeFilter';
 
 export const TeamBuilderPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
@@ -1040,6 +1041,7 @@ export const TeamBuilderPage: React.FC = () => {
         ref={catalogSectionRef}
         className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5"
       >
+        <div className="sticky top-0 z-20 -mx-5 px-5 pt-5 pb-4 max-h-[50vh] overflow-y-auto rounded-t-2xl bg-slate-900 space-y-5 shadow-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold text-white">
@@ -1079,34 +1081,22 @@ export const TeamBuilderPage: React.FC = () => {
 
           <div className="relative flex items-center">
             <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-            <select
+            <PokemonTypeFilter
               value={primaryType}
-              onChange={(e) => setPrimaryType(e.target.value)}
+              onChange={setPrimaryType}
+              label="Tipo 1 (Todos)"
               className="w-full pl-8 pr-6 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
-            >
-              <option value="">Tipo 1 (Todos)</option>
-              {POKEMON_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {getPokemonTypeLabel(t)}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div className="relative flex items-center">
             <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-            <select
+            <PokemonTypeFilter
               value={secondaryType}
-              onChange={(e) => setSecondaryType(e.target.value)}
+              onChange={setSecondaryType}
+              label="Tipo 2 (Opcional)"
               className="w-full pl-8 pr-6 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
-            >
-              <option value="">Tipo 2 (Opcional)</option>
-              {POKEMON_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {getPokemonTypeLabel(t)}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div>
@@ -1252,6 +1242,20 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
         )}
 
+        {!hasSearchError && !isFiltering && filteredAllowedPokemon.length > 0 && (
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+            <span>
+              Mostrando <strong className="text-slate-200">{displayedPokemon.length}</strong> de{' '}
+              <strong className="text-slate-200">{filteredAllowedPokemon.length}</strong> Pokémon permitidos encontrados
+            </span>
+            <span>
+              Destino ao adicionar:{' '}
+              <strong className="text-indigo-300">Aba #{targetSlotIndex + 1}</strong>
+            </span>
+          </div>
+        )}
+        </div>
+
         {hasSearchError ? (
           <AsyncStateNotice
             state="error"
@@ -1282,17 +1286,6 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>
-                Mostrando <strong className="text-slate-200">{displayedPokemon.length}</strong> de{' '}
-                <strong className="text-slate-200">{filteredAllowedPokemon.length}</strong> Pokémon permitidos encontrados
-              </span>
-              <span>
-                Destino ao adicionar:{' '}
-                <strong className="text-indigo-300">Aba #{targetSlotIndex + 1}</strong>
-              </span>
-            </div>
-
             <div className="flex flex-wrap justify-center gap-4">
               {displayedPokemon.map((pokemon) => {
                 const alreadyInTeam = activeTeam.members.some(
@@ -1344,7 +1337,7 @@ export const TeamBuilderPage: React.FC = () => {
                         },
                         moves: [null, null, null, null],
                       });
-                      setSelectedSlot(destinationSlot);
+                      setSelectedSlot(nextSelectedSlot(activeTeam.members, destinationSlot));
                     }}
                   />
                 );

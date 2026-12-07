@@ -4,13 +4,12 @@ import { Sliders, Trash2, Sparkles } from 'lucide-react';
 import { TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
 import {
-  formatNatureEffectLabel,
-  NATURES,
   STAT_SHORT_LABELS,
 } from '../../../domain/constants/natures';
 import { fetchPokemonDetail } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
 import { StatBar } from '../../../components/pokemon/StatBar';
+import { NatureSelect } from './NatureSelect';
 
 interface MemberQuickEditorProps {
   slotIndex: number;
@@ -154,17 +153,11 @@ export const MemberQuickEditor: React.FC<MemberQuickEditorProps> = ({
               <label className="block text-[11px] font-semibold uppercase text-slate-400">
                 Natureza
               </label>
-              <select
+              <NatureSelect
                 value={member.nature}
-                onChange={(e) => onUpdate({ nature: e.target.value })}
+                onChange={(nature) => onUpdate({ nature })}
                 className="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
-              >
-                {NATURES.map((nat) => (
-                  <option key={nat.name} value={nat.name}>
-                    {formatNatureEffectLabel(nat)}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { applyNatureSign, formatNatureEffectLabel, formatNatureLabel, NATURES } from './natures';
+import { applyNatureSign, formatNatureEffectLabel, NATURES } from './natures';
 
 it('altera a natureza por sinais preservando o outro lado quando possível', () => {
   expect(applyNatureSign('Adamant', 'speed', '+')).toBe('Jolly');
@@ -11,10 +11,10 @@ it('altera a natureza por sinais preservando o outro lado quando possível', () 
   expect(applyNatureSign('Jolly', 'hp', '+')).toBeNull();
 });
 
-it('ordena pelos nomes portugueses sem alterar os identificadores Showdown', () => {
-  const labels = NATURES.map(formatNatureLabel);
-  expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, 'pt-BR')));
-  expect(labels).toContain('Alegre (Jolly)');
+it('ordena as naturezas pelos nomes em inglês', () => {
+  const names = NATURES.map((nature) => nature.name);
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
+  expect(names[0]).toBe('Adamant');
 });
 
 it('sinaliza os atributos modificados e as naturezas neutras', () => {

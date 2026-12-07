@@ -19,7 +19,6 @@ import {
 import { CompetitiveTeam, TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
 import { PokemonDetail } from '../../../domain/models/pokemon';
-import { getPokemonTypeLabel, POKEMON_TYPES } from '../../../domain/constants/types';
 import { getVersionLabel } from '../../../domain/constants/versionGroups';
 import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
 import {
@@ -37,6 +36,7 @@ import {
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
 import { PokemonStatSortSelect } from '../../../components/pokemon/PokemonStatSortSelect';
 import { PokemonStatSort, sortPokemonByStats } from '../../../domain/calculators/pokemonStatSort';
+import { PokemonTypeFilter } from './PokemonTypeFilter';
 
 interface SpeedComparisonViewProps {
   teams: CompetitiveTeam[];
@@ -897,18 +897,12 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               />
             </div>
 
-            <select
+            <PokemonTypeFilter
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
+              onChange={setTypeFilter}
+              label="Todos os tipos"
               className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
-            >
-              <option value="">Todos os tipos</option>
-              {POKEMON_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {getPokemonTypeLabel(t)}
-                </option>
-              ))}
-            </select>
+            />
             <div className="w-full sm:w-56">
               <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Velocidade de batalha" />
             </div>

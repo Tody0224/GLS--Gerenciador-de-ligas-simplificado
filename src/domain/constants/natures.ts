@@ -33,11 +33,7 @@ export const NATURES: NatureModifier[] = ([
   { name: 'Sassy', localizedName: 'Sassy (Atrevida)', increased: 'specialDefense', decreased: 'speed' },
   { name: 'Serious', localizedName: 'Serious (Séria)', increased: null, decreased: null },
   { name: 'Timid', localizedName: 'Timid (Tímida)', increased: 'speed', decreased: 'attack' },
-] satisfies NatureModifier[]).sort((a, b) => {
-  const portugueseName = (nature: NatureModifier) =>
-    nature.localizedName.match(/\(([^)]+)\)/)?.[1] ?? nature.localizedName;
-  return portugueseName(a).localeCompare(portugueseName(b), 'pt-BR') || a.name.localeCompare(b.name);
-});
+] satisfies NatureModifier[]).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 
 export function formatNatureLabel(nature: NatureModifier): string {
   const match = nature.localizedName.match(/\(([^)]+)\)/);

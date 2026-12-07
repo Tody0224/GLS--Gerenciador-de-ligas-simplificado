@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X, Search, Filter, Swords, Check, Info } from 'lucide-react';
 import { MoveDetail, PokemonMoveLearnDetail } from '../../../domain/models/pokemon';
-import { getPokemonTypeLabel, POKEMON_TYPES } from '../../../domain/constants/types';
+import { getPokemonTypeLabel } from '../../../domain/constants/types';
 import {
   CHAMPIONS_FALLBACK_VERSION_GROUP,
   CHAMPIONS_VERSION_GROUP,
@@ -15,6 +15,7 @@ import { fetchMoveDetail } from '../../../services/pokeapi/endpoints';
 import { TypeBadge } from '../../../components/pokemon/TypeBadge';
 import { useEscapeKey } from '../../../hooks/useEscapeKey';
 import { filterAndSortMoves, MovePriorityFilter, MoveSort } from './moveSelectorFilters';
+import { PokemonTypeFilter } from './PokemonTypeFilter';
 
 interface MoveSelectorModalProps {
   isOpen: boolean;
@@ -266,18 +267,12 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
 
           <div className="relative flex items-center">
             <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-            <select
+            <PokemonTypeFilter
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
+              onChange={setTypeFilter}
+              label="Todos os tipos"
               className="w-full pl-8 pr-6 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
-            >
-              <option value="">Todos os Tipos</option>
-              {POKEMON_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {getPokemonTypeLabel(t)}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <select
