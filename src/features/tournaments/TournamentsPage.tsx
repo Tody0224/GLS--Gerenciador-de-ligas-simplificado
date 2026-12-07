@@ -318,7 +318,7 @@ export const TournamentsPage: React.FC = () => {
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
-      <div className="shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
             <Trophy className="w-6 h-6 text-indigo-400" />
@@ -339,7 +339,7 @@ export const TournamentsPage: React.FC = () => {
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
+      <div className="flex-1 min-h-0 overflow-y-auto tournament-page-scroll space-y-5">
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5">
         <form
           onSubmit={handleJoinByCode}

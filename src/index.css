@@ -61,6 +61,16 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  .tournament-page-scroll {
+    padding-inline: max(1rem, calc((100% - 80rem) / 2 + 1rem));
+  }
+
+  @media (min-width: 640px) {
+    .tournament-page-scroll {
+      padding-inline: max(1.5rem, calc((100% - 80rem) / 2 + 1.5rem));
+    }
+  }
 }
 
   @media (min-width: 1024px) {

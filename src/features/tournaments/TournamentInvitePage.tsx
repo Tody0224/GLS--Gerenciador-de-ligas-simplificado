@@ -71,7 +71,7 @@ export const TournamentInvitePage: React.FC = () => {
 
   if (!tournament && isSyncing) {
     return (
-      <div className="max-w-xl mx-auto rounded-2xl bg-slate-900 border border-slate-800 p-10 text-center space-y-3">
+      <div className="w-[calc(100%-2rem)] max-w-xl mx-auto rounded-2xl bg-slate-900 border border-slate-800 p-10 text-center space-y-3">
         <Loader2 className="w-10 h-10 text-indigo-400 animate-spin mx-auto" />
         <h2 className="text-lg font-bold text-white">Carregando convite do campeonato...</h2>
         <p className="text-xs text-slate-400">
@@ -83,7 +83,7 @@ export const TournamentInvitePage: React.FC = () => {
 
   if (!tournament) {
     return (
-      <div className="max-w-xl mx-auto rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center space-y-4">
+      <div className="w-[calc(100%-2rem)] max-w-xl mx-auto rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center space-y-4">
         <AlertTriangle className="w-12 h-12 text-amber-400 mx-auto" />
         <h2 className="text-xl font-bold text-white">Convite não encontrado</h2>
         <p className="text-xs text-slate-400">
@@ -184,7 +184,7 @@ export const TournamentInvitePage: React.FC = () => {
   };
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto pr-1">
+    <div className="h-full min-h-0 overflow-y-auto px-4 sm:px-6">
     <div className="max-w-3xl mx-auto space-y-6">
       <Link
         to="/campeonatos"

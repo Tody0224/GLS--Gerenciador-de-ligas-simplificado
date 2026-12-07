@@ -146,7 +146,7 @@ export const TournamentDetailPage: React.FC = () => {
 
   if (!tournament) {
     return (
-      <div className="max-w-xl mx-auto rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center space-y-4">
+      <div className="w-[calc(100%-2rem)] max-w-xl mx-auto rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center space-y-4">
         <AlertCircle className="w-12 h-12 text-rose-400 mx-auto" />
         <h2 className="text-xl font-bold text-white">Campeonato não encontrado</h2>
         <Link
@@ -387,7 +387,7 @@ export const TournamentDetailPage: React.FC = () => {
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/campeonatos"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white"
@@ -412,7 +412,7 @@ export const TournamentDetailPage: React.FC = () => {
           )}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1 custom-scrollbar">
+      <div className="flex-1 min-h-0 overflow-y-auto tournament-page-scroll custom-scrollbar">
         <div className="space-y-4 pb-8">
           {/* Cabeçalho do Torneio com Logo */}
           <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-4">

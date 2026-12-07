@@ -34,7 +34,9 @@ export const Layout: React.FC = () => {
   } = useTournamentsStore();
   const pushToast = useToastStore((s) => s.pushToast);
   const navigate = useNavigate();
-  const isTeamBuilder = useLocation().pathname === '/team-builder';
+  const { pathname } = useLocation();
+  const isTeamBuilder = pathname === '/team-builder';
+  const isTournaments = pathname === '/campeonatos' || pathname.startsWith('/campeonatos/');
 
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [showSyncLoading, setShowSyncLoading] = useState(false);
@@ -226,7 +228,7 @@ export const Layout: React.FC = () => {
       </header>
 
       <main className={`flex-1 min-h-0 w-full mx-auto pt-3 pb-20 sm:pb-3 flex flex-col overflow-hidden ${
-        isTeamBuilder ? '' : 'max-w-7xl px-4 sm:px-6'
+        isTeamBuilder || isTournaments ? '' : 'max-w-7xl px-4 sm:px-6'
       }`}>
         <Outlet />
       </main>
