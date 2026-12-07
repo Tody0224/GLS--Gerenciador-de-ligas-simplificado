@@ -176,6 +176,7 @@ interface TournamentsState {
   voteOnPokemonBan: (
     tournamentId: string, proposalId: string, choice: 'yes' | 'no'
   ) => Promise<ActionResult>;
+  clearPokemonBanHistory: (tournamentId: string) => Promise<ActionResult>;
   updateTournamentRegulation: (regulation: Regulation) => void;
   refreshTournamentRegulationSnapshot: (tournamentId: string, regulation: Regulation) => Promise<ActionResult>;
   createTournament: (params: CreateTournamentParams) => Tournament;
@@ -230,6 +231,9 @@ export const useTournamentsStore = create<TournamentsState>()(
 
       voteOnPokemonBan: async (tournamentId, proposalId, choice) =>
         sendPokemonVoteAction(tournamentId, `pokemon-proposals/${encodeURIComponent(proposalId)}/vote`, { choice }),
+
+      clearPokemonBanHistory: async (tournamentId) =>
+        sendPokemonVoteAction(tournamentId, 'pokemon-proposals/clear-history', {}),
 
       syncTournamentsFromServer: async () => {
         if (get().isSyncing) return;
@@ -1482,7 +1486,7 @@ async function sendPokemonVoteAction(
   body: Record<string, unknown>
 ): Promise<ActionResult> {
   const session = useAuthStore.getState().session;
-  if (!session) return { ok: false, error: 'Entre na sua conta para participar da votação.' };
+  if (!session) return { ok: false, error: 'Entre na sua conta para realizar esta ação.' };
   if (useTournamentsStore.getState().pendingTournamentIds.includes(tournamentId)) {
     await syncQueuedTournament(tournamentId);
     if (useTournamentsStore.getState().pendingTournamentIds.includes(tournamentId)) {
@@ -1509,7 +1513,7 @@ async function sendPokemonVoteAction(
     }
     return { ok: true, tournamentId };
   } catch {
-    return { ok: false, error: 'Não foi possível registrar a ação. Verifique a conexão e tente novamente.' };
+    return { ok: false, error: 'Não foi possível concluir a ação. Verifique a conexão e tente novamente.' };
   }
 }
 

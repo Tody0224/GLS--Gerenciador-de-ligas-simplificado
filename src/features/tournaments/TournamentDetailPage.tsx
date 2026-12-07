@@ -81,6 +81,7 @@ export const TournamentDetailPage: React.FC = () => {
     submitMatchPokemonLineup,
     proposePokemonBan,
     voteOnPokemonBan,
+    clearPokemonBanHistory,
     leaveTournament,
     startSwissPhase,
     submitSwissMatchResult,
@@ -868,8 +869,10 @@ export const TournamentDetailPage: React.FC = () => {
         <PokemonBanVotingPanel
           tournament={tournament}
           currentUserId={session?.userId ?? ''}
+          isOrganizer={isOrganizer}
           onPropose={(pokemonId, action) => proposePokemonBan(tournament.id, pokemonId, action)}
           onVote={(proposalId, choice) => voteOnPokemonBan(tournament.id, proposalId, choice)}
+          onClearHistory={() => clearPokemonBanHistory(tournament.id)}
         />
       )}
       {activeTab === 'friends' && (

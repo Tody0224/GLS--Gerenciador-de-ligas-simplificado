@@ -8,12 +8,14 @@ import { fetchAllPokemonIndex } from '../../../services/pokeapi/endpoints';
 interface PokemonBanVotingPanelProps {
   tournament: Tournament;
   currentUserId: string;
+  isOrganizer: boolean;
   onPropose: (pokemonId: number, action: 'ban' | 'unban') => Promise<{ ok: boolean; error?: string }>;
   onVote: (proposalId: string, choice: 'yes' | 'no') => Promise<{ ok: boolean; error?: string }>;
+  onClearHistory: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
-  tournament, currentUserId, onPropose, onVote,
+  tournament, currentUserId, isOrganizer, onPropose, onVote, onClearHistory,
 }) => {
   const [search, setSearch] = useState('');
   const [working, setWorking] = useState(false);
@@ -111,8 +113,9 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
         <h3 className="text-base font-bold text-white">Votação de Pokémon</h3>
         <p className="mt-1 text-xs text-slate-400">
           Participantes podem propor banimento ou desbanimento antes do início do campeonato, draft ou leilão.
-          A aprovação exige maioria dos inscritos no momento da proposta; cada participante vota uma vez.
-          Mudanças nos inscritos ou o início do campeonato cancelam votações abertas.
+          A aprovação exige maioria dos participantes atuais; cada participante vota uma vez.
+          Se alguém entrar no campeonato, os votos necessários são recalculados sem cancelar votações abertas.
+          O início do campeonato cancela as votações abertas.
         </p>
         <p className="mt-1 text-xs text-slate-400">
           Um banimento aprovado pode exigir que os participantes reenviem suas equipes.
@@ -184,6 +187,20 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
                 Histórico de propostas ({proposalHistory.length})
               </summary>
               <div className="space-y-2 border-t border-slate-800 p-3">
+                {isOrganizer && (
+                  <button
+                    type="button"
+                    disabled={working}
+                    onClick={() => {
+                      if (window.confirm('Apagar o histórico de propostas? Votações abertas serão mantidas.')) {
+                        void run(onClearHistory);
+                      }
+                    }}
+                    className="rounded-lg border border-rose-800 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-950/60 disabled:opacity-40"
+                  >
+                    Apagar histórico
+                  </button>
+                )}
                 {proposalHistory.map(renderProposal)}
               </div>
             </details>

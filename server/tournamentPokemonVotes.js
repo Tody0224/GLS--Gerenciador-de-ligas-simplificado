@@ -36,6 +36,13 @@ function invalidateTeams(tournament) {
   }
 }
 
+function updateProposalParticipants(proposal, participantIds) {
+  proposal.eligibleUserIds = [...participantIds];
+  proposal.votes = Object.fromEntries(
+    Object.entries(proposal.votes).filter(([userId]) => participantIds.has(userId))
+  );
+}
+
 export function hasInvalidPokemonVoteTeams(tournament) {
   if (Object.keys(tournament.pokemonVoteOverrides ?? {}).length === 0) return false;
   return tournament.participants.some((participant) =>
@@ -56,18 +63,16 @@ export function mergeTournamentVotes(incoming, existing) {
   const participantIds = new Set(tournament.participants.map((participant) => participant.userId));
   for (const proposal of tournament.pokemonBanProposals) {
     if (proposal.status !== 'open') continue;
-    const sameParticipants = proposal.eligibleUserIds.length === participantIds.size &&
-      proposal.eligibleUserIds.every((userId) => participantIds.has(userId));
     const regulationChanged =
       isAllowed(tournament.regulationSnapshot, proposal.pokemonId) !== (proposal.action === 'ban');
-    if (!canVote(tournament) || !sameParticipants || regulationChanged) {
+    if (!canVote(tournament) || regulationChanged) {
       proposal.status = 'cancelled';
       proposal.cancellationReason = !canVote(tournament)
         ? 'tournament_started'
-        : !sameParticipants
-          ? 'participants_changed'
-          : 'regulation_changed';
+        : 'regulation_changed';
       proposal.closedAt = new Date().toISOString();
+    } else {
+      updateProposalParticipants(proposal, participantIds);
     }
   }
   if (Object.keys(tournament.pokemonVoteOverrides).length > 0) invalidateTeams(tournament);
@@ -126,18 +131,16 @@ export function castPokemonVote(tournament, userId, proposalId, choice) {
   if (!proposal || proposal.status !== 'open' || !canVote(tournament)) {
     return { ok: false, status: 409, error: 'Esta votação não está aberta.' };
   }
-  if (!proposal.eligibleUserIds.includes(userId) || !tournament.participants.some((participant) => participant.userId === userId)) {
+  const participantIds = new Set(tournament.participants.map((participant) => participant.userId));
+  if (!participantIds.has(userId)) {
     return { ok: false, status: 403, error: 'Somente participantes desta votação podem votar.' };
   }
   if (choice !== 'yes' && choice !== 'no') {
     return { ok: false, status: 400, error: 'Voto inválido.' };
   }
+  updateProposalParticipants(proposal, participantIds);
   if (Object.hasOwn(proposal.votes, userId)) {
     return { ok: false, status: 409, error: 'Você já votou nesta proposta.' };
-  }
-  const participantIds = new Set(tournament.participants.map((participant) => participant.userId));
-  if (participantIds.size !== proposal.eligibleUserIds.length || !proposal.eligibleUserIds.every((id) => participantIds.has(id))) {
-    return { ok: false, status: 409, error: 'Os participantes mudaram; esta votação precisa ser recriada.' };
   }
   if (isAllowed(tournament.regulationSnapshot, proposal.pokemonId) !== (proposal.action === 'ban')) {
     return { ok: false, status: 409, error: 'A situação do Pokémon mudou; esta votação precisa ser recriada.' };
@@ -161,5 +164,15 @@ export function castPokemonVote(tournament, userId, proposalId, choice) {
     proposal.closedAt = now;
   }
   tournament.updatedAt = now;
+  return { ok: true, tournament };
+}
+
+export function clearPokemonVoteHistory(tournament, userId) {
+  if (tournament.organizerUserId !== userId) {
+    return { ok: false, status: 403, error: 'Somente o organizador pode apagar o histórico de propostas.' };
+  }
+  tournament.pokemonBanProposals = (tournament.pokemonBanProposals ?? [])
+    .filter((proposal) => proposal.status === 'open');
+  tournament.updatedAt = new Date().toISOString();
   return { ok: true, tournament };
 }

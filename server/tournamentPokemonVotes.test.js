@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cancelOpenPokemonVotes,
   castPokemonVote,
+  clearPokemonVoteHistory,
   mergeTournamentVotes,
   proposePokemonVote,
 } from './tournamentPokemonVotes.js';
@@ -10,6 +11,7 @@ function tournament(ruleType = 'allow_all_except_banned') {
   return {
     status: 'inscricoes_abertas',
     format: 'standard',
+    organizerUserId: 'owner',
     regulationSnapshot: { ruleType, allowedPokemonIds: [25], bannedPokemonIds: [], updatedAt: '' },
     participants: [
       { userId: 'a', teamStatus: 'submitted', teamSnapshot: { members: [{ pokemonId: 25 }] } },
@@ -55,7 +57,7 @@ describe('votação de Pokémon no campeonato', () => {
     expect(proposal.status).toBe('approved');
   });
 
-  it('preserva decisões em atualizações antigas e cancela propostas com inscritos alterados', () => {
+  it('preserva decisões em atualizações antigas e atualiza inscritos de propostas abertas', () => {
     const t = tournament();
     const old = structuredClone(t);
     proposePokemonVote(t, 'a', 25, 'ban');
@@ -67,9 +69,44 @@ describe('votação de Pokémon no campeonato', () => {
     const merged = mergeTournamentVotes(old, t);
     expect(merged.regulationSnapshot.bannedPokemonIds).toEqual([25]);
     expect(merged.participants[0].teamStatus).toBe('pending');
-    expect(merged.pokemonBanProposals.find((p) => p.pokemonId === 6).status).toBe('cancelled');
-    expect(merged.pokemonBanProposals.find((p) => p.pokemonId === 6).cancellationReason).toBe('participants_changed');
+    expect(merged.pokemonBanProposals.find((p) => p.pokemonId === 6).status).toBe('open');
+    expect(merged.pokemonBanProposals.find((p) => p.pokemonId === 6).eligibleUserIds).toEqual(['a', 'b']);
     expect(merged.pokemonBanProposals.find((p) => p.pokemonId === 25).status).toBe('approved');
+  });
+
+  it('mantém a proposta quando alguém novo entra e recalcula a maioria', () => {
+    const t = tournament();
+    proposePokemonVote(t, 'a', 25, 'ban');
+    const proposal = t.pokemonBanProposals[0];
+    castPokemonVote(t, 'a', proposal.id, 'yes');
+
+    const incoming = structuredClone(t);
+    incoming.participants.push({
+      userId: 'd', teamStatus: 'pending', teamSnapshot: null,
+    });
+    const merged = mergeTournamentVotes(incoming, t);
+    const mergedProposal = merged.pokemonBanProposals[0];
+
+    expect(mergedProposal.status).toBe('open');
+    expect(mergedProposal.eligibleUserIds).toEqual(['a', 'b', 'c', 'd']);
+    expect(Object.keys(mergedProposal.votes)).toEqual(['a']);
+    expect(castPokemonVote(merged, 'b', mergedProposal.id, 'yes').ok).toBe(true);
+    expect(mergedProposal.status).toBe('open');
+    expect(castPokemonVote(merged, 'd', mergedProposal.id, 'yes').ok).toBe(true);
+    expect(mergedProposal.status).toBe('approved');
+    expect(merged.regulationSnapshot.bannedPokemonIds).toEqual([25]);
+  });
+
+  it('permite ao organizador limpar apenas o histórico, preservando propostas abertas', () => {
+    const t = tournament();
+    proposePokemonVote(t, 'a', 25, 'ban');
+    const openProposal = t.pokemonBanProposals[0];
+    const closedProposal = { ...openProposal, id: 'closed', status: 'rejected' };
+    t.pokemonBanProposals.push(closedProposal);
+
+    expect(clearPokemonVoteHistory(t, 'not-owner').status).toBe(403);
+    expect(clearPokemonVoteHistory(t, 'owner').ok).toBe(true);
+    expect(t.pokemonBanProposals).toEqual([openProposal]);
   });
 
   it('impede terceiros, propostas duplicadas, estados inválidos e votos após início', () => {

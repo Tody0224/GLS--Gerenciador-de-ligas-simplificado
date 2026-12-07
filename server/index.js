@@ -8,6 +8,7 @@ import pg from 'pg';
 import {
   cancelOpenPokemonVotes,
   castPokemonVote,
+  clearPokemonVoteHistory,
   hasInvalidPokemonVoteTeams,
   mergeTournamentVotes,
   proposePokemonVote,
@@ -1808,6 +1809,23 @@ app.post('/api/tournaments/:id/pokemon-proposals/:proposalId/vote', async (req, 
   } catch (err) {
     console.error('Erro ao registrar voto de Pokémon:', err);
     return res.status(500).json({ ok: false, error: 'Erro ao registrar voto de Pokémon.' });
+  }
+});
+
+app.post('/api/tournaments/:id/pokemon-proposals/clear-history', async (req, res) => {
+  const { userId } = req.body ?? {};
+  if (typeof userId !== 'string' || !userId) {
+    return res.status(400).json({ ok: false, error: 'Organizador inválido.' });
+  }
+  try {
+    const result = await updateTournamentAtomically(req.params.id, (tournament) =>
+      clearPokemonVoteHistory(tournament, userId)
+    );
+    if (!result.ok) return res.status(result.status).json({ ok: false, error: result.error });
+    return res.json({ ok: true, tournament: toPublicTournament(result.tournament, userId) });
+  } catch (err) {
+    console.error('Erro ao apagar histórico de propostas de Pokémon:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao apagar histórico de propostas.' });
   }
 });
 
