@@ -7,4 +7,4 @@ coverage
 !.env.example
 *.local
 .DS_Store
-não_mandar
+nao_mandar
