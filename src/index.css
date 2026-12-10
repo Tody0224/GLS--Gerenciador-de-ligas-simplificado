@@ -81,9 +81,31 @@
 
   .showdown-team-builder {
     padding-inline: max(1rem, calc((100% - 80rem) / 2 + 1rem));
+    padding-bottom: 0.25rem;
+    scroll-padding-block: 0.75rem;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
     scrollbar-color: #475569 transparent;
+  }
+
+  .showdown-team-builder::-webkit-scrollbar {
+    width: 10px;
+  }
+
+  .showdown-team-builder::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .showdown-team-builder::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: #475569;
+    background-clip: padding-box;
+  }
+
+  .showdown-team-builder::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+    background-clip: padding-box;
   }
 
   @media (min-width: 640px) {

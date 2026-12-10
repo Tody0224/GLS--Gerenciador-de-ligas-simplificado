@@ -97,7 +97,6 @@ export const TeamBuilderPage: React.FC = () => {
   const [copiedPasteMode, setCopiedPasteMode] = useState<'full' | 'ots' | null>(null);
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
   const catalogSearchRef = useRef<HTMLInputElement | null>(null);
-  const catalogResultsRef = useRef<HTMLDivElement | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -355,7 +354,6 @@ export const TeamBuilderPage: React.FC = () => {
 
   useEffect(() => {
     setVisibleLimit(18);
-    if (catalogResultsRef.current) catalogResultsRef.current.scrollTop = 0;
   }, [
     currentRegulation?.id,
     searchTerm,
@@ -700,7 +698,7 @@ export const TeamBuilderPage: React.FC = () => {
   const targetSlotIndex = selectedSlot;
 
   return (
-    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto">
+    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto overscroll-y-contain">
       {targetTournament && (
         <div className="shrink-0 rounded-xl bg-indigo-950/40 border border-indigo-500/50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-indigo-100">
@@ -1288,11 +1286,9 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
         ) : (
           <div
-            ref={catalogResultsRef}
             role="region"
             aria-label="Lista de Pokémon permitidos"
-            tabIndex={0}
-            className="max-h-[72rem] overflow-y-auto overscroll-y-contain pr-2"
+            className="showdown-catalog-results"
           >
             <div className="flex flex-wrap justify-center gap-4">
               {displayedPokemon.map((pokemon) => {
