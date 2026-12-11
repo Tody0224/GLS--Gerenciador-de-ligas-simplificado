@@ -226,7 +226,6 @@ export class ShowdownBridge {
     this.arbiterNick = `glsRef${crypto.randomBytes(4).toString('hex')}`;
     this.activeMatches = new Map();
     this.pendingRooms = new Map();
-    this.matchChats = new Map();
   }
 
   connect() {
@@ -620,48 +619,6 @@ export class ShowdownBridge {
       playerBReady,
       bothPlayersReady,
     };
-  }
-
-  getChatMessages(tournamentId, matchId) {
-    const chatKey = `${tournamentId}:${matchId}`;
-    return this.matchChats.get(chatKey) || [];
-  }
-
-  appendChatMessage({ tournament, match, userId, username, text }) {
-    const cleanText = String(text || '').trim().slice(0, 400);
-    if (!cleanText) {
-      throw new Error('Digite uma mensagem antes de enviar.');
-    }
-
-    let role = 'spectator';
-    if (userId === match.playerAId) role = 'playerA';
-    else if (userId === match.playerBId) role = 'playerB';
-    else if (userId === tournament.organizerUserId) role = 'organizer';
-
-    const participant = tournament.participants.find((p) => p.userId === userId);
-    const resolvedUsername =
-      participant?.username ||
-      (userId === tournament.organizerUserId ? tournament.organizerUsername : null) ||
-      String(username || 'Treinador').trim() ||
-      'Treinador';
-
-    const msg = {
-      id: crypto.randomUUID(),
-      userId: userId || 'anon',
-      username: resolvedUsername,
-      role,
-      text: cleanText,
-      createdAt: new Date().toISOString(),
-    };
-
-    const chatKey = `${tournament.id}:${match.id}`;
-    const list = this.matchChats.get(chatKey) || [];
-    list.push(msg);
-    if (list.length > 200) {
-      list.splice(0, list.length - 200);
-    }
-    this.matchChats.set(chatKey, list);
-    return msg;
   }
 
   registerBattleRoom(tournamentId, matchId, battleRoomId, gameNumber = 1) {

@@ -3,7 +3,6 @@ import cors from 'cors';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -2418,7 +2417,6 @@ app.post('/api/tournaments/:id/matches/:matchId/battle/room', (req, res) => {
   if (typeof battleRoomId === 'string' && battleRoomId.startsWith('battle-')) {
     tournamentReadCache.delete(id);
     showdownBridge.registerBattleRoom(id, matchId, battleRoomId, Number(gameNumber) || 1);
-    if (typeof global.gc === 'function') global.gc();
   }
   return res.json({ ok: true });
 });
@@ -2508,45 +2506,6 @@ app.get('/api/tournaments/:id/matches/:matchId/battle/status', async (req, res) 
   }
 });
 
-app.get('/api/tournaments/:id/matches/:matchId/battle/chat', (req, res) => {
-  const { id, matchId } = req.params;
-  return res.json({
-    ok: true,
-    messages: showdownBridge.getChatMessages(id, matchId),
-  });
-});
-
-app.post('/api/tournaments/:id/matches/:matchId/battle/chat', async (req, res) => {
-  try {
-    const { id, matchId } = req.params;
-    const authUserId = await accountUser(req);
-    const bodyUserId = typeof req.body?.userId === 'string' ? req.body.userId : '';
-    const userId = authUserId || bodyUserId;
-    const username = typeof req.body?.username === 'string' ? req.body.username : '';
-    const text = typeof req.body?.text === 'string' ? req.body.text : '';
-
-    const { tournament, match } = await loadTournamentAndMatch(id, matchId);
-    if (!tournament || !match) {
-      return res.status(404).json({ ok: false, error: 'Partida não encontrada.' });
-    }
-
-    const message = showdownBridge.appendChatMessage({
-      tournament,
-      match,
-      userId,
-      username,
-      text,
-    });
-
-    return res.json({ ok: true, message });
-  } catch (err) {
-    return res.status(400).json({
-      ok: false,
-      error: err instanceof Error ? err.message : 'Erro ao enviar mensagem.',
-    });
-  }
-});
-
 app.delete('/api/tournaments/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -2615,39 +2574,6 @@ function resolveShowdownClientDir() {
   if (entry) return entry.clientDir;
   const playDir = path.join(SHOWDOWN_CLIENT_ROOT, 'play.pokemonshowdown.com');
   return fs.existsSync(playDir) ? playDir : null;
-}
-
-function ensureShowdownClientBuilt() {
-  let entry = resolveShowdownClientEntry();
-  if (entry) return entry;
-
-  const buildScript = path.join(SHOWDOWN_CLIENT_ROOT, 'build');
-  if (fs.existsSync(buildScript)) {
-    try {
-      const pkgFile = path.join(SHOWDOWN_CLIENT_ROOT, 'package.json');
-      const nodeModulesDir = path.join(SHOWDOWN_CLIENT_ROOT, 'node_modules');
-      if (fs.existsSync(pkgFile) && !fs.existsSync(nodeModulesDir)) {
-        console.log('[ShowdownClient] Instalando dependências de showdown/client-web...');
-        execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], {
-          cwd: SHOWDOWN_CLIENT_ROOT,
-          stdio: 'inherit',
-        });
-      }
-
-      console.log('[ShowdownClient] Compilando cliente web do Pokémon Showdown automaticamente...');
-      execFileSync(process.execPath, ['build'], {
-        cwd: SHOWDOWN_CLIENT_ROOT,
-        stdio: 'inherit',
-      });
-      entry = resolveShowdownClientEntry();
-      if (entry) {
-        console.log(`[ShowdownClient] Cliente compilado com sucesso em: ${entry.entryFile}`);
-      }
-    } catch (err) {
-      console.error('[ShowdownClient] Falha ao compilar cliente web:', err.message);
-    }
-  }
-  return entry;
 }
 
 setInterval(() => {
@@ -2746,6 +2672,10 @@ function buildHostedShowdownClientHtml() {
 </html>`;
 }
 
+const PRE_STORAGE_BOOTSTRAP_JS = `<script>(function(){window.Config=window.Config||{};var srv={id:'showdown',host:'sim3.psim.us',port:443,httpport:8000,altport:80,https:true,registered:true};window.Config.defaultserver=srv;window.Config.server=srv;window.Config.roomsFirstOpenScript=function(){};window.__glsOrigClientRoute=window.Config.routes&&window.Config.routes.client;if(window.Config.routes&&location.protocol==='https:'){window.Config.routes.client=location.hostname;}})();</script>`;
+
+const POST_STORAGE_BOOTSTRAP_JS = `<script>(function(){if(window.Config&&window.Config.routes&&window.__glsOrigClientRoute){window.Config.routes.client=window.__glsOrigClientRoute;}if(window.Storage){window.Storage.origin=location.protocol+'//'+location.hostname;if(window.Storage.whenPrefsLoaded&&!window.Storage.whenPrefsLoaded.isLoaded){window.Storage.whenPrefsLoaded.load();}if(window.Storage.whenTeamsLoaded&&!window.Storage.whenTeamsLoaded.isLoaded){window.Storage.whenTeamsLoaded.load();}}document.querySelectorAll('iframe[src*="crossdomain.php"],iframe[src*="crossprotocol.html"]').forEach(function(el){el.remove();});})();</script>`;
+
 function buildInjectedShowdownHtml(entryFile) {
   let html = entryFile ? fs.readFileSync(entryFile, 'utf-8') : buildHostedShowdownClientHtml();
 
@@ -2763,8 +2693,14 @@ function buildInjectedShowdownHtml(entryFile) {
   html = html.replace(/top\.location(?:\.href)?\s*=\s*[^;]+/g, 'void 0');
   html = html.replace(/top\.location\.replace\([^)]*\)/g, 'void 0');
 
-  // Garante Config.server (HTTPS porta 443) e Storage.origin local imediatamente antes de new App()
-  // para evitar travamento no iframe crossdomain.php e bloqueio de Mixed Content no Render.
+  // storage.js executa Storage.initialize() imediatamente ao carregar; ajusta Config.routes.client
+  // antes e restaura logo depois para evitar o iframe crossdomain.php e liberar whenPrefsLoaded.
+  html = html.replace(
+    /(<script\b[^>]*storage\.js[^>]*><\/script>)/i,
+    `${PRE_STORAGE_BOOTSTRAP_JS}\n$1\n${POST_STORAGE_BOOTSTRAP_JS}`
+  );
+
+  // Garante Config.server (HTTPS porta 443) e window.app antes de new App()
   html = html.replace(
     /(?<![.\w$])(?:window\.)?app\s*=\s*new\s+App\s*\(\s*\)\s*;?/,
     `${PRE_APP_BOOTSTRAP_JS}\nwindow.app = app = new App();`
@@ -2795,7 +2731,7 @@ function buildInjectedShowdownHtml(entryFile) {
 }
 
 app.get(['/showdown-client', '/showdown-client/', '/showdown-client/index.html'], (req, res) => {
-  const entry = resolveShowdownClientEntry() || ensureShowdownClientBuilt();
+  const entry = resolveShowdownClientEntry();
 
   try {
     const html = buildInjectedShowdownHtml(entry?.entryFile || null);
@@ -2883,14 +2819,10 @@ async function startServer() {
     console.log('[2/3] Banco local JSON carregado.');
   }
 
-  ensureShowdownClientBuilt();
   showdownBridge.connect();
 
-  if (typeof global.gc === 'function') {
-    global.gc();
-  }
   const bootRss = Math.round(process.memoryUsage().rss / 1024 / 1024);
-  console.log(`[3/3] Servidor GLS web online! (RAM: ${bootRss} MB | Conectado ao Showdown oficial sim3.psim.us)`);
+  console.log(`[3/3] Servidor GLS online! (RAM: ${bootRss} MB | Showdown oficial: sim3.psim.us)`);
   console.log(`\n  >>> Acesse: http://localhost:${PORT} <<<\n`);
 }
 

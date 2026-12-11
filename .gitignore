@@ -1,10 +1,29 @@
-node_modules
-dist
-dist-ssr
-coverage
+# Dependências e builds
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+
+# Variáveis de ambiente
 .env
 .env.*
 !.env.example
 *.local
-.DS_Store
+
+# Artefatos locais, logs e temporários
+*.log
+*.tmp
+server/data/*.tmp
+gls-bundle.md
 extras/
+
+# Diretórios opcionais do Pokémon Showdown (não versionar)
+showdown/client-web/
+showdown/server-sim/
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
