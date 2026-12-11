@@ -37,6 +37,14 @@ const DEMO_PASSWORD = '1234';
 const DEMO_RIVAL_CYNTHIA_ID = 'demo-trainer-cynthia';
 const DEMO_RIVAL_RED_ID = 'demo-trainer-red';
 
+process.on('uncaughtException', (err) => {
+  console.error('[Process] Exceção não capturada (mantendo servidor ativo):', err);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[Process] Promise rejeitada sem tratamento:', reason);
+});
+
 let pool = null;
 
 if (DATABASE_URL) {
@@ -334,12 +342,20 @@ const SHOWDOWN_INTERNAL_PORT = Number(process.env.SHOWDOWN_INTERNAL_PORT) || 800
 const app = express();
 app.use(cors());
 
-app.get('/healthz', (_req, res) => {
-  res.status(200).json({ ok: true, status: 'up' });
+app.get(['/healthz', '/api/health'], (_req, res) => {
+  const mem = process.memoryUsage();
+  res.status(200).json({
+    ok: true,
+    status: 'up',
+    rssMB: Math.round(mem.rss / 1024 / 1024),
+    showdownBridgeConnected: Boolean(showdownBridge?.connected),
+    showdownChildPid: showdownChildProcess?.pid || null,
+  });
 });
 
 // Proxy reverso HTTP para o simulador Showdown interno (SockJS /info, /xhr, etc.)
 app.use('/showdown', (req, res) => {
+  ensureShowdownServerRunning().catch(() => {});
   const targetPath = req.originalUrl || `/showdown${req.url || ''}`;
   const headers = { ...req.headers };
   delete headers.host;
@@ -365,6 +381,10 @@ app.use('/showdown', (req, res) => {
         error: 'Simulador Pokémon Showdown ainda está iniciando. Tente novamente em instantes.',
       });
     }
+  });
+
+  req.on('error', () => {
+    proxyReq.destroy();
   });
 
   req.pipe(proxyReq);
@@ -2627,16 +2647,16 @@ function ensureShowdownServerConfig() {
     }
     if (fs.existsSync(cfgFile)) {
       const content = fs.readFileSync(cfgFile, 'utf-8');
-      if (!content.includes('exports.noguestsecurity')) {
+      if (!content.includes('GLS-RENDER-CONFIG-V9')) {
         const extra = [
           '',
-          '// Configurações injetadas automaticamente pelo GLS',
+          '// GLS-RENDER-CONFIG-V9 — Configurações injetadas automaticamente pelo GLS',
           `exports.port = ${SHOWDOWN_INTERNAL_PORT};`,
           "exports.bindaddress = '127.0.0.1';",
           'exports.noguestsecurity = true;',
           'exports.nothrottle = true;',
           'exports.allowrequestingties = true;',
-          'exports.workers = 1;',
+          'exports.workers = 0;',
           'exports.nofswatcher = true;',
           '',
         ].join('\n');
@@ -2649,65 +2669,90 @@ function ensureShowdownServerConfig() {
 }
 
 let showdownChildProcess = null;
+let showdownStartingPromise = null;
 
 async function ensureShowdownServerRunning() {
-  const alreadyUp = await isTcpPortOpen(SHOWDOWN_INTERNAL_PORT, SHOWDOWN_INTERNAL_HOST);
-  if (alreadyUp) {
-    console.log(`[ShowdownSim] Simulador já ativo na porta ${SHOWDOWN_INTERNAL_PORT}.`);
+  if (showdownChildProcess && !showdownChildProcess.killed) {
     return;
   }
-
-  if (!fs.existsSync(SHOWDOWN_SERVER_ROOT)) {
-    console.warn('[ShowdownSim] Diretório showdown/server-sim não encontrado.');
-    return;
+  if (showdownStartingPromise) {
+    return showdownStartingPromise;
   }
 
-  ensureShowdownServerConfig();
+  showdownStartingPromise = (async () => {
+    try {
+      const alreadyUp = await isTcpPortOpen(SHOWDOWN_INTERNAL_PORT, SHOWDOWN_INTERNAL_HOST);
+      if (alreadyUp) {
+        console.log(`[ShowdownSim] Simulador já ativo na porta ${SHOWDOWN_INTERNAL_PORT}.`);
+        return;
+      }
 
-  const entryScript = path.join(SHOWDOWN_SERVER_ROOT, 'pokemon-showdown');
-  if (!fs.existsSync(entryScript)) {
-    console.warn('[ShowdownSim] Arquivo showdown/server-sim/pokemon-showdown não encontrado.');
-    return;
-  }
+      if (!fs.existsSync(SHOWDOWN_SERVER_ROOT)) {
+        console.warn('[ShowdownSim] Diretório showdown/server-sim não encontrado.');
+        return;
+      }
 
-  console.log(`[ShowdownSim] Iniciando simulador Pokémon Showdown na porta interna ${SHOWDOWN_INTERNAL_PORT}...`);
-  showdownChildProcess = spawn(
-    process.execPath,
-    ['--max-old-space-size=256', entryScript],
-    {
-      cwd: SHOWDOWN_SERVER_ROOT,
-      env: {
-        ...process.env,
-        PORT: String(SHOWDOWN_INTERNAL_PORT),
-        NODE_OPTIONS: '--max-old-space-size=256',
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
+      ensureShowdownServerConfig();
+
+      const entryScript = path.join(SHOWDOWN_SERVER_ROOT, 'pokemon-showdown');
+      if (!fs.existsSync(entryScript)) {
+        console.warn('[ShowdownSim] Arquivo showdown/server-sim/pokemon-showdown não encontrado.');
+        return;
+      }
+
+      console.log(`[ShowdownSim] Iniciando simulador Pokémon Showdown (modo single-process) na porta interna ${SHOWDOWN_INTERNAL_PORT}...`);
+      const child = spawn(
+        process.execPath,
+        ['--optimize-for-size', '--max-old-space-size=192', entryScript],
+        {
+          cwd: SHOWDOWN_SERVER_ROOT,
+          env: {
+            ...process.env,
+            PORT: String(SHOWDOWN_INTERNAL_PORT),
+            NODE_OPTIONS: '--optimize-for-size --max-old-space-size=192',
+          },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }
+      );
+
+      showdownChildProcess = child;
+
+      child.stdout?.on('data', (chunk) => {
+        const text = chunk.toString().trim();
+        if (text) console.log(`[ShowdownSim] ${text}`);
+      });
+
+      child.stderr?.on('data', (chunk) => {
+        const text = chunk.toString().trim();
+        if (text) console.warn(`[ShowdownSim] ${text}`);
+      });
+
+      child.on('error', (err) => {
+        console.error('[ShowdownSim] Erro ao iniciar processo filho:', err.message);
+        if (showdownChildProcess === child) showdownChildProcess = null;
+      });
+
+      child.on('exit', (code, signal) => {
+        console.warn(`[ShowdownSim] Processo encerrado (código ${code}, sinal ${signal || 'nenhum'}).`);
+        if (showdownChildProcess === child) {
+          showdownChildProcess = null;
+        }
+      });
+
+      const cleanupChild = () => {
+        if (showdownChildProcess && !showdownChildProcess.killed) {
+          showdownChildProcess.kill('SIGTERM');
+        }
+      };
+      process.once('exit', cleanupChild);
+      process.once('SIGINT', cleanupChild);
+      process.once('SIGTERM', cleanupChild);
+    } finally {
+      showdownStartingPromise = null;
     }
-  );
+  })();
 
-  showdownChildProcess.stdout?.on('data', (chunk) => {
-    const text = chunk.toString().trim();
-    if (text) console.log(`[ShowdownSim] ${text}`);
-  });
-
-  showdownChildProcess.stderr?.on('data', (chunk) => {
-    const text = chunk.toString().trim();
-    if (text) console.warn(`[ShowdownSim] ${text}`);
-  });
-
-  showdownChildProcess.on('exit', (code) => {
-    console.warn(`[ShowdownSim] Processo encerrado (código ${code}).`);
-    showdownChildProcess = null;
-  });
-
-  const cleanupChild = () => {
-    if (showdownChildProcess && !showdownChildProcess.killed) {
-      showdownChildProcess.kill('SIGTERM');
-    }
-  };
-  process.once('exit', cleanupChild);
-  process.once('SIGINT', cleanupChild);
-  process.once('SIGTERM', cleanupChild);
+  return showdownStartingPromise;
 }
 
 const SAME_ORIGIN_SERVER_BOOTSTRAP = `(function(){var h=window.location.hostname||'127.0.0.1';var isHttps=window.location.protocol==='https:';var p=window.location.port?Number(window.location.port):(isHttps?443:80);window.Config=window.Config||{};var srv={id:'gls-local',host:h,port:p,httpport:p,altport:p,registered:false};window.Config.defaultserver=srv;window.Config.server=srv;})();`;
@@ -2900,11 +2945,19 @@ async function startServer() {
   }
 
   ensureShowdownClientBuilt();
-  await ensureShowdownServerRunning();
-  showdownBridge.connect();
 
-  console.log('[3/3] Servidor GLS iniciado com sucesso!');
+  console.log('[3/3] Servidor GLS web online! Iniciando simulador Showdown em segundo plano...');
   console.log(`\n  >>> Acesse: http://localhost:${PORT} <<<\n`);
+
+  setTimeout(() => {
+    ensureShowdownServerRunning()
+      .then(() => {
+        showdownBridge.connect();
+      })
+      .catch((err) => {
+        console.warn('[ShowdownSim] Falha ao iniciar simulador em segundo plano:', err.message);
+      });
+  }, 4000);
 }
 
 startServer().catch((err) => {
