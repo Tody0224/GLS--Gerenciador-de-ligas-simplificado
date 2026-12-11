@@ -56,7 +56,7 @@ if (DATABASE_URL) {
   pool = new Pool({
     connectionString: DATABASE_URL,
     ssl: isLocal ? false : { rejectUnauthorized: false },
-    max: 10,
+    max: 4,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 15000,
   });
@@ -344,18 +344,29 @@ app.use(cors());
 
 app.get(['/healthz', '/api/health'], (_req, res) => {
   const mem = process.memoryUsage();
+  const showdownState = showdownStartingPromise
+    ? 'starting'
+    : showdownChildProcess && !showdownChildProcess.killed
+    ? 'running'
+    : 'sleeping';
+
   res.status(200).json({
     ok: true,
     status: 'up',
     rssMB: Math.round(mem.rss / 1024 / 1024),
+    heapUsedMB: Math.round(mem.heapUsed / 1024 / 1024),
+    showdownState,
     showdownBridgeConnected: Boolean(showdownBridge?.connected),
     showdownChildPid: showdownChildProcess?.pid || null,
   });
 });
 
 // Proxy reverso HTTP para o simulador Showdown interno (SockJS /info, /xhr, etc.)
-app.use('/showdown', (req, res) => {
-  ensureShowdownServerRunning().catch(() => {});
+app.use('/showdown', async (req, res) => {
+  touchShowdownActivity();
+  await ensureShowdownServerRunning({ waitForReady: true, timeoutMs: 10000 }).catch(() => {});
+  if (res.writableEnded) return;
+
   const targetPath = req.originalUrl || `/showdown${req.url || ''}`;
   const headers = { ...req.headers };
   delete headers.host;
@@ -2399,6 +2410,10 @@ app.post('/api/tournaments/:id/matches/:matchId/battle/prepare', async (req, res
       session.token
     )}${roomParam}`;
 
+    // Acorda o simulador Showdown imediatamente em segundo plano enquanto o cliente carrega
+    touchShowdownActivity();
+    ensureShowdownServerRunning({ waitForReady: false }).catch(() => {});
+
     return res.json({
       ok: true,
       battleUrl,
@@ -2431,6 +2446,7 @@ app.post('/api/tournaments/:id/matches/:matchId/battle/room', (req, res) => {
   const { id, matchId } = req.params;
   const { battleRoomId, gameNumber } = req.body ?? {};
   if (typeof battleRoomId === 'string' && battleRoomId.startsWith('battle-')) {
+    touchShowdownActivity();
     showdownBridge.registerBattleRoom(id, matchId, battleRoomId, Number(gameNumber) || 1);
   }
   return res.json({ ok: true });
@@ -2456,6 +2472,11 @@ app.get('/api/tournaments/:id/matches/:matchId/battle/status', async (req, res) 
     );
     const activeBattleRoomId =
       runtime.battleRoomId || match.showdownBattleRoomId || null;
+
+    if (runtime.playerAReady || runtime.playerBReady || activeBattleRoomId) {
+      touchShowdownActivity();
+      ensureShowdownServerRunning({ waitForReady: false }).catch(() => {});
+    }
 
     return res.json({
       ok: true,
@@ -2635,6 +2656,78 @@ function isTcpPortOpen(port, host = '127.0.0.1') {
   });
 }
 
+const SHOWDOWN_IDLE_TIMEOUT_MS = Number(process.env.SHOWDOWN_IDLE_TIMEOUT_MS) || 10 * 60 * 1000;
+let lastShowdownActivityAt = Date.now();
+let allowShowdownBridgeReconnect = true;
+
+const originalBridgeConnect = showdownBridge.connect.bind(showdownBridge);
+showdownBridge.connect = () => {
+  if (!allowShowdownBridgeReconnect) return;
+  originalBridgeConnect();
+};
+
+function touchShowdownActivity() {
+  lastShowdownActivityAt = Date.now();
+}
+
+function stubShowdownChatPlugins(pluginsDir) {
+  if (!fs.existsSync(pluginsDir)) return 0;
+  let stubbedCount = 0;
+  const stubContent = "'use strict';\n// Desativado pelo GLS para economizar memória RAM\nmodule.exports = {};\n";
+
+  const stack = [pluginsDir];
+  while (stack.length > 0) {
+    const dir = stack.pop();
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(fullPath);
+      } else if (entry.isFile() && entry.name.endsWith('.js') && !entry.name.endsWith('.d.ts')) {
+        try {
+          const current = fs.readFileSync(fullPath, 'utf-8');
+          if (!current.includes('Desativado pelo GLS')) {
+            fs.writeFileSync(fullPath, stubContent, 'utf-8');
+            stubbedCount += 1;
+          }
+        } catch {
+          // ignora arquivo bloqueado
+        }
+      }
+    }
+  }
+  return stubbedCount;
+}
+
+function pruneShowdownServerFootprint() {
+  if (!fs.existsSync(SHOWDOWN_SERVER_ROOT)) return;
+
+  // 1. Neutraliza todos os plugins opcionais de chat (trivia, mafia, datasearch, random-battles, etc.)
+  //    Economiza ~70-100 MB de RAM na inicialização do simulador sem afetar batalhas.
+  const distPluginsDir = path.join(SHOWDOWN_SERVER_ROOT, 'dist', 'server', 'chat-plugins');
+  const stubbed = stubShowdownChatPlugins(distPluginsDir);
+  if (stubbed > 0) {
+    console.log(`[ShowdownSim] ${stubbed} plugins opcionais neutralizados para economia de RAM.`);
+  }
+
+  // 2. Remove pastas temporárias de logs/SQLite caso existam
+  for (const dirName of ['logs', 'databases', '.build-cache']) {
+    const targetDir = path.join(SHOWDOWN_SERVER_ROOT, dirName);
+    try {
+      if (fs.existsSync(targetDir)) {
+        fs.rmSync(targetDir, { recursive: true, force: true });
+      }
+    } catch {
+      // ignora erro de limpeza
+    }
+  }
+}
+
 function ensureShowdownServerConfig() {
   if (!fs.existsSync(SHOWDOWN_SERVER_ROOT)) return;
   const cfgDir = path.join(SHOWDOWN_SERVER_ROOT, 'config');
@@ -2647,17 +2740,25 @@ function ensureShowdownServerConfig() {
     }
     if (fs.existsSync(cfgFile)) {
       const content = fs.readFileSync(cfgFile, 'utf-8');
-      if (!content.includes('GLS-RENDER-CONFIG-V9')) {
+      if (!content.includes('GLS-RENDER-CONFIG-V11')) {
         const extra = [
           '',
-          '// GLS-RENDER-CONFIG-V9 — Configurações injetadas automaticamente pelo GLS',
+          '// GLS-RENDER-CONFIG-V11 — Perfil ultra-leve para 512MB RAM',
           `exports.port = ${SHOWDOWN_INTERNAL_PORT};`,
           "exports.bindaddress = '127.0.0.1';",
           'exports.noguestsecurity = true;',
           'exports.nothrottle = true;',
           'exports.allowrequestingties = true;',
           'exports.workers = 0;',
+          'exports.simulatorprocesses = 1;',
+          'exports.usesqlite = false;',
+          'exports.usesqlitechat = false;',
+          'exports.backuplogs = false;',
+          'exports.logchat = false;',
+          'exports.logchallenges = false;',
+          'exports.loguserstats = false;',
           'exports.nofswatcher = true;',
+          'exports.watchconfig = false;',
           '',
         ].join('\n');
         fs.appendFileSync(cfgFile, extra, 'utf-8');
@@ -2666,30 +2767,62 @@ function ensureShowdownServerConfig() {
   } catch (err) {
     console.warn('[ShowdownSim] Não foi possível ajustar config/config.js:', err.message);
   }
+
+  pruneShowdownServerFootprint();
 }
 
 let showdownChildProcess = null;
 let showdownStartingPromise = null;
 
-async function ensureShowdownServerRunning() {
+function waitForShowdownPort(timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise((resolve) => {
+    const check = async () => {
+      if (!showdownChildProcess || showdownChildProcess.killed) {
+        resolve(false);
+        return;
+      }
+      const open = await isTcpPortOpen(SHOWDOWN_INTERNAL_PORT, SHOWDOWN_INTERNAL_HOST);
+      if (open) {
+        resolve(true);
+        return;
+      }
+      if (Date.now() >= deadline) {
+        resolve(false);
+        return;
+      }
+      setTimeout(check, 250);
+    };
+    check();
+  });
+}
+
+async function ensureShowdownServerRunning({ waitForReady = true, timeoutMs = 10000 } = {}) {
+  touchShowdownActivity();
+  allowShowdownBridgeReconnect = true;
+
   if (showdownChildProcess && !showdownChildProcess.killed) {
-    return;
+    if (showdownStartingPromise && waitForReady) {
+      return showdownStartingPromise;
+    }
+    return true;
   }
+
   if (showdownStartingPromise) {
-    return showdownStartingPromise;
+    return waitForReady ? showdownStartingPromise : true;
   }
 
   showdownStartingPromise = (async () => {
     try {
       const alreadyUp = await isTcpPortOpen(SHOWDOWN_INTERNAL_PORT, SHOWDOWN_INTERNAL_HOST);
       if (alreadyUp) {
-        console.log(`[ShowdownSim] Simulador já ativo na porta ${SHOWDOWN_INTERNAL_PORT}.`);
-        return;
+        if (!showdownBridge.connected) showdownBridge.connect();
+        return true;
       }
 
       if (!fs.existsSync(SHOWDOWN_SERVER_ROOT)) {
         console.warn('[ShowdownSim] Diretório showdown/server-sim não encontrado.');
-        return;
+        return false;
       }
 
       ensureShowdownServerConfig();
@@ -2697,19 +2830,19 @@ async function ensureShowdownServerRunning() {
       const entryScript = path.join(SHOWDOWN_SERVER_ROOT, 'pokemon-showdown');
       if (!fs.existsSync(entryScript)) {
         console.warn('[ShowdownSim] Arquivo showdown/server-sim/pokemon-showdown não encontrado.');
-        return;
+        return false;
       }
 
-      console.log(`[ShowdownSim] Iniciando simulador Pokémon Showdown (modo single-process) na porta interna ${SHOWDOWN_INTERNAL_PORT}...`);
+      console.log(`[ShowdownSim] Iniciando simulador leve (single-process, sem plugins) na porta ${SHOWDOWN_INTERNAL_PORT}...`);
       const child = spawn(
         process.execPath,
-        ['--max-old-space-size=224', entryScript],
+        ['--max-old-space-size=192', entryScript],
         {
           cwd: SHOWDOWN_SERVER_ROOT,
           env: {
             ...process.env,
             PORT: String(SHOWDOWN_INTERNAL_PORT),
-            NODE_OPTIONS: '--max-old-space-size=224',
+            NODE_OPTIONS: '--max-old-space-size=192',
           },
           stdio: ['ignore', 'pipe', 'pipe'],
         }
@@ -2747,13 +2880,66 @@ async function ensureShowdownServerRunning() {
       process.once('exit', cleanupChild);
       process.once('SIGINT', cleanupChild);
       process.once('SIGTERM', cleanupChild);
+
+      const ready = await waitForShowdownPort(timeoutMs);
+      if (ready && !showdownBridge.connected) {
+        showdownBridge.connect();
+      }
+      return ready;
     } finally {
       showdownStartingPromise = null;
     }
   })();
 
-  return showdownStartingPromise;
+  return waitForReady ? showdownStartingPromise : true;
 }
+
+function stopShowdownServerForIdle() {
+  if (!showdownChildProcess || showdownChildProcess.killed) return;
+  if (showdownBridge.activeMatches && showdownBridge.activeMatches.size > 0) return;
+
+  console.log('[ShowdownSim] Hibernando simulador por inatividade para liberar memória RAM...');
+  allowShowdownBridgeReconnect = false;
+  try {
+    if (showdownBridge.ws) {
+      showdownBridge.ws.close();
+      showdownBridge.ws = null;
+      showdownBridge.connected = false;
+    }
+  } catch {
+    // ignora erro ao fechar WS
+  }
+
+  try {
+    showdownChildProcess.kill('SIGTERM');
+  } catch {
+    // ignora erro ao encerrar processo
+  }
+  showdownChildProcess = null;
+}
+
+setInterval(() => {
+  const now = Date.now();
+
+  // Limpa salas pendentes antigas (> 2h) para evitar acúmulo em memória
+  if (showdownBridge.pendingRooms) {
+    for (const [key, state] of showdownBridge.pendingRooms.entries()) {
+      const lastActivity = Math.max(state.playerA?.lastSeenAt || 0, state.playerB?.lastSeenAt || 0);
+      if (lastActivity > 0 && now - lastActivity > 2 * 60 * 60 * 1000) {
+        showdownBridge.pendingRooms.delete(key);
+      }
+    }
+  }
+
+  // Hiberna o simulador após SHOWDOWN_IDLE_TIMEOUT_MS sem atividade de batalha
+  if (
+    showdownChildProcess &&
+    !showdownChildProcess.killed &&
+    now - lastShowdownActivityAt > SHOWDOWN_IDLE_TIMEOUT_MS
+  ) {
+    stopShowdownServerForIdle();
+  }
+}, 60 * 1000).unref();
 
 const SAME_ORIGIN_SERVER_BOOTSTRAP = `(function(){var h=window.location.hostname||'127.0.0.1';var isHttps=window.location.protocol==='https:';var p=window.location.port?Number(window.location.port):(isHttps?443:80);window.Config=window.Config||{};var srv={id:'gls-local',host:h,port:p,httpport:p,altport:p,registered:false};window.Config.defaultserver=srv;window.Config.server=srv;})();`;
 
@@ -2885,35 +3071,52 @@ function attachShowdownWebSocketTunnel(httpServer) {
       return;
     }
 
-    const upstream = net.connect(SHOWDOWN_INTERNAL_PORT, SHOWDOWN_INTERNAL_HOST, () => {
-      let rawHeaders = `${req.method || 'GET'} ${url} HTTP/${req.httpVersion || '1.1'}\r\n`;
-      for (let i = 0; i < req.rawHeaders.length; i += 2) {
-        const key = req.rawHeaders[i];
-        const val = req.rawHeaders[i + 1];
-        if (key.toLowerCase() === 'host') {
-          rawHeaders += `Host: ${SHOWDOWN_INTERNAL_HOST}:${SHOWDOWN_INTERNAL_PORT}\r\n`;
-        } else {
-          rawHeaders += `${key}: ${val}\r\n`;
+    touchShowdownActivity();
+    ensureShowdownServerRunning({ waitForReady: false }).catch(() => {});
+
+    let attempts = 0;
+    const maxAttempts = 12;
+
+    const connectUpstream = () => {
+      if (clientSocket.destroyed) return;
+      attempts += 1;
+
+      const upstream = net.connect(SHOWDOWN_INTERNAL_PORT, SHOWDOWN_INTERNAL_HOST, () => {
+        let rawHeaders = `${req.method || 'GET'} ${url} HTTP/${req.httpVersion || '1.1'}\r\n`;
+        for (let i = 0; i < req.rawHeaders.length; i += 2) {
+          const key = req.rawHeaders[i];
+          const val = req.rawHeaders[i + 1];
+          if (key.toLowerCase() === 'host') {
+            rawHeaders += `Host: ${SHOWDOWN_INTERNAL_HOST}:${SHOWDOWN_INTERNAL_PORT}\r\n`;
+          } else {
+            rawHeaders += `${key}: ${val}\r\n`;
+          }
         }
-      }
-      rawHeaders += '\r\n';
+        rawHeaders += '\r\n';
 
-      upstream.write(rawHeaders);
-      if (head && head.length > 0) {
-        upstream.write(head);
-      }
+        upstream.write(rawHeaders);
+        if (head && head.length > 0) {
+          upstream.write(head);
+        }
 
-      clientSocket.pipe(upstream);
-      upstream.pipe(clientSocket);
-    });
+        clientSocket.pipe(upstream);
+        upstream.pipe(clientSocket);
+      });
 
-    upstream.on('error', () => {
-      clientSocket.destroy();
-    });
+      upstream.on('error', () => {
+        if (!clientSocket.destroyed && attempts < maxAttempts) {
+          setTimeout(connectUpstream, 400);
+        } else {
+          clientSocket.destroy();
+        }
+      });
 
-    clientSocket.on('error', () => {
-      upstream.destroy();
-    });
+      clientSocket.on('error', () => {
+        upstream.destroy();
+      });
+    };
+
+    connectUpstream();
   });
 }
 
@@ -2945,19 +3148,10 @@ async function startServer() {
   }
 
   ensureShowdownClientBuilt();
+  ensureShowdownServerConfig();
 
-  console.log('[3/3] Servidor GLS web online! Iniciando simulador Showdown em segundo plano...');
+  console.log('[3/3] Servidor GLS web online! Simulador Showdown configurado em modo sob demanda (economia de RAM).');
   console.log(`\n  >>> Acesse: http://localhost:${PORT} <<<\n`);
-
-  setTimeout(() => {
-    ensureShowdownServerRunning()
-      .then(() => {
-        showdownBridge.connect();
-      })
-      .catch((err) => {
-        console.warn('[ShowdownSim] Falha ao iniciar simulador em segundo plano:', err.message);
-      });
-  }, 4000);
 }
 
 startServer().catch((err) => {
