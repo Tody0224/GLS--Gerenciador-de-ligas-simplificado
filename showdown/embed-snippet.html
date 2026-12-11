@@ -207,7 +207,9 @@
   })();
 
   (function initTournamentEmbed() {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(
+      window.__glsInitialSearch || window.location.search
+    );
     const isEmbedMode = params.get('embed') === '1';
     const statusBanner = document.getElementById('gls-embed-status');
 
