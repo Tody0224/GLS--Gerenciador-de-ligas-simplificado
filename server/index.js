@@ -2593,6 +2593,82 @@ const OFFICIAL_SHOWDOWN_SERVER_BOOTSTRAP = `(function(){window.Config=window.Con
 
 const PRE_APP_BOOTSTRAP_JS = `(function(){window.Config=window.Config||{};var srv={id:'showdown',host:'sim3.psim.us',port:443,httpport:8000,altport:80,https:true,registered:true};window.Config.defaultserver=srv;window.Config.server=srv;window.Config.roomsFirstOpenScript=function(){};if(window.Storage){window.Storage.origin=location.protocol+'//'+location.hostname;}})();`;
 
+const SHOWDOWN_ASSET_CACHE = new Map();
+const SHOWDOWN_ASSET_CACHE_MAX_ENTRIES = 140;
+
+const SHOWDOWN_MIME_BY_EXT = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.gif': 'image/gif',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.eot': 'application/vnd.ms-fontobject',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+};
+
+function isValidShowdownAssetPath(relPath) {
+  if (!relPath || relPath.includes('..') || relPath.startsWith('/')) return false;
+  if (relPath === 'favicon.ico' || relPath === 'pokemonshowdownbeta.png') return true;
+  return /^(?:js|style|data|config|fonts|sprites|fx|audio)\/[a-zA-Z0-9._/@-]+$/.test(relPath);
+}
+
+async function fetchShowdownAssetBuffer(relPath) {
+  const cached = SHOWDOWN_ASSET_CACHE.get(relPath);
+  if (cached) return cached;
+
+  const ghPath = relPath.replace(/^js\/oldclient\//, 'src/oldclient/');
+  const ghUrl = `https://raw.githubusercontent.com/smogon/pokemon-showdown-client/master/play.pokemonshowdown.com/${ghPath}`;
+  const psUrl = `https://play.pokemonshowdown.com/${relPath}`;
+
+  // Arquivos estáticos de oldclient/lib/style sofrem HTTP 521 no Cloudflare da Smogon sem cachebuster;
+  // priorizamos raw.githubusercontent.com para esses arquivos e play.pokemonshowdown.com para data/compilados.
+  const preferGithub =
+    relPath.startsWith('js/oldclient/') ||
+    relPath.startsWith('js/lib/') ||
+    relPath.startsWith('style/') ||
+    relPath.startsWith('fonts/');
+
+  const candidates = preferGithub ? [ghUrl, psUrl] : [psUrl, ghUrl];
+  const ext = path.extname(relPath).toLowerCase();
+  const contentType = SHOWDOWN_MIME_BY_EXT[ext] || 'application/octet-stream';
+
+  for (const url of candidates) {
+    try {
+      const upstream = await fetch(url, {
+        headers: { 'User-Agent': 'GLS-Tournament-Bridge/1.0' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!upstream.ok) continue;
+
+      let buf = Buffer.from(await upstream.arrayBuffer());
+      if (relPath === 'config/config.js') {
+        buf = Buffer.concat([buf, Buffer.from(`\n;${OFFICIAL_SHOWDOWN_SERVER_BOOTSTRAP}\n`, 'utf-8')]);
+      }
+
+      const entry = { buf, contentType };
+      if (SHOWDOWN_ASSET_CACHE.size >= SHOWDOWN_ASSET_CACHE_MAX_ENTRIES) {
+        const oldestKey = SHOWDOWN_ASSET_CACHE.keys().next().value;
+        if (oldestKey) SHOWDOWN_ASSET_CACHE.delete(oldestKey);
+      }
+      SHOWDOWN_ASSET_CACHE.set(relPath, entry);
+      return entry;
+    } catch {
+      // Tenta próximo upstream
+    }
+  }
+
+  return null;
+}
+
 function buildHostedShowdownClientHtml() {
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -2601,16 +2677,16 @@ function buildHostedShowdownClientHtml() {
   <meta id="viewport" name="viewport" content="width=device-width" />
   <title>Showdown!</title>
   <meta http-equiv="X-UA-Compatible" content="IE=Edge" />
-  <link rel="shortcut icon" href="https://play.pokemonshowdown.com/favicon.ico" id="dynamic-favicon" />
-  <link rel="stylesheet" href="https://play.pokemonshowdown.com/style/battle.css" />
-  <link rel="stylesheet" href="https://play.pokemonshowdown.com/style/oldclient.css" />
-  <link rel="stylesheet" href="https://play.pokemonshowdown.com/style/sim-types.css" />
-  <link rel="stylesheet" href="https://play.pokemonshowdown.com/style/utilichart.css" />
-  <link rel="stylesheet" href="https://play.pokemonshowdown.com/style/font-awesome.css" />
+  <link rel="shortcut icon" href="/showdown-client/ps/favicon.ico" id="dynamic-favicon" />
+  <link rel="stylesheet" href="/showdown-client/ps/style/battle.css" />
+  <link rel="stylesheet" href="/showdown-client/ps/style/oldclient.css" />
+  <link rel="stylesheet" href="/showdown-client/ps/style/sim-types.css" />
+  <link rel="stylesheet" href="/showdown-client/ps/style/utilichart.css" />
+  <link rel="stylesheet" href="/showdown-client/ps/style/font-awesome.css" />
 </head>
 <body>
   <div id="header" class="header">
-    <img class="logo" src="https://play.pokemonshowdown.com/pokemonshowdownbeta.png" alt="Pokémon Showdown!" width="146" height="44" />
+    <img class="logo" src="/showdown-client/ps/pokemonshowdownbeta.png" alt="Pokémon Showdown!" width="146" height="44" />
     <div class="maintabbarbottom"></div>
   </div>
   <div class="ps-room scrollable" id="mainmenu">
@@ -2624,50 +2700,50 @@ function buildHostedShowdownClientHtml() {
     </div>
   </div>
   <script>var LM = document.getElementById('loading-message'); if (LM) LM.innerHTML += ' DONE<br />Loading libraries...';</script>
-  <script nomodule src="https://play.pokemonshowdown.com/js/lib/ps-polyfill.js"></script>
-  <script src="https://play.pokemonshowdown.com/config/config.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/lib/jquery-2.2.4.min.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/lib/jquery-cookie.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/lib/autoresize.jquery.min.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/battle-sound.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/lib/html-css-sanitizer-minified.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/lib/lodash.core.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/lib/backbone.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/lib/d3.v3.min.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/battledata.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/storage.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/pokedex-mini.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/typechart.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/battle.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/lib/sockjs-1.4.0-nwjsfix.min.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/lib/color-thief.min.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/commands.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/client.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/client-topbar.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/client-mainmenu.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/client-teambuilder.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/client-ladder.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/client-chat.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/client-chat-tournament.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/battle-tooltips.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/client-battle.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/client-rooms.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/graphics.js"></script>
+  <script nomodule src="/showdown-client/ps/js/lib/ps-polyfill.js"></script>
+  <script src="/showdown-client/ps/config/config.js"></script>
+  <script src="/showdown-client/ps/js/lib/jquery-2.2.4.min.js"></script>
+  <script src="/showdown-client/ps/js/lib/jquery-cookie.js"></script>
+  <script src="/showdown-client/ps/js/lib/autoresize.jquery.min.js"></script>
+  <script src="/showdown-client/ps/js/battle-sound.js"></script>
+  <script src="/showdown-client/ps/js/lib/html-css-sanitizer-minified.js"></script>
+  <script src="/showdown-client/ps/js/lib/lodash.core.js"></script>
+  <script src="/showdown-client/ps/js/lib/backbone.js"></script>
+  <script src="/showdown-client/ps/js/lib/d3.v3.min.js"></script>
+  <script src="/showdown-client/ps/js/battledata.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/storage.js"></script>
+  <script src="/showdown-client/ps/data/pokedex-mini.js"></script>
+  <script src="/showdown-client/ps/data/typechart.js"></script>
+  <script src="/showdown-client/ps/js/battle.js"></script>
+  <script src="/showdown-client/ps/js/lib/sockjs-1.4.0-nwjsfix.min.js"></script>
+  <script src="/showdown-client/ps/js/lib/color-thief.min.js"></script>
+  <script src="/showdown-client/ps/data/commands.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/client.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/client-topbar.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/client-mainmenu.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/client-teambuilder.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/client-ladder.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/client-chat.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/client-chat-tournament.js"></script>
+  <script src="/showdown-client/ps/js/battle-tooltips.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/client-battle.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/client-rooms.js"></script>
+  <script src="/showdown-client/ps/data/graphics.js"></script>
   <script>
     var app;
     if (self === top) {
       app = new App();
     }
   </script>
-  <script src="https://play.pokemonshowdown.com/data/pokedex.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/moves.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/items.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/abilities.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/search-index.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/teambuilder-tables.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/battle-dex-search.js"></script>
-  <script src="https://play.pokemonshowdown.com/js/oldclient/search.js"></script>
-  <script src="https://play.pokemonshowdown.com/data/aliases.js" async></script>
+  <script src="/showdown-client/ps/data/pokedex.js"></script>
+  <script src="/showdown-client/ps/data/moves.js"></script>
+  <script src="/showdown-client/ps/data/items.js"></script>
+  <script src="/showdown-client/ps/data/abilities.js"></script>
+  <script src="/showdown-client/ps/data/search-index.js"></script>
+  <script src="/showdown-client/ps/data/teambuilder-tables.js"></script>
+  <script src="/showdown-client/ps/js/battle-dex-search.js"></script>
+  <script src="/showdown-client/ps/js/oldclient/search.js"></script>
+  <script src="/showdown-client/ps/data/aliases.js" async></script>
 </body>
 </html>`;
 }
@@ -2685,6 +2761,13 @@ function buildInjectedShowdownHtml(entryFile) {
   // Remove o bloco inline do cliente desktop NW.js (nw.gui) e clean-cookies.php
   html = html.replace(/<script\b[^>]*>[\s\S]*?nw\.gui[\s\S]*?<\/script>/gi, '');
   html = html.replace(/<script\b[^>]*clean-cookies\.php[^>]*><\/script>/gi, '');
+
+  // Redireciona assets JS/CSS/data/config do Showdown para o proxy same-origin (/showdown-client/ps/)
+  // evitando bloqueio OpaqueResponseBlocking (Firefox) e HTTP 521 intermitente do Cloudflare.
+  html = html.replace(
+    /((?:src|href)=["'])(?:https?:)?\/\/play\.pokemonshowdown\.com\/(js|style|data|config|fonts)\//gi,
+    '$1/showdown-client/ps/$2/'
+  );
 
   // Permite execução dentro do iframe do modal do GLS sem redirecionar a janela principal
   html = html.replace(/if\s*\(\s*(?:window\.)?self\s*===\s*(?:window\.)?top\s*\)/g, 'if (true)');
@@ -2740,6 +2823,22 @@ app.get(['/showdown-client', '/showdown-client/', '/showdown-client/index.html']
     console.error('[ShowdownClient] Erro ao montar HTML da arena:', err);
     return res.status(500).send('Erro ao carregar cliente do Pokémon Showdown.');
   }
+});
+
+app.get('/showdown-client/ps/*', async (req, res) => {
+  const relPath = String(req.params[0] || '').replace(/^\/+/, '');
+  if (!isValidShowdownAssetPath(relPath)) {
+    return res.status(400).send('Asset inválido.');
+  }
+
+  const asset = await fetchShowdownAssetBuffer(relPath);
+  if (!asset) {
+    return res.status(502).send('Não foi possível obter asset do Pokémon Showdown.');
+  }
+
+  res.setHeader('Content-Type', asset.contentType);
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  return res.send(asset.buf);
 });
 
 app.get('/showdown-client/config/config.js', (req, res, next) => {

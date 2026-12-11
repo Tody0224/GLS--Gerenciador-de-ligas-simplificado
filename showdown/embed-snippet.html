@@ -617,6 +617,7 @@
     });
 
     let serverRedirected = false;
+    let connectKicked = false;
 
     let appWaitTicks = 0;
     const waitForApp = setInterval(() => {
@@ -661,6 +662,26 @@
           }
         } catch (_) {}
         return;
+      }
+
+      if (!window.app.socket && appWaitTicks >= 5 && !connectKicked) {
+        connectKicked = true;
+        try {
+          window.Config = window.Config || {};
+          window.Config.defaultserver = localServer;
+          window.Config.server = localServer;
+          if (window.Storage?.whenPrefsLoaded && !window.Storage.whenPrefsLoaded.isLoaded) {
+            window.Storage.whenPrefsLoaded.load();
+          }
+          if (window.Storage?.whenTeamsLoaded && !window.Storage.whenTeamsLoaded.isLoaded) {
+            window.Storage.whenTeamsLoaded.load();
+          }
+          if (!window.app.socket && typeof window.app.connect === 'function') {
+            window.app.connect();
+          }
+        } catch (err) {
+          console.warn('[GLS Showdown] Erro ao iniciar conexão manual:', err);
+        }
       }
 
       if (!window.app.socket || window.app.socket.readyState !== 1) {
