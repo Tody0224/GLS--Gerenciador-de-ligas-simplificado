@@ -70,6 +70,30 @@
     border-left: 1px solid #1e293b !important;
   }
 
+  body.embed-mode .battle-log-add form {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+    height: 100% !important;
+    box-sizing: border-box !important;
+    padding: 4px 8px !important;
+    margin: 0 !important;
+  }
+
+  body.embed-mode .battle-log-add label {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  body.embed-mode .battle-log-add textarea,
+  body.embed-mode .battle-log-add input[type="text"] {
+    flex: 1 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+
   body.embed-mode.dark .battle-log-add form,
   body.embed-mode.dark .battle-log-add textarea,
   body.embed-mode.dark .battle-log-add input {
@@ -158,24 +182,26 @@
 <div id="gls-embed-status">Autenticando treinador no simulador Showdown...</div>
 
 <script>
-  function resolveShowdownHost() {
-    var rawHost = window.location.hostname || '127.0.0.1';
-    if (rawHost === 'localhost' || rawHost === '::1' || rawHost === '[::1]') {
-      return '127.0.0.1';
-    }
-    return rawHost;
+  function resolveShowdownEndpoint() {
+    var host = window.location.hostname || '127.0.0.1';
+    var isHttps = window.location.protocol === 'https:';
+    var port = window.location.port
+      ? Number(window.location.port)
+      : isHttps
+      ? 443
+      : 80;
+    return {
+      id: 'gls-local',
+      host: host,
+      port: port,
+      httpport: port,
+      altport: port,
+      registered: false,
+    };
   }
 
   (function configureShowdownServer() {
-    var host = resolveShowdownHost();
-    var srv = {
-      id: 'gls-local',
-      host: host,
-      port: 8000,
-      httpport: 8000,
-      altport: 8000,
-      registered: false,
-    };
+    var srv = resolveShowdownEndpoint();
     window.Config = window.Config || {};
     window.Config.defaultserver = srv;
     window.Config.server = srv;
@@ -277,12 +303,12 @@
         const isWide = vw >= 760;
 
         if (isWide) {
-          const minLogWidth = vw >= 1100 ? 320 : 265;
-          const maxStageW = Math.max(360, Math.min(860, vw - minLogWidth));
-          const minControlsH = vh >= 660 ? 230 : 195;
-          const maxStageH = Math.max(200, vh - minControlsH);
+          const minLogWidth = vw >= 1280 ? 380 : vw >= 1024 ? 330 : 280;
+          const maxStageW = Math.max(420, Math.min(980, vw - minLogWidth));
+          const minControlsH = vh >= 660 ? 210 : 185;
+          const maxStageH = Math.max(210, vh - minControlsH);
 
-          const scale = Math.max(0.56, Math.min(maxStageW / 640, maxStageH / 360));
+          const scale = Math.max(0.6, Math.min(maxStageW / 640, maxStageH / 360));
           const scaledW = Math.round(640 * scale);
           const scaledH = Math.round(360 * scale);
           const controlsTop = scaledH + 4;
@@ -570,25 +596,16 @@
         applyMuteState(currentMutedState);
       }
 
-      const expectedHost = resolveShowdownHost();
-      const localServer = {
-        id: 'gls-local',
-        host: expectedHost,
-        port: 8000,
-        httpport: 8000,
-        altport: 8000,
-        registered: false,
-      };
+      const localServer = resolveShowdownEndpoint();
+      const expectedHost = localServer.host;
 
       const socketUrl = window.app.socket?.url || '';
       const currentServerHost = window.app.server?.host || '';
-      const isLocalTarget =
+      const isSameOriginTarget =
         currentServerHost === expectedHost ||
-        currentServerHost === '127.0.0.1' ||
-        socketUrl.includes('127.0.0.1:8000') ||
-        socketUrl.includes(`${expectedHost}:8000`);
+        socketUrl.includes(expectedHost);
 
-      if (!isLocalTarget && !serverRedirected) {
+      if (!isSameOriginTarget && !serverRedirected) {
         serverRedirected = true;
         try {
           window.Config = window.Config || {};
@@ -607,7 +624,7 @@
 
       if (!window.app.socket || window.app.socket.readyState !== 1) {
         setStatusMessage(
-          `Conectando ao simulador Showdown em ${expectedHost}:8000...`
+          `Conectando ao simulador Showdown em ${expectedHost}:${localServer.port}...`
         );
         return;
       }
