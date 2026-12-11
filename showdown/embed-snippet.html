@@ -1,0 +1,760 @@
+<!-- Injetado automaticamente pelo servidor GLS no cliente web do Pokémon Showdown -->
+<style>
+  html.gls-embed-root,
+  body.embed-mode {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    overflow: hidden !important;
+    background: #020617 !important;
+    color: #e2e8f0 !important;
+    color-scheme: dark;
+  }
+
+  body.embed-mode .header,
+  body.embed-mode .leftbar,
+  body.embed-mode .roomlist,
+  body.embed-mode .mainmenu,
+  body.embed-mode .tabbar,
+  body.embed-mode .ps-room .closebutton {
+    display: none !important;
+  }
+
+  body.embed-mode .ps-room {
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  body.embed-mode.dark .ps-room,
+  body.embed-mode.dark .ps-room.ps-room-opaque {
+    background: #020617 !important;
+    color: #e2e8f0 !important;
+  }
+
+  body.embed-mode .battle-log,
+  body.embed-mode .battle-log-add,
+  body.embed-mode .chatbox {
+    display: block !important;
+  }
+
+  body.embed-mode.dark .battle-log {
+    background: #0b1120 !important;
+    color: #e2e8f0 !important;
+    border-left: 1px solid #1e293b !important;
+    scrollbar-width: thin;
+    scrollbar-color: #334155 #0b1120;
+  }
+
+  body.embed-mode.dark .battle-log h2 {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: #1e293b !important;
+  }
+
+  body.embed-mode.dark .battle-log .chat,
+  body.embed-mode.dark .battle-log .notice,
+  body.embed-mode.dark .battle-log .message {
+    color: #cbd5e1 !important;
+  }
+
+  body.embed-mode.dark .battle-log-add {
+    background: #0f172a !important;
+    border-top: 1px solid #1e293b !important;
+    border-left: 1px solid #1e293b !important;
+  }
+
+  body.embed-mode.dark .battle-log-add form,
+  body.embed-mode.dark .battle-log-add textarea,
+  body.embed-mode.dark .battle-log-add input {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border-color: #334155 !important;
+  }
+
+  body.embed-mode .battle-controls {
+    box-sizing: border-box !important;
+    scrollbar-width: thin;
+    scrollbar-color: #334155 #020617;
+  }
+
+  body.embed-mode.dark .battle-controls {
+    background: #020617 !important;
+    color: #e2e8f0 !important;
+  }
+
+  body.embed-mode.dark .battle-controls .whatdo {
+    color: #cbd5e1 !important;
+    margin: 2px 0 4px !important;
+    font-size: 12px !important;
+  }
+
+  body.embed-mode .battle-controls .controls {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  body.embed-mode .battle-controls .movemenu button {
+    width: calc(25% - 4px) !important;
+    min-width: 0 !important;
+    margin: 2px !important;
+    padding: 4px 6px !important;
+    font-size: 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  body.embed-mode .battle-controls .switchmenu button {
+    width: calc(16.66% - 4px) !important;
+    min-width: 0 !important;
+    margin: 2px !important;
+    padding: 3px 4px !important;
+    font-size: 11px !important;
+    box-sizing: border-box !important;
+  }
+
+  @media (max-width: 759px) {
+    body.embed-mode .battle-controls .movemenu button {
+      width: calc(50% - 4px) !important;
+    }
+    body.embed-mode .battle-controls .switchmenu button {
+      width: calc(33.33% - 4px) !important;
+    }
+  }
+
+  body.embed-mode.dark .ps-popup {
+    background: #0f172a !important;
+    color: #f1f5f9 !important;
+    border-color: #334155 !important;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.65) !important;
+  }
+
+  #gls-embed-status {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #020617;
+    color: #cbd5e1;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    text-align: center;
+    padding: 20px;
+  }
+
+  #gls-embed-status.hidden {
+    display: none !important;
+  }
+</style>
+
+<div id="gls-embed-status">Autenticando treinador no simulador Showdown...</div>
+
+<script>
+  function resolveShowdownHost() {
+    var rawHost = window.location.hostname || '127.0.0.1';
+    if (rawHost === 'localhost' || rawHost === '::1' || rawHost === '[::1]') {
+      return '127.0.0.1';
+    }
+    return rawHost;
+  }
+
+  (function configureShowdownServer() {
+    var host = resolveShowdownHost();
+    var srv = {
+      id: 'gls-local',
+      host: host,
+      port: 8000,
+      httpport: 8000,
+      altport: 8000,
+      registered: false,
+    };
+    window.Config = window.Config || {};
+    window.Config.defaultserver = srv;
+    window.Config.server = srv;
+  })();
+
+  (function initTournamentEmbed() {
+    const params = new URLSearchParams(window.location.search);
+    const isEmbedMode = params.get('embed') === '1';
+    const statusBanner = document.getElementById('gls-embed-status');
+
+    function setStatusMessage(msg) {
+      if (statusBanner && !statusBanner.classList.contains('hidden')) {
+        statusBanner.textContent = msg;
+      }
+    }
+
+    function hideStatusBanner() {
+      if (statusBanner) {
+        statusBanner.classList.add('hidden');
+      }
+    }
+
+    let currentMutedState = true;
+    let layoutRafPending = false;
+
+    function enforceDarkTheme() {
+      document.documentElement.classList.add('dark', 'gls-embed-root');
+      document.documentElement.style.colorScheme = 'dark';
+      if (document.body) {
+        document.body.classList.add('dark');
+        if (isEmbedMode) {
+          document.body.classList.add('embed-mode');
+        }
+      }
+      try {
+        if (window.Storage && typeof window.Storage.prefs === 'function') {
+          window.Storage.prefs('dark', true);
+        }
+      } catch (_) {}
+    }
+
+    function applyMuteState(muted) {
+      currentMutedState = Boolean(muted);
+      window.__glsAllowAudio = !currentMutedState;
+      try {
+        if (window.Storage && typeof window.Storage.prefs === 'function') {
+          window.Storage.prefs('mute', currentMutedState);
+          if (currentMutedState) {
+            window.Storage.prefs('effectvolume', 0);
+            window.Storage.prefs('musicvolume', 0);
+            window.Storage.prefs('notifvolume', 0);
+          } else {
+            if (!window.Storage.prefs('effectvolume')) window.Storage.prefs('effectvolume', 50);
+            if (!window.Storage.prefs('musicvolume')) window.Storage.prefs('musicvolume', 50);
+            if (!window.Storage.prefs('notifvolume')) window.Storage.prefs('notifvolume', 50);
+          }
+        }
+        if (window.BattleSound) {
+          if (typeof window.BattleSound.setMute === 'function') {
+            window.BattleSound.setMute(currentMutedState);
+          } else {
+            window.BattleSound.muted = currentMutedState;
+          }
+          if (
+            currentMutedState &&
+            window.BattleSound.bgm &&
+            typeof window.BattleSound.bgm.pause === 'function'
+          ) {
+            window.BattleSound.bgm.pause();
+          }
+        }
+        document.querySelectorAll('audio, video').forEach((el) => {
+          el.muted = currentMutedState;
+          if (currentMutedState && typeof el.pause === 'function') {
+            el.pause();
+          }
+        });
+      } catch (_) {}
+    }
+
+    function applyResponsiveArenaLayout() {
+      if (!isEmbedMode) return;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 960;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 640;
+
+      const rooms = document.querySelectorAll('.ps-room');
+      rooms.forEach((room) => {
+        const battle = room.querySelector('.battle');
+        const controls = room.querySelector('.battle-controls');
+        const log = room.querySelector('.battle-log');
+        const logAdd = room.querySelector('.battle-log-add');
+
+        if (!battle) return;
+
+        battle.style.width = '640px';
+        battle.style.height = '360px';
+        battle.style.transformOrigin = 'top left';
+
+        const isWide = vw >= 760;
+
+        if (isWide) {
+          const minLogWidth = vw >= 1100 ? 320 : 265;
+          const maxStageW = Math.max(360, Math.min(860, vw - minLogWidth));
+          const minControlsH = vh >= 660 ? 230 : 195;
+          const maxStageH = Math.max(200, vh - minControlsH);
+
+          const scale = Math.max(0.56, Math.min(maxStageW / 640, maxStageH / 360));
+          const scaledW = Math.round(640 * scale);
+          const scaledH = Math.round(360 * scale);
+          const controlsTop = scaledH + 4;
+          const controlsH = Math.max(150, vh - controlsTop);
+
+          battle.style.position = 'absolute';
+          battle.style.top = '0px';
+          battle.style.left = '0px';
+          battle.style.transform = `scale(${scale.toFixed(4)})`;
+
+          if (controls) {
+            controls.style.position = 'absolute';
+            controls.style.top = `${controlsTop}px`;
+            controls.style.left = '0px';
+            controls.style.width = `${scaledW}px`;
+            controls.style.height = `${controlsH}px`;
+            controls.style.maxHeight = `${controlsH}px`;
+            controls.style.overflowY = 'auto';
+            controls.style.overflowX = 'hidden';
+            controls.style.boxSizing = 'border-box';
+            controls.style.padding = '6px 8px';
+          }
+
+          const logLeft = scaledW + 1;
+          const logAddH = 38;
+          if (log) {
+            log.style.position = 'absolute';
+            log.style.top = '0px';
+            log.style.left = `${logLeft}px`;
+            log.style.right = '0px';
+            log.style.width = 'auto';
+            log.style.bottom = `${logAddH}px`;
+            log.style.height = 'auto';
+          }
+          if (logAdd) {
+            logAdd.style.position = 'absolute';
+            logAdd.style.left = `${logLeft}px`;
+            logAdd.style.right = '0px';
+            logAdd.style.width = 'auto';
+            logAdd.style.bottom = '0px';
+            logAdd.style.height = `${logAddH}px`;
+          }
+        } else {
+          const maxStageH = Math.max(175, Math.round(vh * 0.42));
+          const scale = Math.max(0.45, Math.min(vw / 640, maxStageH / 360));
+          const scaledW = Math.round(640 * scale);
+          const scaledH = Math.round(360 * scale);
+          const stageLeft = Math.max(0, Math.floor((vw - scaledW) / 2));
+
+          battle.style.position = 'absolute';
+          battle.style.top = '0px';
+          battle.style.left = `${stageLeft}px`;
+          battle.style.transform = `scale(${scale.toFixed(4)})`;
+
+          const controlsTop = scaledH + 2;
+          const controlsH = Math.min(215, Math.max(150, Math.round(vh * 0.35)));
+          if (controls) {
+            controls.style.position = 'absolute';
+            controls.style.top = `${controlsTop}px`;
+            controls.style.left = '0px';
+            controls.style.width = '100%';
+            controls.style.height = `${controlsH}px`;
+            controls.style.maxHeight = `${controlsH}px`;
+            controls.style.overflowY = 'auto';
+            controls.style.overflowX = 'hidden';
+            controls.style.boxSizing = 'border-box';
+            controls.style.padding = '4px 6px';
+          }
+
+          const logTop = controlsTop + controlsH + 2;
+          const logAddH = 34;
+          if (log) {
+            log.style.position = 'absolute';
+            log.style.top = `${logTop}px`;
+            log.style.left = '0px';
+            log.style.right = '0px';
+            log.style.width = 'auto';
+            log.style.bottom = `${logAddH}px`;
+            log.style.height = 'auto';
+          }
+          if (logAdd) {
+            logAdd.style.position = 'absolute';
+            logAdd.style.left = '0px';
+            logAdd.style.right = '0px';
+            logAdd.style.width = 'auto';
+            logAdd.style.bottom = '0px';
+            logAdd.style.height = `${logAddH}px`;
+          }
+        }
+      });
+    }
+
+    function scheduleLayoutUpdate() {
+      if (layoutRafPending) return;
+      layoutRafPending = true;
+      requestAnimationFrame(() => {
+        layoutRafPending = false;
+        applyResponsiveArenaLayout();
+      });
+    }
+
+    if (isEmbedMode) {
+      enforceDarkTheme();
+      applyMuteState(true);
+
+      // Mantém classes dark e embed-mode caso o cliente do Showdown sobrescreva body.className
+      const bodyObserver = new MutationObserver(() => {
+        if (
+          !document.body.classList.contains('dark') ||
+          !document.body.classList.contains('embed-mode')
+        ) {
+          enforceDarkTheme();
+        }
+        scheduleLayoutUpdate();
+      });
+      bodyObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class'],
+        childList: true,
+      });
+
+      window.addEventListener('resize', scheduleLayoutUpdate);
+      const layoutTimer = setInterval(() => {
+        applyResponsiveArenaLayout();
+        if (currentMutedState && window.BattleSound && !window.BattleSound.muted) {
+          applyMuteState(true);
+        }
+      }, 600);
+      window.addEventListener('beforeunload', () => {
+        bodyObserver.disconnect();
+        clearInterval(layoutTimer);
+      });
+    } else {
+      hideStatusBanner();
+    }
+
+    const token = params.get('token');
+    if (!token) {
+      hideStatusBanner();
+      return;
+    }
+
+    function decodeBase64UrlJson(b64url) {
+      const base64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const binary = atob(padded);
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    let session;
+    try {
+      const [encoded] = token.split('.');
+      session = decodeBase64UrlJson(encoded);
+    } catch (err) {
+      console.error('[GLS Embed] Token de sessão inválido:', err);
+      setStatusMessage('Token de sessão inválido. Feche e tente abrir a arena novamente.');
+      return;
+    }
+
+    const apiBase = (params.get('apiBase') || window.location.origin).replace(/\/$/, '');
+    const gameNumber = Number(session.matchKey?.split(':g')[1] || 1);
+    const isSpectator = session.role === 'spectator';
+
+    const registeredRooms = new Set();
+    const joinedSpectatorRooms = new Set();
+    const finishedRooms = new Set();
+
+    let activeNick = String(session.nick || '').trim();
+    let nickConfirmed = false;
+    let nickAttempts = 0;
+    let teamSent = false;
+    let battleStarted = false;
+    let bothPlayersReady = false;
+    let activeBattleRoomId = null;
+    let currentSpectateRoomId =
+      params.get('room') || session.battleRoomId || null;
+    let hookInstalled = false;
+
+    function normalizeId(name) {
+      return String(name || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    }
+
+    function sendNickAuth(nickToUse) {
+      if (!window.app || !window.app.socket || window.app.socket.readyState !== 1) {
+        return;
+      }
+      activeNick = nickToUse;
+      nickAttempts += 1;
+      setStatusMessage(`Registrando treinador (${activeNick}) no simulador...`);
+      window.app.send(`/trn ${activeNick},0,`);
+    }
+
+    function tryJoinSpectatorRoom(roomId) {
+      if (!isSpectator || !roomId || !window.app || !nickConfirmed) return;
+      if (joinedSpectatorRooms.has(roomId)) return;
+      if (!window.app.socket || window.app.socket.readyState !== 1) return;
+      joinedSpectatorRooms.add(roomId);
+      setStatusMessage('Entrando na sala como espectador...');
+      window.app.send(`/join ${roomId}`);
+    }
+
+    function ensureTeamUploaded() {
+      if (isSpectator || teamSent) return true;
+      if (!session.pokePasteText) {
+        teamSent = true;
+        return true;
+      }
+      if (!window.Teams || typeof window.Teams.import !== 'function' || typeof window.Teams.pack !== 'function') {
+        setStatusMessage('Carregando validador de equipes do Showdown...');
+        return false;
+      }
+      if (!window.app || !window.app.socket || window.app.socket.readyState !== 1) {
+        return false;
+      }
+      const imported = window.Teams.import(session.pokePasteText);
+      const packed = window.Teams.pack(imported);
+      window.app.send(`/utm ${packed}`);
+      teamSent = true;
+      return true;
+    }
+
+    async function checkReadyAndChallenge() {
+      if (isSpectator || battleStarted) return;
+
+      if (!nickConfirmed) return;
+      if (!ensureTeamUploaded()) return;
+
+      if (!bothPlayersReady) {
+        try {
+          const res = await fetch(
+            `${apiBase}/api/tournaments/${session.tournamentId}/matches/${session.matchId}/battle/status?userId=${encodeURIComponent(
+              session.userId || ''
+            )}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.bothPlayersReady) {
+              bothPlayersReady = true;
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!bothPlayersReady || battleStarted) {
+        setStatusMessage('Pronto! Aguardando o oponente conectar na arena...');
+        return;
+      }
+
+      setStatusMessage('Iniciando batalha...');
+      if (session.role === 'challenger') {
+        window.app.send(`/challenge ${session.opponentNick}, ${session.format}`);
+      } else if (session.role === 'accepter') {
+        window.app.send(`/accept ${session.opponentNick}`);
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      if (!event.data || typeof event.data !== 'object') return;
+      if (event.data.type === 'GLS_BOTH_PLAYERS_READY') {
+        bothPlayersReady = true;
+        void checkReadyAndChallenge();
+      } else if (
+        event.data.type === 'GLS_JOIN_SPECTATE_ROOM' &&
+        typeof event.data.battleRoomId === 'string'
+      ) {
+        currentSpectateRoomId = event.data.battleRoomId;
+        tryJoinSpectatorRoom(currentSpectateRoomId);
+      } else if (event.data.type === 'GLS_SET_MUTE') {
+        applyMuteState(Boolean(event.data.muted));
+      } else if (event.data.type === 'GLS_RESIZE_ARENA') {
+        scheduleLayoutUpdate();
+      }
+    });
+
+    let serverRedirected = false;
+
+    const waitForApp = setInterval(() => {
+      if (!window.app) return;
+
+      if (isEmbedMode) {
+        enforceDarkTheme();
+        applyMuteState(currentMutedState);
+      }
+
+      const expectedHost = resolveShowdownHost();
+      const localServer = {
+        id: 'gls-local',
+        host: expectedHost,
+        port: 8000,
+        httpport: 8000,
+        altport: 8000,
+        registered: false,
+      };
+
+      const socketUrl = window.app.socket?.url || '';
+      const currentServerHost = window.app.server?.host || '';
+      const isLocalTarget =
+        currentServerHost === expectedHost ||
+        currentServerHost === '127.0.0.1' ||
+        socketUrl.includes('127.0.0.1:8000') ||
+        socketUrl.includes(`${expectedHost}:8000`);
+
+      if (!isLocalTarget && !serverRedirected) {
+        serverRedirected = true;
+        try {
+          window.Config = window.Config || {};
+          window.Config.defaultserver = localServer;
+          window.Config.server = localServer;
+          window.app.server = localServer;
+          if (window.app.socket) {
+            window.app.socket.close();
+          }
+          if (typeof window.app.connect === 'function') {
+            window.app.connect();
+          }
+        } catch (_) {}
+        return;
+      }
+
+      if (!window.app.socket || window.app.socket.readyState !== 1) {
+        setStatusMessage(
+          `Conectando ao simulador Showdown em ${expectedHost}:8000...`
+        );
+        return;
+      }
+
+      clearInterval(waitForApp);
+
+      if (window.app.rooms) {
+        for (const rid of Object.keys(window.app.rooms)) {
+          if (rid.startsWith('battle-')) {
+            activeBattleRoomId = rid;
+            battleStarted = true;
+            hideStatusBanner();
+            scheduleLayoutUpdate();
+          }
+        }
+      }
+
+      if (!hookInstalled) {
+        hookInstalled = true;
+        const origReceive = window.app.receive.bind(window.app);
+
+        window.app.receive = function (data) {
+          origReceive(data);
+
+          const lines = String(data || '').split('\n');
+          for (const line of lines) {
+            if (line.startsWith('>')) {
+              const roomId = line.slice(1).trim();
+              if (roomId.startsWith('battle-')) {
+                activeBattleRoomId = roomId;
+                battleStarted = true;
+                hideStatusBanner();
+                scheduleLayoutUpdate();
+
+                if (!isSpectator && !registeredRooms.has(roomId)) {
+                  registeredRooms.add(roomId);
+                  fetch(
+                    `${apiBase}/api/tournaments/${session.tournamentId}/matches/${session.matchId}/battle/room`,
+                    {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ battleRoomId: roomId, gameNumber }),
+                    }
+                  ).catch(() => {});
+                }
+              }
+              continue;
+            }
+
+            if (line.startsWith('|popup|') || line.startsWith('|error|')) {
+              const detail = line.split('|').slice(2).join(' ').replace(/\|\|/g, ' ').trim();
+              if (detail && !battleStarted) {
+                setStatusMessage(`Showdown: ${detail}`);
+              }
+              continue;
+            }
+
+            if (line.startsWith('|updateuser|')) {
+              const parts = line.split('|');
+              const confirmedName = (parts[2] || '').replace(/^[@+★☆&~#%\s]+/, '');
+              const isNamed = parts[3] === '1';
+              if (
+                isNamed &&
+                normalizeId(confirmedName) === normalizeId(activeNick)
+              ) {
+                nickConfirmed = true;
+                if (isSpectator) {
+                  if (currentSpectateRoomId) {
+                    tryJoinSpectatorRoom(currentSpectateRoomId);
+                  }
+                } else {
+                  ensureTeamUploaded();
+                  void checkReadyAndChallenge();
+                }
+              }
+              continue;
+            }
+
+            if (line.startsWith('|nametaken|') && !nickConfirmed) {
+              const fallbackNick = `glsG${Math.random().toString(36).slice(2, 10)}`;
+              sendNickAuth(fallbackNick);
+              continue;
+            }
+
+            if (line.startsWith('|win|')) {
+              const winnerName = line.split('|')[2]?.trim() || '';
+              const roomKey = activeBattleRoomId || `game-${gameNumber}`;
+              if (!finishedRooms.has(roomKey)) {
+                finishedRooms.add(roomKey);
+                window.parent.postMessage(
+                  {
+                    type: 'SHOWDOWN_BATTLE_END',
+                    payload: { winner: winnerName },
+                  },
+                  '*'
+                );
+              }
+            }
+          }
+        };
+      }
+
+      sendNickAuth(activeNick);
+      const nickRetryTimer = setInterval(() => {
+        if (nickConfirmed || battleStarted) {
+          clearInterval(nickRetryTimer);
+          return;
+        }
+        if (nickAttempts >= 3) {
+          const fallbackNick = `glsG${Math.random().toString(36).slice(2, 10)}`;
+          sendNickAuth(fallbackNick);
+        } else {
+          sendNickAuth(activeNick);
+        }
+      }, 1500);
+      window.addEventListener('beforeunload', () => clearInterval(nickRetryTimer));
+
+      if (isSpectator) {
+        const spectatePollTimer = setInterval(async () => {
+          if (currentSpectateRoomId && joinedSpectatorRooms.has(currentSpectateRoomId)) {
+            return;
+          }
+          try {
+            const res = await fetch(
+              `${apiBase}/api/tournaments/${session.tournamentId}/matches/${session.matchId}/battle/status`
+            );
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data && data.battleRoomId) {
+              currentSpectateRoomId = data.battleRoomId;
+              tryJoinSpectatorRoom(currentSpectateRoomId);
+            }
+          } catch (_) {}
+        }, 1500);
+
+        window.addEventListener('beforeunload', () => clearInterval(spectatePollTimer));
+      } else {
+        const challengeRetryTimer = setInterval(() => {
+          if (battleStarted) {
+            clearInterval(challengeRetryTimer);
+            return;
+          }
+          void checkReadyAndChallenge();
+        }, 1500);
+
+        window.addEventListener('beforeunload', () => clearInterval(challengeRetryTimer));
+      }
+    }, 200);
+  })();
+</script>

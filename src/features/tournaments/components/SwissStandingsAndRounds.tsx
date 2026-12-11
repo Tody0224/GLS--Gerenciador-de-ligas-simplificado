@@ -7,6 +7,7 @@ import {
   Trophy,
   AlertCircle,
   Sparkles,
+  Eye,
 } from 'lucide-react';
 import { Tournament, TournamentMatch } from '../../../domain/models/tournament';
 import { computeSwissStandings } from '../../../domain/calculators/swissEngine';
@@ -30,6 +31,9 @@ interface SwissStandingsAndRoundsProps {
     selectedPokemonIds: number[],
     activePokemonIds: number[]
   ) => Promise<{ ok: boolean; error?: string }>;
+  onLaunchShowdownBattle?: (matchId: string) => void;
+  onSpectateShowdownBattle?: (matchId: string) => void;
+  launchingMatchId?: string | null;
 }
 
 export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = ({
@@ -40,6 +44,9 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
   onAdvanceRoundOrTopCut,
   onGoToTopCutTab,
   onSubmitLineup,
+  onLaunchShowdownBattle,
+  onSpectateShowdownBattle,
+  launchingMatchId,
 }) => {
   const [selectedRound, setSelectedRound] = useState<number>(
     Math.max(1, tournament.currentSwissRound)
@@ -148,7 +155,7 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
             </div>
             <p className="text-xs text-slate-400">
               Vitória = <strong>3 pts</strong> • Empate = <strong>1 pt</strong> • Derrota = <strong>0 pts</strong> • Série:{' '}
-              <strong>{tournament.seriesFormat}</strong>. As batalhas acontecem fora do GLS; o organizador registra o resultado após o confronto.
+              <strong>{tournament.seriesFormat}</strong>. Jogue diretamente pela arena Pokémon Showdown integrada ou peça ao organizador para registrar o placar.
             </p>
           </div>
 
@@ -345,6 +352,65 @@ export const SwissStandingsAndRounds: React.FC<SwissStandingsAndRoundsProps> = (
                     )}
                   </>
                 )}
+
+                {/* Botão para Jogar ou Assistir (Modo Espectador) na Arena Pokémon Showdown */}
+                {!match.isBye &&
+                  !match.isCompleted &&
+                  tournament.status === 'suico_em_andamento' &&
+                  auctionLineupsComplete &&
+                  (currentUserId === match.playerAId || currentUserId === match.playerBId
+                    ? Boolean(onLaunchShowdownBattle)
+                    : Boolean(onSpectateShowdownBattle)) && (
+                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                      {currentUserId === match.playerAId ||
+                      currentUserId === match.playerBId ? (
+                        <>
+                          <span className="text-[11px] text-slate-400">
+                            Inicia quando os dois clicarem para jogar.
+                          </span>
+                          <button
+                            type="button"
+                            disabled={launchingMatchId === match.id}
+                            onClick={() => onLaunchShowdownBattle?.(match.id)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-bold text-white shadow-lg shadow-indigo-600/20 shrink-0 transition-colors"
+                          >
+                            <Swords className="w-3.5 h-3.5" />
+                            <span>
+                              {launchingMatchId === match.id
+                                ? 'Abrindo Arena...'
+                                : 'Batalhar no Showdown'}
+                            </span>
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                            {match.showdownBattleRoomId && (
+                              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                            )}
+                            <span>
+                              {match.showdownBattleRoomId
+                                ? 'Batalha ao vivo agora!'
+                                : 'Sala de transmissão e chat'}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            disabled={launchingMatchId === match.id}
+                            onClick={() => onSpectateShowdownBattle?.(match.id)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/50 disabled:opacity-50 text-xs font-bold text-emerald-200 hover:text-white shrink-0 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>
+                              {launchingMatchId === match.id
+                                ? 'Conectando...'
+                                : 'Assistir (Espectador)'}
+                            </span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
 
                 {/* Lançamento Rápido de Placar */}
                 {canReport && (

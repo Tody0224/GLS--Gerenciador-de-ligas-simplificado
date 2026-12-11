@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Trophy, Crown, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
+import { Trophy, Crown, CheckCircle2, Clock, AlertCircle, Swords, Eye } from 'lucide-react';
 import { Tournament, TournamentMatch } from '../../../domain/models/tournament';
 import { computeSwissStandings } from '../../../domain/calculators/swissEngine';
 import { TeamPreviewStrip } from './TeamPreviewStrip';
@@ -20,6 +20,9 @@ interface TopCutBracketViewProps {
     selectedPokemonIds: number[],
     activePokemonIds: number[]
   ) => Promise<{ ok: boolean; error?: string }>;
+  onLaunchShowdownBattle?: (matchId: string) => void;
+  onSpectateShowdownBattle?: (matchId: string) => void;
+  launchingMatchId?: string | null;
 }
 
 export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
@@ -28,6 +31,9 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
   isOrganizer,
   onSubmitTopCutResult,
   onSubmitLineup,
+  onLaunchShowdownBattle,
+  onSpectateShowdownBattle,
+  launchingMatchId,
 }) => {
   const [error, setError] = useState('');
 
@@ -262,6 +268,49 @@ export const TopCutBracketView: React.FC<TopCutBracketViewProps> = ({
                           )}
                         </>
                       )}
+
+                      {/* Botão para Jogar ou Assistir (Modo Espectador) na Arena Pokémon Showdown */}
+                      {isReady &&
+                        !match.isCompleted &&
+                        auctionLineupsComplete &&
+                        (currentUserId === match.playerAId ||
+                        currentUserId === match.playerBId ? (
+                          onLaunchShowdownBattle && (
+                            <div className="pt-2 border-t border-slate-800/80">
+                              <button
+                                type="button"
+                                disabled={launchingMatchId === match.id}
+                                onClick={() => onLaunchShowdownBattle(match.id)}
+                                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-bold text-white shadow-lg shadow-indigo-600/20 transition-colors"
+                              >
+                                <Swords className="w-3.5 h-3.5" />
+                                <span>
+                                  {launchingMatchId === match.id
+                                    ? 'Abrindo Arena...'
+                                    : 'Batalhar no Showdown'}
+                                </span>
+                              </button>
+                            </div>
+                          )
+                        ) : (
+                          onSpectateShowdownBattle && (
+                            <div className="pt-2 border-t border-slate-800/80">
+                              <button
+                                type="button"
+                                disabled={launchingMatchId === match.id}
+                                onClick={() => onSpectateShowdownBattle(match.id)}
+                                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/50 disabled:opacity-50 text-xs font-bold text-emerald-200 hover:text-white transition-colors"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>
+                                  {launchingMatchId === match.id
+                                    ? 'Conectando...'
+                                    : 'Assistir (Espectador)'}
+                                </span>
+                              </button>
+                            </div>
+                          )
+                        ))}
 
                       {/* Controles de Placar Eliminatório (sem empate) */}
                       {canReport && (

@@ -53,6 +53,7 @@ import { PokemonAuctionPanel } from './components/PokemonAuctionPanel';
 import { TournamentPhaseTimeline } from './components/TournamentPhaseTimeline';
 import { InviteFriendsPanel } from './components/InviteFriendsPanel';
 import { PokemonBanVotingPanel } from './components/PokemonBanVotingPanel';
+import { ShowdownBattleModal } from './components/ShowdownBattleModal';
 
 type DetailTab = 'draft' | 'auction' | 'swiss' | 'top_cut' | 'participants' | 'friends' | 'votes';
 
@@ -117,6 +118,12 @@ export const TournamentDetailPage: React.FC = () => {
   const [isChangingTeam, setIsChangingTeam] = useState(false);
   const [regImportedNotice, setRegImportedNotice] = useState(false);
   const [regRefreshedNotice, setRegRefreshedNotice] = useState(false);
+  const [launchingMatchId, setLaunchingMatchId] = useState<string | null>(null);
+  const [activeBattleSession, setActiveBattleSession] = useState<{
+    matchId: string;
+    battleUrl: string;
+    mode: 'player' | 'spectator';
+  } | null>(null);
   const isSnakeDraft = tournament?.format === 'snake_draft';
   const isPokemonAuction = tournament?.format === 'pokemon_auction';
   const isDraftComplete = tournament?.draft?.status === 'completed';
@@ -384,6 +391,69 @@ export const TournamentDetailPage: React.FC = () => {
     const result = await startPokemonAuction(tournament.id, eligiblePokemonIds);
     if (result.ok) setActiveTab('auction');
     return result;
+  };
+
+  const handleLaunchShowdownBattle = async (
+    matchId: string,
+    mode: 'player' | 'spectator' = 'player'
+  ) => {
+    if (!session?.userId && mode === 'player') return;
+    setLaunchingMatchId(matchId);
+    try {
+      const fallbackTeamSnapshot =
+        mode === 'player'
+          ? myParticipant?.teamSnapshot ??
+            userTeams.find((t) => t.name === myParticipant?.teamName) ??
+            null
+          : null;
+
+      const response = await fetch(
+        `/api/tournaments/${tournament.id}/matches/${matchId}/battle/prepare`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+          },
+          body: JSON.stringify({
+            userId: session?.userId ?? '',
+            username: session?.username ?? 'Espectador',
+            mode: mode === 'spectator' ? 'spectate' : 'player',
+            teamSnapshot: fallbackTeamSnapshot,
+          }),
+        }
+      );
+
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        battleUrl?: string;
+        role?: 'player' | 'spectator';
+      };
+
+      if (!response.ok || !data.ok || !data.battleUrl) {
+        pushToast({
+          variant: 'error',
+          title: 'Não foi possível abrir a arena',
+          description: data.error ?? 'Verifique se o servidor Showdown local está ativo.',
+        });
+        return;
+      }
+
+      setActiveBattleSession({
+        matchId,
+        battleUrl: data.battleUrl,
+        mode: data.role ?? mode,
+      });
+    } catch {
+      pushToast({
+        variant: 'error',
+        title: 'Falha de conexão com a arena',
+        description: 'Não foi possível comunicar com o servidor da partida.',
+      });
+    } finally {
+      setLaunchingMatchId(null);
+    }
   };
 
   return (
@@ -927,6 +997,9 @@ export const TournamentDetailPage: React.FC = () => {
               activePokemonIds
             )
           }
+          onLaunchShowdownBattle={(matchId) => void handleLaunchShowdownBattle(matchId, 'player')}
+          onSpectateShowdownBattle={(matchId) => void handleLaunchShowdownBattle(matchId, 'spectator')}
+          launchingMatchId={launchingMatchId}
         />
       )}
 
@@ -946,6 +1019,9 @@ export const TournamentDetailPage: React.FC = () => {
               activePokemonIds
             )
           }
+          onLaunchShowdownBattle={(matchId) => void handleLaunchShowdownBattle(matchId, 'player')}
+          onSpectateShowdownBattle={(matchId) => void handleLaunchShowdownBattle(matchId, 'spectator')}
+          launchingMatchId={launchingMatchId}
         />
       )}
 
@@ -1229,6 +1305,45 @@ export const TournamentDetailPage: React.FC = () => {
         </div>
       </div>
       </div>
+
+      {activeBattleSession && (() => {
+        const activeMatch = tournament.matches.find(
+          (m) => m.id === activeBattleSession.matchId
+        );
+        if (!activeMatch) return null;
+        const pA = tournament.participants.find(
+          (p) => p.userId === activeMatch.playerAId
+        );
+        const pB = tournament.participants.find(
+          (p) => p.userId === activeMatch.playerBId
+        );
+
+        return (
+          <ShowdownBattleModal
+            isOpen={true}
+            tournamentId={tournament.id}
+            matchId={activeMatch.id}
+            battleUrl={activeBattleSession.battleUrl}
+            mode={activeBattleSession.mode}
+            currentUserId={session?.userId ?? ''}
+            currentUsername={session?.username ?? 'Treinador'}
+            isOrganizer={isOrganizer}
+            playerAName={pA?.username ?? 'Jogador A'}
+            playerBName={pB?.username ?? 'Jogador B'}
+            seriesFormat={tournament.seriesFormat}
+            initialScoreA={activeMatch.scoreA}
+            initialScoreB={activeMatch.scoreB}
+            onClose={() => {
+              setActiveBattleSession(null);
+              void syncTournamentsFromServer();
+            }}
+            onSyncRequired={() => syncTournamentsFromServer()}
+            onNextGameReady={() =>
+              handleLaunchShowdownBattle(activeMatch.id, activeBattleSession.mode)
+            }
+          />
+        );
+      })()}
     </div>
   );
 };

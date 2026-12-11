@@ -146,6 +146,10 @@ export interface TournamentMatch {
   nextMatchSlot?: 'A' | 'B' | null;
   /** Seleções específicas do formato Leilão, por participante. */
   pokemonAuctionLineups?: Record<string, MatchPokemonLineup>;
+  /** Metadados da batalha disputada no Pokémon Showdown embutido */
+  showdownBattleRoomId?: string | null;
+  showdownReplayLog?: string | null;
+  lastGameWinnerId?: string | null;
 }
 
 export interface Tournament {
@@ -165,6 +169,7 @@ export interface Tournament {
   status: TournamentStatus;
   inviteCode: string;
   seriesFormat: SeriesFormat;
+  showdownFormat?: string;
   topCutSize: TopCutSize;
   totalSwissRounds: number;
   currentSwissRound: number;

@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -15,6 +16,7 @@ import {
   mergeTournamentVotes,
   proposePokemonVote,
 } from './tournamentPokemonVotes.js';
+import { ShowdownBridge } from './showdownBridge.js';
 
 const { Pool } = pg;
 
@@ -2264,6 +2266,194 @@ app.put('/api/tournaments/:id', async (req, res) => {
   }
 });
 
+// ==========================================
+// INTEGRAÇÃO POKÉMON SHOWDOWN (ARENA EM MODAL)
+// ==========================================
+const showdownBridge = new ShowdownBridge({
+  updateTournamentAtomically,
+});
+
+async function loadTournamentAndMatch(tournamentId, matchId) {
+  let tournament = null;
+  if (pool) {
+    const { rows } = await pool.query('SELECT data FROM gls_tournaments WHERE id = $1', [
+      tournamentId,
+    ]);
+    tournament = rows[0]?.data ?? null;
+  } else {
+    const db = loadLocalDatabase();
+    tournament = db.tournaments.find((t) => t.id === tournamentId) ?? null;
+  }
+  if (!tournament) return { tournament: null, match: null };
+  const match = (tournament.matches || []).find((m) => m.id === matchId) ?? null;
+  return { tournament, match };
+}
+
+app.post('/api/tournaments/:id/matches/:matchId/battle/prepare', async (req, res) => {
+  try {
+    const { id, matchId } = req.params;
+    const authUserId = await accountUser(req);
+    const bodyUserId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+    const userId = authUserId || bodyUserId;
+    const mode = req.body?.mode === 'spectate' ? 'spectate' : 'player';
+
+    if (!userId && mode !== 'spectate') {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida para iniciar batalha.' });
+    }
+
+    const { tournament, match } = await loadTournamentAndMatch(id, matchId);
+    if (!tournament) {
+      return res.status(404).json({ ok: false, error: 'Campeonato não encontrado.' });
+    }
+    if (!match) {
+      return res.status(404).json({ ok: false, error: 'Partida não encontrada.' });
+    }
+
+    const isMatchParticipant =
+      Boolean(userId) && (match.playerAId === userId || match.playerBId === userId);
+    const effectiveSpectate = mode === 'spectate' || !isMatchParticipant;
+
+    const session = effectiveSpectate
+      ? showdownBridge.prepareSpectatorSession({
+          tournament,
+          match,
+          userId,
+          username: req.body?.username || 'Espectador',
+        })
+      : showdownBridge.preparePlayerSession({
+          tournament,
+          match,
+          userId,
+          fallbackTeamSnapshot: req.body?.teamSnapshot ?? null,
+        });
+
+    const clientBaseUrl = (
+      process.env.SHOWDOWN_CLIENT_URL || '/showdown-client'
+    ).replace(/\/$/, '');
+    const roomParam = session.battleRoomId
+      ? `&room=${encodeURIComponent(session.battleRoomId)}`
+      : '';
+    const battleUrl = `${clientBaseUrl}/?embed=1&token=${encodeURIComponent(
+      session.token
+    )}${roomParam}`;
+
+    return res.json({
+      ok: true,
+      battleUrl,
+      status: session.status,
+      battleRoomId: session.battleRoomId,
+      gameNumber: session.gameNumber,
+      role: session.role,
+      playerAReady: session.playerAReady,
+      playerBReady: session.playerBReady,
+      bothPlayersReady: session.bothPlayersReady,
+    });
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível preparar a arena.',
+    });
+  }
+});
+
+app.post('/api/tournaments/:id/matches/:matchId/battle/leave', (req, res) => {
+  const { id, matchId } = req.params;
+  const { userId, gameNumber } = req.body ?? {};
+  if (typeof userId === 'string' && userId) {
+    showdownBridge.markPlayerLeave(id, matchId, userId, Number(gameNumber) || 1);
+  }
+  return res.json({ ok: true });
+});
+
+app.post('/api/tournaments/:id/matches/:matchId/battle/room', (req, res) => {
+  const { id, matchId } = req.params;
+  const { battleRoomId, gameNumber } = req.body ?? {};
+  if (typeof battleRoomId === 'string' && battleRoomId.startsWith('battle-')) {
+    showdownBridge.registerBattleRoom(id, matchId, battleRoomId, Number(gameNumber) || 1);
+  }
+  return res.json({ ok: true });
+});
+
+app.get('/api/tournaments/:id/matches/:matchId/battle/status', async (req, res) => {
+  try {
+    const { id, matchId } = req.params;
+    const viewerUserId = typeof req.query?.userId === 'string' ? req.query.userId : '';
+
+    const { tournament, match } = await loadTournamentAndMatch(id, matchId);
+    if (!tournament) {
+      return res.status(404).json({ ok: false, error: 'Campeonato não encontrado.' });
+    }
+    if (!match) {
+      return res.status(404).json({ ok: false, error: 'Partida não encontrada.' });
+    }
+
+    const runtime = showdownBridge.getMatchBattleRuntimeStatus(
+      tournament,
+      match,
+      viewerUserId
+    );
+    const activeBattleRoomId =
+      runtime.battleRoomId || match.showdownBattleRoomId || null;
+
+    return res.json({
+      ok: true,
+      isCompleted: Boolean(match.isCompleted),
+      scoreA: match.scoreA ?? 0,
+      scoreB: match.scoreB ?? 0,
+      winnerId: match.winnerId ?? null,
+      lastGameWinnerId: match.lastGameWinnerId ?? null,
+      showdownBattleRoomId: activeBattleRoomId,
+      battleRoomId: activeBattleRoomId,
+      gameNumber: runtime.gameNumber,
+      status: runtime.status,
+      playerAReady: runtime.playerAReady,
+      playerBReady: runtime.playerBReady,
+      bothPlayersReady: runtime.bothPlayersReady,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: 'Erro ao consultar status da batalha.' });
+  }
+});
+
+app.get('/api/tournaments/:id/matches/:matchId/battle/chat', (req, res) => {
+  const { id, matchId } = req.params;
+  return res.json({
+    ok: true,
+    messages: showdownBridge.getChatMessages(id, matchId),
+  });
+});
+
+app.post('/api/tournaments/:id/matches/:matchId/battle/chat', async (req, res) => {
+  try {
+    const { id, matchId } = req.params;
+    const authUserId = await accountUser(req);
+    const bodyUserId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+    const userId = authUserId || bodyUserId;
+    const username = typeof req.body?.username === 'string' ? req.body.username : '';
+    const text = typeof req.body?.text === 'string' ? req.body.text : '';
+
+    const { tournament, match } = await loadTournamentAndMatch(id, matchId);
+    if (!tournament || !match) {
+      return res.status(404).json({ ok: false, error: 'Partida não encontrada.' });
+    }
+
+    const message = showdownBridge.appendChatMessage({
+      tournament,
+      match,
+      userId,
+      username,
+      text,
+    });
+
+    return res.json({ ok: true, message });
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Erro ao enviar mensagem.',
+    });
+  }
+});
+
 app.delete('/api/tournaments/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -2284,11 +2474,179 @@ app.delete('/api/tournaments/:id', async (req, res) => {
 });
 
 // ==========================================
+// SERVIR CLIENTE WEB DO POKÉMON SHOWDOWN
+// ==========================================
+const SHOWDOWN_CLIENT_ROOT = path.join(__dirname, '..', 'showdown', 'client-web');
+const EMBED_SNIPPET_PATH = path.join(__dirname, '..', 'showdown', 'embed-snippet.html');
+
+function resolveShowdownClientDir() {
+  const directCandidates = [
+    path.join(SHOWDOWN_CLIENT_ROOT, 'play.pokemonshowdown.com'),
+    path.join(SHOWDOWN_CLIENT_ROOT, 'dist', 'play.pokemonshowdown.com'),
+    path.join(SHOWDOWN_CLIENT_ROOT, 'dist'),
+    SHOWDOWN_CLIENT_ROOT,
+  ];
+
+  for (const dir of directCandidates) {
+    if (fs.existsSync(path.join(dir, 'index.html'))) {
+      return dir;
+    }
+  }
+
+  // Busca em subpastas até profundidade 3 caso o build do Showdown gere outro diretório
+  if (fs.existsSync(SHOWDOWN_CLIENT_ROOT)) {
+    const queue = [{ dir: SHOWDOWN_CLIENT_ROOT, depth: 0 }];
+    while (queue.length > 0) {
+      const { dir, depth } = queue.shift();
+      if (depth > 3) continue;
+      let entries = [];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        if (entry.name === 'node_modules' || entry.name === '.git') continue;
+        const sub = path.join(dir, entry.name);
+        if (fs.existsSync(path.join(sub, 'index.html'))) {
+          return sub;
+        }
+        queue.push({ dir: sub, depth: depth + 1 });
+      }
+    }
+  }
+
+  return null;
+}
+
+function ensureShowdownClientBuilt() {
+  let dir = resolveShowdownClientDir();
+  if (dir) return dir;
+
+  const buildScript = path.join(SHOWDOWN_CLIENT_ROOT, 'build');
+  if (fs.existsSync(buildScript)) {
+    try {
+      console.log('[ShowdownClient] Compilando cliente web do Pokémon Showdown automaticamente...');
+      execFileSync(process.execPath, ['build'], {
+        cwd: SHOWDOWN_CLIENT_ROOT,
+        stdio: 'inherit',
+      });
+      dir = resolveShowdownClientDir();
+      if (dir) {
+        console.log(`[ShowdownClient] Cliente compilado com sucesso em: ${dir}`);
+      }
+    } catch (err) {
+      console.error('[ShowdownClient] Falha ao compilar cliente web:', err.message);
+    }
+  }
+  return dir;
+}
+
+function buildInjectedShowdownHtml(clientDir) {
+  const indexFile = path.join(clientDir, 'index.html');
+  let html = fs.readFileSync(indexFile, 'utf-8');
+
+  // Remove <base href="//play.pokemonshowdown.com/"> para carregar assets localmente
+  html = html.replace(/<base\b[^>]*>/gi, '');
+
+  // O cliente antigo do Showdown só cria o "app" quando self === top e, dentro
+  // de um iframe, tenta redirecionar a janela inteira (top.location = self.location).
+  html = html.replace(/if\s*\(\s*(?:window\.)?self\s*===\s*(?:window\.)?top\s*\)/g, 'if (true)');
+  html = html.replace(/if\s*\(\s*(?:window\.)?self\s*!==?\s*(?:window\.)?top\s*\)/g, 'if (false)');
+  html = html.replace(/if\s*\(\s*(?:window\.)?top\s*!==?\s*(?:window\.)?self\s*\)/g, 'if (false)');
+  html = html.replace(/top\.location(?:\.href)?\s*=\s*[^;]+/g, 'void 0');
+  html = html.replace(/top\.location\.replace\([^)]*\)/g, 'void 0');
+
+  const headCfg =
+    `<script>(function(){var rawHost=window.location.hostname||'127.0.0.1';var h=(rawHost==='localhost'||rawHost==='::1'||rawHost==='[::1]')?'127.0.0.1':rawHost;window.Config=window.Config||{};var srv={id:'gls-local',host:h,port:8000,httpport:8000,altport:8000,registered:false};window.Config.defaultserver=srv;window.Config.server=srv;var isEmbed=/(?:\\?|&)embed=1(?:&|$)/.test(window.location.search);if(isEmbed){document.documentElement.classList.add('dark','gls-embed-root');document.documentElement.style.colorScheme='dark';try{var raw=localStorage.getItem('showdown_prefs');var prefs=raw?JSON.parse(raw):{};if(!prefs||typeof prefs!=='object')prefs={};prefs.dark=true;prefs.mute=true;prefs.effectvolume=0;prefs.musicvolume=0;prefs.notifvolume=0;localStorage.setItem('showdown_prefs',JSON.stringify(prefs));localStorage.setItem('showdown_dark','1');}catch(_){}window.__glsAllowAudio=false;try{var origPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!window.__glsAllowAudio){this.muted=true;this.volume=0;}return origPlay.apply(this,arguments);};}catch(_){}}})();</script>`;
+  if (!html.includes('window.Config.defaultserver')) {
+    if (/<head[^>]*>/i.test(html)) {
+      html = html.replace(/<head[^>]*>/i, (m) => `${m}\n${headCfg}`);
+    } else if (/<!doctype[^>]*>/i.test(html)) {
+      html = html.replace(/<!doctype[^>]*>/i, (m) => `${m}\n${headCfg}`);
+    } else {
+      html = `${headCfg}\n${html}`;
+    }
+  }
+
+  if (fs.existsSync(EMBED_SNIPPET_PATH) && !html.includes('initTournamentEmbed')) {
+    const snippet = fs.readFileSync(EMBED_SNIPPET_PATH, 'utf-8');
+    const idx = html.toLowerCase().lastIndexOf('</body>');
+    html =
+      idx >= 0
+        ? html.slice(0, idx) + snippet + '\n' + html.slice(idx)
+        : html + '\n' + snippet;
+  }
+
+  return html;
+}
+
+app.get(['/showdown-client', '/showdown-client/', '/showdown-client/index.html'], (req, res) => {
+  const clientDir = resolveShowdownClientDir() || ensureShowdownClientBuilt();
+  if (!clientDir) {
+    return res
+      .status(503)
+      .type('html')
+      .send(`<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Arena Showdown</title></head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#020617;color:#e2e8f0;font-family:system-ui,sans-serif;padding:24px;text-align:center;">
+  <div style="max-width:460px;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:24px;">
+    <h2 style="margin:0 0 8px;font-size:18px;color:#fff;">Cliente do Pokémon Showdown não encontrado</h2>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#94a3b8;">
+      O diretório <code>showdown/client-web</code> ainda não possui os arquivos compilados. Execute <code>node build</code> dentro de <code>showdown/client-web</code> e recarregue.
+    </p>
+  </div>
+</body>
+</html>`);
+  }
+
+  try {
+    const html = buildInjectedShowdownHtml(clientDir);
+    return res.type('html').send(html);
+  } catch (err) {
+    return res.status(500).send('Erro ao carregar cliente do Pokémon Showdown.');
+  }
+});
+
+app.get('/showdown-client/config/config.js', (req, res, next) => {
+  const clientDir = resolveShowdownClientDir();
+  if (!clientDir) return next();
+  const cfgPath = path.join(clientDir, 'config', 'config.js');
+  if (!fs.existsSync(cfgPath)) return next();
+  try {
+    const rawCfg = fs.readFileSync(cfgPath, 'utf-8');
+    const override = `\n;(function(){var rawHost=window.location.hostname||'127.0.0.1';var h=(rawHost==='localhost'||rawHost==='::1'||rawHost==='[::1]')?'127.0.0.1':rawHost;window.Config=window.Config||{};window.Config.defaultserver={id:'gls-local',host:h,port:8000,httpport:8000,altport:8000,registered:false};window.Config.server=window.Config.defaultserver;})();\n`;
+    return res.type('application/javascript').send(rawCfg + override);
+  } catch {
+    return next();
+  }
+});
+
+app.use('/showdown-client', (req, res, next) => {
+  const clientDir = resolveShowdownClientDir();
+  if (!clientDir) return next();
+  return express.static(clientDir, { index: false })(req, res, next);
+});
+
+// Evita que JS/CSS ausentes de /showdown-client caiam no fallback HTML do React
+app.use('/showdown-client', (_req, res) => {
+  return res.status(404).send('Asset do Pokémon Showdown não encontrado.');
+});
+
+// ==========================================
 // SERVIR FRONT-END BUILDADO (VITE DIST)
 // ==========================================
 if (fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR));
 }
+
+app.use((req, res, next) => {
+  const clientDir = resolveShowdownClientDir();
+  if (!clientDir) return next();
+  return express.static(clientDir, { index: false })(req, res, next);
+});
 
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) {
@@ -2307,17 +2665,18 @@ app.get('*', (req, res) => {
 
 async function startServer() {
   if (pool) {
-    console.log('Conectando ao PostgreSQL via DATABASE_URL...');
     await initPostgresDatabase();
-    console.log('Tabelas PostgreSQL verificadas e prontas!');
   } else {
     ensureDataDir();
     loadLocalDatabase();
-    console.log('DATABASE_URL não definida: usando banco local em server/data/db.json');
   }
 
+  ensureShowdownClientBuilt();
+  showdownBridge.connect();
+
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`GLS Server rodando na porta ${PORT}`);
+    console.log(`[3/3] Servidor GLS iniciado com sucesso!`);
+    console.log(`\n  >>> Acesse: http://localhost:${PORT} <<<\n`);
   });
 }
 
@@ -2325,3 +2684,5 @@ startServer().catch((err) => {
   console.error('Falha crítica ao iniciar o servidor:', err);
   process.exit(1);
 });
+
+
