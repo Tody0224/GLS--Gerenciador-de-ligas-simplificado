@@ -2628,6 +2628,7 @@ function ensureShowdownServerConfig() {
           '',
           '// Configurações injetadas automaticamente pelo GLS',
           `exports.port = ${SHOWDOWN_INTERNAL_PORT};`,
+          "exports.bindaddress = '127.0.0.1';",
           'exports.noguestsecurity = true;',
           'exports.nothrottle = true;',
           'exports.allowrequestingties = true;',

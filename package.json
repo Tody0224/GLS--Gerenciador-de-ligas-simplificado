@@ -9,7 +9,7 @@
     "build": "tsc && vite build",
     "test": "vitest run",
     "start": "node server/index.js",
-    "render-build": "npm install && npm run build && ( [ -f showdown/client-web/build ] || git clone --depth 1 https://github.com/smogon/pokemon-showdown-client.git showdown/client-web ) && ( cd showdown/client-web && npm install --no-audit --no-fund && node build ) && ( [ -f showdown/server-sim/package.json ] || git clone --depth 1 https://github.com/smogon/pokemon-showdown.git showdown/server-sim ) && ( cd showdown/server-sim && npm install --no-audit --no-fund && ( [ ! -f build ] || node build ) )",
+    "render-build": "npm install && npm run build && if [ ! -f showdown/client-web/package.json ]; then rm -rf /tmp/ps-client-nm && ([ ! -d showdown/client-web/node_modules ] || mv showdown/client-web/node_modules /tmp/ps-client-nm) && rm -rf showdown/client-web && git clone --depth 1 https://github.com/smogon/pokemon-showdown-client.git showdown/client-web && ([ ! -d /tmp/ps-client-nm ] || mv /tmp/ps-client-nm showdown/client-web/node_modules); fi && (cd showdown/client-web && npm install --no-audit --no-fund && node build) && if [ ! -f showdown/server-sim/package.json ]; then rm -rf /tmp/ps-sim-nm && ([ ! -d showdown/server-sim/node_modules ] || mv showdown/server-sim/node_modules /tmp/ps-sim-nm) && rm -rf showdown/server-sim && git clone --depth 1 https://github.com/smogon/pokemon-showdown.git showdown/server-sim && ([ ! -d /tmp/ps-sim-nm ] || mv /tmp/ps-sim-nm showdown/server-sim/node_modules); fi && (cd showdown/server-sim && npm install --no-audit --no-fund && ([ ! -f build ] || node build))",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -45,4 +45,3 @@
     "esbuild@0.25.12": true
   }
 }
-
