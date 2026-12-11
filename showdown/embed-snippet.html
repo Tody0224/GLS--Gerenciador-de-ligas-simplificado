@@ -186,7 +186,7 @@
     return {
       id: 'showdown',
       host: 'sim3.psim.us',
-      port: 443,
+      port: 8000,
       httpport: 8000,
       altport: 80,
       registered: true,
@@ -585,8 +585,18 @@
 
     let serverRedirected = false;
 
+    let appWaitTicks = 0;
     const waitForApp = setInterval(() => {
-      if (!window.app) return;
+      appWaitTicks += 1;
+      if (!window.app) {
+        if (appWaitTicks === 10) {
+          setStatusMessage('Carregando interface do Pokémon Showdown...');
+        } else if (appWaitTicks === 35) {
+          setStatusMessage('Interface demorando para iniciar. Verifique o console do navegador ou recarregue a arena.');
+          if (statusBanner) statusBanner.style.background = 'rgba(2, 6, 23, 0.82)';
+        }
+        return;
+      }
 
       if (isEmbedMode) {
         enforceDarkTheme();
@@ -620,8 +630,11 @@
       }
 
       if (!window.app.socket || window.app.socket.readyState !== 1) {
+        if (appWaitTicks > 45 && statusBanner) {
+          statusBanner.style.background = 'rgba(2, 6, 23, 0.78)';
+        }
         setStatusMessage(
-          `Conectando ao servidor oficial do Pokémon Showdown (${expectedHost})...`
+          `Conectando ao servidor oficial do Pokémon Showdown (${expectedHost}:${localServer.port})...`
         );
         return;
       }
