@@ -183,13 +183,16 @@
 
 <script>
   function resolveShowdownEndpoint() {
+    var isHttps = window.location.protocol === 'https:';
+    var defaultPort = isHttps ? 443 : 80;
+    var port = window.location.port ? Number(window.location.port) : defaultPort;
     return {
-      id: 'showdown',
-      host: 'sim3.psim.us',
-      port: 443,
-      httpport: 8000,
-      altport: 80,
-      https: true,
+      id: 'gls',
+      host: window.location.hostname || 'localhost',
+      port: port,
+      httpport: port,
+      altport: port,
+      https: isHttps,
       registered: true,
     };
   }
@@ -199,6 +202,7 @@
     window.Config = window.Config || {};
     window.Config.defaultserver = srv;
     window.Config.server = srv;
+    window.Config.sockjsprefix = '/showdown';
     window.Config.roomsFirstOpenScript = function () {};
   })();
 
@@ -494,41 +498,17 @@
     async function sendNickAuth(nickToUse) {
       if (nickConfirmed || battleStarted || authInFlight) return;
       if (!window.app || !window.app.socket || window.app.socket.readyState !== 1) {
-        const state = window.app?.socket?.readyState;
-        console.warn('[GLS Showdown] Aguardando WebSocket abrir para autenticar. readyState =', state);
-        setStatusMessage('Conectando ao servidor oficial do Pokémon Showdown (sim3.psim.us)...');
-        return;
-      }
-
-      const challstr = latestChallstr || window.app?.user?.challstr || '';
-      if (!challstr) {
-        setStatusMessage('Aguardando handshake de autenticação do Showdown...');
+        setStatusMessage('Conectando ao simulador de batalhas GLS...');
         return;
       }
 
       activeNick = nickToUse;
       nickAttempts += 1;
       authInFlight = true;
-      console.info(`[GLS Showdown] Solicitando assertion para ${activeNick} (tentativa ${nickAttempts})`);
-      setStatusMessage(`Registrando treinador (${activeNick}) no simulador...`);
+      setStatusMessage(`Registrando treinador (${activeNick}) na arena...`);
 
       try {
-        const res = await fetch(
-          `${apiBase}/api/showdown/assertion?userid=${encodeURIComponent(
-            normalizeId(activeNick)
-          )}&challstr=${encodeURIComponent(challstr)}`
-        );
-        const data = await res.json().catch(() => null);
-        if (!res.ok || !data?.ok || !data.assertion) {
-          console.warn('[GLS Showdown] Falha ao obter assertion:', data?.error || res.status);
-          setStatusMessage('Autenticando treinador no Showdown (tentando novamente)...');
-          return;
-        }
-        if (window.app?.socket?.readyState === 1 && !nickConfirmed) {
-          window.app.send(`/trn ${activeNick},0,${data.assertion}`);
-        }
-      } catch (err) {
-        console.warn('[GLS Showdown] Erro de rede ao obter assertion:', err);
+        window.app.send(`/trn ${activeNick},0,local`);
       } finally {
         authInFlight = false;
       }
@@ -549,16 +529,34 @@
         teamSent = true;
         return true;
       }
-      if (!window.Teams || typeof window.Teams.import !== 'function' || typeof window.Teams.pack !== 'function') {
-        setStatusMessage('Carregando validador de equipes do Showdown...');
-        return false;
-      }
       if (!window.app || !window.app.socket || window.app.socket.readyState !== 1) {
         return false;
       }
-      const imported = window.Teams.import(session.pokePasteText);
-      const packed = window.Teams.pack(imported);
-      window.app.send(`/utm ${packed}`);
+
+      let packed = '';
+      try {
+        if (
+          window.Teams &&
+          typeof window.Teams.import === 'function' &&
+          typeof window.Teams.pack === 'function'
+        ) {
+          const imported = window.Teams.import(session.pokePasteText);
+          packed = window.Teams.pack(imported) || '';
+        } else if (
+          window.Storage &&
+          typeof window.Storage.importTeam === 'function' &&
+          typeof window.Storage.packTeam === 'function'
+        ) {
+          const imported = window.Storage.importTeam(session.pokePasteText);
+          packed = window.Storage.packTeam(imported) || '';
+        }
+      } catch (err) {
+        console.warn('[GLS Showdown] Aviso ao empacotar time no cliente (usando fallback do servidor):', err);
+      }
+
+      if (packed) {
+        window.app.send(`/utm ${packed}`);
+      }
       teamSent = true;
       return true;
     }
@@ -569,6 +567,10 @@
       if (!nickConfirmed) return;
       if (!ensureTeamUploaded()) return;
 
+      if (session.battleRoomId && !battleStarted) {
+        window.app.send(`/join ${session.battleRoomId}`);
+      }
+
       if (!bothPlayersReady) {
         try {
           const res = await fetch(
@@ -578,6 +580,10 @@
           );
           if (res.ok) {
             const data = await res.json();
+            if (data && data.battleRoomId && !battleStarted) {
+              session.battleRoomId = data.battleRoomId;
+              window.app.send(`/join ${data.battleRoomId}`);
+            }
             if (data && data.bothPlayersReady) {
               bothPlayersReady = true;
             }
@@ -688,9 +694,7 @@
         if (appWaitTicks > 45 && statusBanner) {
           statusBanner.style.background = 'rgba(2, 6, 23, 0.78)';
         }
-        setStatusMessage(
-          `Conectando ao servidor oficial do Pokémon Showdown (${expectedHost}:${localServer.port})...`
-        );
+        setStatusMessage('Conectando ao simulador de batalhas GLS...');
         return;
       }
 

@@ -1,8 +1,6 @@
-import WebSocket from 'ws';
 import crypto from 'node:crypto';
+import { packPokePaste } from './showdownLocalServer.js';
 
-const SHOWDOWN_WS_URL =
-  process.env.SHOWDOWN_WS_URL || 'wss://sim3.psim.us/showdown/websocket';
 const BRIDGE_SECRET =
   process.env.SHOWDOWN_BRIDGE_SECRET || 'gls-showdown-bridge-secret-change-me';
 
@@ -219,93 +217,74 @@ export class ShowdownBridge {
   constructor({ updateTournamentAtomically, getTournamentById }) {
     this.updateTournamentAtomically = updateTournamentAtomically;
     this.getTournamentById = getTournamentById;
-    this.ws = null;
-    this.connected = false;
-    this.connecting = false;
-    this.hasLoggedOfflineWarning = false;
-    this.arbiterNick = `glsRef${crypto.randomBytes(4).toString('hex')}`;
+    this.connected = true;
     this.activeMatches = new Map();
     this.pendingRooms = new Map();
+    this.finalizedRooms = new Set();
   }
 
   connect() {
-    if (this.connecting) return;
-    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
-      return;
-    }
-
-    this.connecting = true;
-    try {
-      this.ws = new WebSocket(SHOWDOWN_WS_URL, {
-        headers: {
-          Origin: 'https://play.pokemonshowdown.com',
-          'User-Agent': 'GLS-Tournament-Bridge/1.0',
-        },
-      });
-    } catch (err) {
-      this.connecting = false;
-      console.error('[ShowdownBridge] Erro ao iniciar WebSocket:', err.message);
-      setTimeout(() => this.connect(), 5000);
-      return;
-    }
-
-    this.ws.on('open', () => {
-      this.connecting = false;
-      this.connected = true;
-      this.hasLoggedOfflineWarning = false;
-      this.arbiterAuthAttempts = 0;
-      console.log(`[ShowdownBridge] Conectado ao servidor oficial Showdown em ${SHOWDOWN_WS_URL}`);
-    });
-
-    this.ws.on('message', (raw) => {
-      this.handleProtocolMessage(raw.toString());
-    });
-
-    this.ws.on('error', (err) => {
-      this.connecting = false;
-      if (this.connected) {
-        console.warn('[ShowdownBridge] Erro no WebSocket Showdown:', err.message);
-      } else if (!this.hasLoggedOfflineWarning) {
-        this.hasLoggedOfflineWarning = true;
-        console.warn(
-          `[ShowdownBridge] Não foi possível conectar ao Showdown em ${SHOWDOWN_WS_URL}: ${err.message}`
-        );
-      }
-    });
-
-    this.ws.on('close', () => {
-      this.connecting = false;
-      this.connected = false;
-      setTimeout(() => this.connect(), 4000);
-    });
+    this.connected = true;
   }
 
-  async authenticateArbiter(challstr) {
-    if (!challstr) return;
-    this.arbiterAuthAttempts = (this.arbiterAuthAttempts || 0) + 1;
-    const userid = this.arbiterNick.toLowerCase().replace(/[^a-z0-9]/g, '');
-    try {
-      const url =
-        `https://play.pokemonshowdown.com/api/getassertion?userid=${encodeURIComponent(userid)}` +
-        `&challstr=${encodeURIComponent(challstr)}`;
-      const res = await fetch(url, {
-        headers: { 'User-Agent': 'GLS-Tournament-Bridge/1.0' },
-      });
-      const assertion = res.ok ? (await res.text()).trim() : '';
-      if (assertion && !assertion.startsWith(';')) {
-        this.send(`|/trn ${this.arbiterNick},0,${assertion}`);
-      } else {
-        console.warn('[ShowdownBridge] Loginserver recusou assertion para árbitro:', assertion);
+  getFallbackTeamForNick(userid) {
+    const normalized = String(userid || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!normalized) return '';
+    for (const state of this.pendingRooms.values()) {
+      if (state.playerA?.nick?.toLowerCase() === normalized && state.playerA.packedTeam) {
+        return state.playerA.packedTeam;
       }
-    } catch (err) {
-      console.warn('[ShowdownBridge] Erro ao autenticar árbitro no Showdown:', err.message);
+      if (state.playerB?.nick?.toLowerCase() === normalized && state.playerB.packedTeam) {
+        return state.playerB.packedTeam;
+      }
     }
+    return '';
   }
 
-  send(command) {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(command);
+  findPendingStateByPlayerNicks(p1Id, p2Id) {
+    const id1 = String(p1Id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const id2 = String(p2Id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!id1 || !id2) return null;
+
+    for (const state of this.pendingRooms.values()) {
+      const nickA = String(state.playerA?.nick || '').toLowerCase();
+      const nickB = String(state.playerB?.nick || '').toLowerCase();
+      if ((nickA === id1 && nickB === id2) || (nickA === id2 && nickB === id1)) {
+        return state;
+      }
     }
+    return null;
+  }
+
+  handleLocalBattleCreated({ roomId, p1Id, p2Id }) {
+    if (!roomId || !String(roomId).startsWith('battle-')) return;
+    const state = this.findPendingStateByPlayerNicks(p1Id, p2Id);
+    if (!state) return;
+    this.registerBattleRoom(state.tournamentId, state.matchId, roomId, state.gameNumber);
+  }
+
+  async handleLocalBattleWin({ roomId, winnerName, p1Id, p2Id, logs }) {
+    if (!roomId || this.finalizedRooms.has(roomId)) return;
+
+    let matchMeta = this.activeMatches.get(roomId);
+    if (!matchMeta) {
+      const state = this.findPendingStateByPlayerNicks(p1Id, p2Id);
+      if (state) {
+        matchMeta = {
+          tournamentId: state.tournamentId,
+          matchId: state.matchId,
+          gameNumber: state.gameNumber,
+          playerA: state.playerA,
+          playerB: state.playerB,
+          logs: [],
+        };
+        this.activeMatches.set(roomId, matchMeta);
+      }
+    }
+
+    if (!matchMeta) return;
+    matchMeta.logs = Array.isArray(logs) ? logs : [];
+    await this.finalizeBattleGame(roomId, matchMeta, winnerName);
   }
 
   sanitizeNick(name) {
@@ -489,12 +468,15 @@ export class ShowdownBridge {
     const { key, state } = this.getOrCreatePendingState(tournament, match, gameNumber);
 
     const now = Date.now();
+    const packedTeam = packPokePaste(pokePasteText);
     if (isPlayerA) {
       state.playerA.ready = true;
       state.playerA.lastSeenAt = now;
+      if (packedTeam) state.playerA.packedTeam = packedTeam;
     } else {
       state.playerB.ready = true;
       state.playerB.lastSeenAt = now;
+      if (packedTeam) state.playerB.packedTeam = packedTeam;
     }
 
     const playerAReady = this.isPlayerCurrentlyReady(state.playerA);
@@ -623,7 +605,6 @@ export class ShowdownBridge {
 
   registerBattleRoom(tournamentId, matchId, battleRoomId, gameNumber = 1) {
     if (!battleRoomId || !String(battleRoomId).startsWith('battle-')) return;
-    if (!this.connected) this.connect();
 
     const key = `${tournamentId}:${matchId}:g${gameNumber}`;
     const state = this.pendingRooms.get(key);
@@ -642,57 +623,13 @@ export class ShowdownBridge {
         playerB: state?.playerB || null,
         logs: [],
       });
-      this.send(`|/join ${battleRoomId}`);
-    }
-  }
-
-  handleProtocolMessage(raw) {
-    const lines = raw.split('\n');
-    let currentRoom = '';
-
-    for (const line of lines) {
-      if (line.startsWith('>')) {
-        currentRoom = line.slice(1).trim();
-        continue;
-      }
-
-      if (!currentRoom) {
-        if (line.startsWith('|challstr|')) {
-          this.lastChallstr = line.slice('|challstr|'.length).trim();
-          void this.authenticateArbiter(this.lastChallstr);
-          continue;
-        }
-        if (line.startsWith('|nametaken|')) {
-          if ((this.arbiterAuthAttempts || 0) < 3 && this.lastChallstr) {
-            this.arbiterNick = `glsRef${crypto.randomBytes(4).toString('hex')}`;
-            void this.authenticateArbiter(this.lastChallstr);
-          }
-          continue;
-        }
-        if (line.startsWith('|updateuser|')) {
-          const parts = line.split('|');
-          if (parts[3] === '1') {
-            for (const roomId of this.activeMatches.keys()) {
-              this.send(`|/join ${roomId}`);
-            }
-          }
-          continue;
-        }
-      }
-
-      const matchMeta = this.activeMatches.get(currentRoom);
-      if (!matchMeta) continue;
-
-      matchMeta.logs.push(line);
-
-      if (line.startsWith('|win|')) {
-        const winnerNick = line.split('|')[2]?.trim() || '';
-        void this.finalizeBattleGame(currentRoom, matchMeta, winnerNick);
-      }
     }
   }
 
   async finalizeBattleGame(roomId, matchMeta, winnerNick) {
+    if (this.finalizedRooms.has(roomId)) return;
+    this.finalizedRooms.add(roomId);
+
     const sanitizedWinner = this.sanitizeNick(winnerNick).toLowerCase();
 
     try {
@@ -775,7 +712,6 @@ export class ShowdownBridge {
     } catch (err) {
       console.error('[ShowdownBridge] Erro ao salvar resultado da batalha:', err);
     } finally {
-      this.send(`|/leave ${roomId}`);
       this.activeMatches.delete(roomId);
       this.pendingRooms.delete(
         `${matchMeta.tournamentId}:${matchMeta.matchId}:g${matchMeta.gameNumber}`

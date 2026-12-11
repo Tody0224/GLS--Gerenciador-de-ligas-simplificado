@@ -17,6 +17,7 @@ import {
   proposePokemonVote,
 } from './tournamentPokemonVotes.js';
 import { ShowdownBridge } from './showdownBridge.js';
+import { createShowdownLocalServer } from './showdownLocalServer.js';
 
 const { Pool } = pg;
 
@@ -2301,6 +2302,20 @@ const showdownBridge = new ShowdownBridge({
   updateTournamentAtomically,
 });
 
+const showdownLocalServer = createShowdownLocalServer({
+  onBattleCreated: (info) => {
+    tournamentReadCache.clear();
+    showdownBridge.handleLocalBattleCreated(info);
+  },
+  onBattleWin: async (info) => {
+    await showdownBridge.handleLocalBattleWin(info);
+    tournamentReadCache.clear();
+  },
+  getFallbackTeamForNick: (userid) => showdownBridge.getFallbackTeamForNick(userid),
+});
+
+showdownLocalServer.registerExpressRoutes(app);
+
 const tournamentReadCache = new Map();
 const TOURNAMENT_READ_CACHE_TTL_MS = 1500;
 
@@ -2589,9 +2604,11 @@ setInterval(() => {
   }
 }, 60 * 1000).unref();
 
-const OFFICIAL_SHOWDOWN_SERVER_BOOTSTRAP = `(function(){window.Config=window.Config||{};var srv={id:'showdown',host:'sim3.psim.us',port:443,httpport:8000,altport:80,https:true,registered:true};window.Config.defaultserver=srv;window.Config.server=srv;window.Config.roomsFirstOpenScript=function(){};})();`;
+const LOCAL_SHOWDOWN_SERVER_EXPR = `var _isHttps=location.protocol==='https:';var _port=location.port?Number(location.port):(_isHttps?443:80);var srv={id:'gls',host:location.hostname||'localhost',port:_port,httpport:_port,altport:_port,https:_isHttps,registered:true};`;
 
-const PRE_APP_BOOTSTRAP_JS = `(function(){window.Config=window.Config||{};var srv={id:'showdown',host:'sim3.psim.us',port:443,httpport:8000,altport:80,https:true,registered:true};window.Config.defaultserver=srv;window.Config.server=srv;window.Config.roomsFirstOpenScript=function(){};if(window.Storage){window.Storage.origin=location.protocol+'//'+location.hostname;}})();`;
+const OFFICIAL_SHOWDOWN_SERVER_BOOTSTRAP = `(function(){window.Config=window.Config||{};${LOCAL_SHOWDOWN_SERVER_EXPR}window.Config.defaultserver=srv;window.Config.server=srv;window.Config.sockjsprefix='/showdown';window.Config.roomsFirstOpenScript=function(){};})();`;
+
+const PRE_APP_BOOTSTRAP_JS = `(function(){window.Config=window.Config||{};${LOCAL_SHOWDOWN_SERVER_EXPR}window.Config.defaultserver=srv;window.Config.server=srv;window.Config.sockjsprefix='/showdown';window.Config.roomsFirstOpenScript=function(){};if(window.Storage){window.Storage.origin=location.protocol+'//'+location.hostname;}})();`;
 
 const SHOWDOWN_ASSET_CACHE = new Map();
 const SHOWDOWN_ASSET_CACHE_MAX_ENTRIES = 140;
@@ -2748,7 +2765,7 @@ function buildHostedShowdownClientHtml() {
 </html>`;
 }
 
-const PRE_STORAGE_BOOTSTRAP_JS = `<script>(function(){window.Config=window.Config||{};var srv={id:'showdown',host:'sim3.psim.us',port:443,httpport:8000,altport:80,https:true,registered:true};window.Config.defaultserver=srv;window.Config.server=srv;window.Config.roomsFirstOpenScript=function(){};window.__glsOrigClientRoute=window.Config.routes&&window.Config.routes.client;if(window.Config.routes&&location.protocol==='https:'){window.Config.routes.client=location.hostname;}})();</script>`;
+const PRE_STORAGE_BOOTSTRAP_JS = `<script>(function(){window.Config=window.Config||{};${LOCAL_SHOWDOWN_SERVER_EXPR}window.Config.defaultserver=srv;window.Config.server=srv;window.Config.sockjsprefix='/showdown';window.Config.roomsFirstOpenScript=function(){};window.__glsOrigClientRoute=window.Config.routes&&window.Config.routes.client;if(window.Config.routes&&location.protocol==='https:'){window.Config.routes.client=location.hostname;}})();</script>`;
 
 const POST_STORAGE_BOOTSTRAP_JS = `<script>(function(){if(window.Config&&window.Config.routes&&window.__glsOrigClientRoute){window.Config.routes.client=window.__glsOrigClientRoute;}if(window.Storage){window.Storage.origin=location.protocol+'//'+location.hostname;if(window.Storage.whenPrefsLoaded&&!window.Storage.whenPrefsLoaded.isLoaded){window.Storage.whenPrefsLoaded.load();}if(window.Storage.whenTeamsLoaded&&!window.Storage.whenTeamsLoaded.isLoaded){window.Storage.whenTeamsLoaded.load();}}document.querySelectorAll('iframe[src*="crossdomain.php"],iframe[src*="crossprotocol.html"]').forEach(function(el){el.remove();});})();</script>`;
 
@@ -2790,7 +2807,7 @@ function buildInjectedShowdownHtml(entryFile) {
   );
 
   const headCfg =
-    `<script>(function(){window.Config=window.Config||{};var srv={id:'showdown',host:'sim3.psim.us',port:443,httpport:8000,altport:80,https:true,registered:true};window.Config.defaultserver=srv;window.Config.server=srv;window.Config.roomsFirstOpenScript=function(){};var isEmbed=/(?:\\?|&)embed=1(?:&|$)/.test(window.location.search);if(isEmbed){document.documentElement.classList.add('dark','gls-embed-root');document.documentElement.style.colorScheme='dark';try{var raw=localStorage.getItem('showdown_prefs');var prefs=raw?JSON.parse(raw):{};if(!prefs||typeof prefs!=='object')prefs={};prefs.dark=true;prefs.theme='dark';prefs.mute=true;prefs.effectvolume=0;prefs.musicvolume=0;prefs.notifvolume=0;localStorage.setItem('showdown_prefs',JSON.stringify(prefs));localStorage.setItem('showdown_dark','1');}catch(_){}window.__glsAllowAudio=false;try{var origPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!window.__glsAllowAudio){this.muted=true;this.volume=0;}return origPlay.apply(this,arguments);};}catch(_){}}})();</script>`;
+    `<script>(function(){window.Config=window.Config||{};${LOCAL_SHOWDOWN_SERVER_EXPR}window.Config.defaultserver=srv;window.Config.server=srv;window.Config.sockjsprefix='/showdown';window.Config.roomsFirstOpenScript=function(){};var isEmbed=/(?:\\?|&)embed=1(?:&|$)/.test(window.location.search);if(isEmbed){document.documentElement.classList.add('dark','gls-embed-root');document.documentElement.style.colorScheme='dark';try{var raw=localStorage.getItem('showdown_prefs');var prefs=raw?JSON.parse(raw):{};if(!prefs||typeof prefs!=='object')prefs={};prefs.dark=true;prefs.theme='dark';prefs.mute=true;prefs.effectvolume=0;prefs.musicvolume=0;prefs.notifvolume=0;localStorage.setItem('showdown_prefs',JSON.stringify(prefs));localStorage.setItem('showdown_dark','1');}catch(_){}window.__glsAllowAudio=false;try{var origPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!window.__glsAllowAudio){this.muted=true;this.volume=0;}return origPlay.apply(this,arguments);};}catch(_){}}})();</script>`;
   if (!html.includes('gls-embed-root')) {
     if (/<head[^>]*>/i.test(html)) {
       html = html.replace(/<head[^>]*>/i, (m) => `${m}\n${headCfg}`);
@@ -2894,6 +2911,7 @@ app.get('*', (req, res) => {
 
 async function startServer() {
   const httpServer = http.createServer(app);
+  showdownLocalServer.attachToHttpServer(httpServer);
 
   await new Promise((resolve) => {
     httpServer.listen(PORT, '0.0.0.0', () => {
@@ -2921,7 +2939,7 @@ async function startServer() {
   showdownBridge.connect();
 
   const bootRss = Math.round(process.memoryUsage().rss / 1024 / 1024);
-  console.log(`[3/3] Servidor GLS online! (RAM: ${bootRss} MB | Showdown oficial: sim3.psim.us)`);
+  console.log(`[3/3] Servidor GLS online! (RAM: ${bootRss} MB | Simulador Pokémon Showdown integrado)`);
   console.log(`\n  >>> Acesse: http://localhost:${PORT} <<<\n`);
 }
 
