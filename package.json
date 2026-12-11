@@ -9,7 +9,7 @@
     "build": "tsc && vite build",
     "test": "vitest run",
     "start": "node server/index.js",
-    "render-build": "npm install && npm run build && ( [ -f showdown/client-web/build ] || git clone --depth 1 https://github.com/smogon/pokemon-showdown-client.git showdown/client-web ) && ( cd showdown/client-web && npm install --no-audit --no-fund && node build ) && ( [ -f showdown/server-sim/package.json ] || git clone --depth 1 https://github.com/smogon/pokemon-showdown.git showdown/server-sim ) && ( cd showdown/server-sim && npm install --no-audit --no-fund )",
+    "render-build": "npm install && npm run build && ( [ -f showdown/client-web/build ] || git clone --depth 1 https://github.com/smogon/pokemon-showdown-client.git showdown/client-web ) && ( cd showdown/client-web && npm install --no-audit --no-fund && node build ) && ( [ -f showdown/server-sim/package.json ] || git clone --depth 1 https://github.com/smogon/pokemon-showdown.git showdown/server-sim ) && ( cd showdown/server-sim && npm install --no-audit --no-fund && ( [ ! -f build ] || node build ) )",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -2705,7 +2705,7 @@ function buildInjectedShowdownHtml(clientDir) {
   let html = fs.readFileSync(indexFile, 'utf-8');
 
   // Remove <base href="//play.pokemonshowdown.com/"> para carregar assets localmente
-  html = html.replace(/<base[^>]*>/gi, '');
+  html = html.replace(/<base\b[^>]*>/gi, '');
 
   // O cliente antigo do Showdown só cria o "app" quando self === top e, dentro
   // de um iframe, tenta redirecionar a janela inteira (top.location = self.location).
@@ -2716,17 +2716,14 @@ function buildInjectedShowdownHtml(clientDir) {
   html = html.replace(/top\.location\.replace\([^)]*\)/g, 'void 0');
 
   const headCfg =
-    `<script>(function(){var h=window.location.hostname||'127.0.0.1';var isHttps=window.location.protocol==='https:';var p=window.location.port?Number(window.location.port):(isHttps?443:80);window.Config=window.Config||{};var srv={id:'gls-local',host:h,port:p,httpport:p,altport:p,registered:false};window.Config.defaultserver=srv;window.Config.server=srv;var isEmbed=/(?:\?|&)embed=1(?:&|$)/.test(window.location.search);if(isEmbed){document.documentElement.classList.add('dark','gls-embed-root');document.documentElement.style.colorScheme='dark';try{var raw=localStorage.getItem('showdown_prefs');var prefs=raw?JSON.parse(raw):{};if(!prefs||typeof prefs!=='object')prefs={};prefs.dark=true;prefs.mute=true;prefs.effectvolume=0;prefs.musicvolume=0;prefs.notifvolume=0;localStorage.setItem('showdown_prefs',JSON.stringify(prefs));localStorage.setItem('showdown_dark','1');}catch(_){}window.__glsAllowAudio=false;try{var origPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!window.__glsAllowAudio){this.muted=true;this.volume=0;}return origPlay.apply(this,arguments);};}catch(_){}}})();</script>`;
+    `<script>(function(){var h=window.location.hostname||'127.0.0.1';var isHttps=window.location.protocol==='https:';var p=window.location.port?Number(window.location.port):(isHttps?443:80);window.Config=window.Config||{};var srv={id:'gls-local',host:h,port:p,httpport:p,altport:p,registered:false};window.Config.defaultserver=srv;window.Config.server=srv;var isEmbed=/(?:\\?|&)embed=1(?:&|$)/.test(window.location.search);if(isEmbed){document.documentElement.classList.add('dark','gls-embed-root');document.documentElement.style.colorScheme='dark';try{var raw=localStorage.getItem('showdown_prefs');var prefs=raw?JSON.parse(raw):{};if(!prefs||typeof prefs!=='object')prefs={};prefs.dark=true;prefs.mute=true;prefs.effectvolume=0;prefs.musicvolume=0;prefs.notifvolume=0;localStorage.setItem('showdown_prefs',JSON.stringify(prefs));localStorage.setItem('showdown_dark','1');}catch(_){}window.__glsAllowAudio=false;try{var origPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!window.__glsAllowAudio){this.muted=true;this.volume=0;}return origPlay.apply(this,arguments);};}catch(_){}}})();</script>`;
   if (!html.includes('window.Config.defaultserver')) {
     if (/<head[^>]*>/i.test(html)) {
-      html = html.replace(/<head[^>]*>/i, (m) => `${m}
-${headCfg}`);
+      html = html.replace(/<head[^>]*>/i, (m) => `${m}\n${headCfg}`);
     } else if (/<!doctype[^>]*>/i.test(html)) {
-      html = html.replace(/<!doctype[^>]*>/i, (m) => `${m}
-${headCfg}`);
+      html = html.replace(/<!doctype[^>]*>/i, (m) => `${m}\n${headCfg}`);
     } else {
-      html = `${headCfg}
-${html}`;
+      html = `${headCfg}\n${html}`;
     }
   }
 
@@ -2735,10 +2732,8 @@ ${html}`;
     const idx = html.toLowerCase().lastIndexOf('</body>');
     html =
       idx >= 0
-        ? html.slice(0, idx) + snippet + '
-' + html.slice(idx)
-        : html + '
-' + snippet;
+        ? html.slice(0, idx) + snippet + '\n' + html.slice(idx)
+        : html + '\n' + snippet;
   }
 
   return html;
@@ -2779,9 +2774,7 @@ app.get('/showdown-client/config/config.js', (req, res, next) => {
   if (!fs.existsSync(cfgPath)) return next();
   try {
     const rawCfg = fs.readFileSync(cfgPath, 'utf-8');
-    const override = `
-;${SAME_ORIGIN_SERVER_BOOTSTRAP}
-`;
+    const override = `\n;${SAME_ORIGIN_SERVER_BOOTSTRAP}\n`;
     return res.type('application/javascript').send(rawCfg + override);
   } catch {
     return next();
@@ -2836,21 +2829,17 @@ function attachShowdownWebSocketTunnel(httpServer) {
     }
 
     const upstream = net.connect(SHOWDOWN_INTERNAL_PORT, SHOWDOWN_INTERNAL_HOST, () => {
-      let rawHeaders = `${req.method || 'GET'} ${url} HTTP/${req.httpVersion || '1.1'}
-`;
+      let rawHeaders = `${req.method || 'GET'} ${url} HTTP/${req.httpVersion || '1.1'}\r\n`;
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
         const key = req.rawHeaders[i];
         const val = req.rawHeaders[i + 1];
         if (key.toLowerCase() === 'host') {
-          rawHeaders += `Host: ${SHOWDOWN_INTERNAL_HOST}:${SHOWDOWN_INTERNAL_PORT}
-`;
+          rawHeaders += `Host: ${SHOWDOWN_INTERNAL_HOST}:${SHOWDOWN_INTERNAL_PORT}\r\n`;
         } else {
-          rawHeaders += `${key}: ${val}
-`;
+          rawHeaders += `${key}: ${val}\r\n`;
         }
       }
-      rawHeaders += '
-';
+      rawHeaders += '\r\n';
 
       upstream.write(rawHeaders);
       if (head && head.length > 0) {
@@ -2887,10 +2876,8 @@ async function startServer() {
   attachShowdownWebSocketTunnel(httpServer);
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`[3/3] Servidor GLS iniciado com sucesso!`);
-    console.log(`
-  >>> Acesse: http://localhost:${PORT} <<<
-`);
+    console.log('[3/3] Servidor GLS iniciado com sucesso!');
+    console.log(`\n  >>> Acesse: http://localhost:${PORT} <<<\n`);
   });
 }
 
