@@ -364,41 +364,64 @@ app.get(['/healthz', '/api/health'], (_req, res) => {
 // Proxy reverso HTTP para o simulador Showdown interno (SockJS /info, /xhr, etc.)
 app.use('/showdown', async (req, res) => {
   touchShowdownActivity();
-  await ensureShowdownServerRunning({ waitForReady: true, timeoutMs: 18000 }).catch(() => {});
-  if (res.writableEnded) return;
+  await ensureShowdownServerRunning({ waitForReady: true, timeoutMs: 20000 }).catch(() => {});
+  if (res.writableEnded || res.headersSent) return;
 
   const targetPath = req.originalUrl || `/showdown${req.url || ''}`;
   const headers = { ...req.headers };
   delete headers.host;
 
-  const proxyReq = http.request(
-    {
-      hostname: SHOWDOWN_INTERNAL_HOST,
-      port: SHOWDOWN_INTERNAL_PORT,
-      path: targetPath,
-      method: req.method,
-      headers,
-    },
-    (proxyRes) => {
-      res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
-      proxyRes.pipe(res);
-    }
-  );
+  const chunks = [];
+  let bodyRead = false;
+  req.on('data', (chunk) => chunks.push(chunk));
+  req.on('end', () => {
+    bodyRead = true;
+  });
+  req.on('error', () => {});
 
-  proxyReq.on('error', () => {
-    if (!res.headersSent) {
-      res.status(502).json({
+  const forwardAttempt = (attempt) => {
+    if (res.writableEnded || res.headersSent) return;
+
+    const proxyReq = http.request(
+      {
+        hostname: SHOWDOWN_INTERNAL_HOST,
+        port: SHOWDOWN_INTERNAL_PORT,
+        path: targetPath,
+        method: req.method,
+        headers,
+      },
+      (proxyRes) => {
+        if (!res.headersSent) {
+          res.writeHead(proxyRes.statusCode || 200, proxyRes.headers);
+        }
+        proxyRes.pipe(res);
+      }
+    );
+
+    proxyReq.on('error', () => {
+      if (res.writableEnded || res.headersSent) return;
+      if (attempt < 10) {
+        ensureShowdownServerRunning({ waitForReady: false }).catch(() => {});
+        setTimeout(() => forwardAttempt(attempt + 1), 400);
+        return;
+      }
+      res.status(503).json({
         ok: false,
         error: 'Simulador Pokémon Showdown ainda está iniciando. Tente novamente em instantes.',
       });
+    });
+
+    if (bodyRead) {
+      if (chunks.length > 0) {
+        proxyReq.write(Buffer.concat(chunks));
+      }
+      proxyReq.end();
+    } else {
+      req.pipe(proxyReq);
     }
-  });
+  };
 
-  req.on('error', () => {
-    proxyReq.destroy();
-  });
-
-  req.pipe(proxyReq);
+  forwardAttempt(1);
 });
 
 app.use(express.json({ limit: '10mb' }));
@@ -2714,8 +2737,15 @@ function pruneShowdownServerFootprint() {
     console.log(`[ShowdownSim] ${stubbed} plugins opcionais neutralizados para economia de RAM.`);
   }
 
-  // 2. Remove mods pesados não utilizados (OMs, SSB, April Fools, DLC snapshots) mantendo apenas gen1..gen8
-  const allowedMods = new Set(['gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8']);
+  // 2. Neutraliza geradores de Random Battles (economiza ~35 MB de JSONs e tabelas na RAM)
+  const distRandomBattlesDir = path.join(SHOWDOWN_SERVER_ROOT, 'dist', 'data', 'random-battles');
+  const stubbedRb = stubShowdownChatPlugins(distRandomBattlesDir);
+  if (stubbedRb > 0) {
+    console.log(`[ShowdownSim] ${stubbedRb} módulos de random-battles neutralizados.`);
+  }
+
+  // 3. Remove mods pesados não utilizados (gen1..gen7, OMs, SSB, April Fools) mantendo apenas gen8 leve
+  const allowedMods = new Set(['gen8']);
   let removedMods = 0;
   for (const modsRelPath of [path.join('dist', 'data', 'mods'), path.join('data', 'mods')]) {
     const modsDir = path.join(SHOWDOWN_SERVER_ROOT, modsRelPath);
@@ -2727,10 +2757,11 @@ function pruneShowdownServerFootprint() {
           fs.rmSync(path.join(modsDir, entry.name), { recursive: true, force: true });
           removedMods += 1;
         } else {
-          // Remove tabelas gigantes de learnsets antigos dentro de gen1..gen8
-          const oldLearnsets = path.join(modsDir, entry.name, 'learnsets.js');
-          if (fs.existsSync(oldLearnsets)) {
-            fs.rmSync(oldLearnsets, { force: true });
+          for (const heavyFile of ['learnsets.js', 'formats-data.js', 'random-teams.js']) {
+            const target = path.join(modsDir, entry.name, heavyFile);
+            if (fs.existsSync(target)) {
+              fs.rmSync(target, { force: true });
+            }
           }
         }
       }
@@ -2742,7 +2773,7 @@ function pruneShowdownServerFootprint() {
     console.log(`[ShowdownSim] ${removedMods} pastas de mods extras removidas para economia de RAM.`);
   }
 
-  // 3. Filtra dist/config/formats.js para manter apenas formatos Custom Game (Gen 1..9 Singles/Doubles)
+  // 4. Filtra dist/config/formats.js para manter apenas formatos Custom Game (Gen 1..9 Singles/Doubles)
   const distFormatsPath = path.join(SHOWDOWN_SERVER_ROOT, 'dist', 'config', 'formats.js');
   if (fs.existsSync(distFormatsPath)) {
     try {
@@ -2770,7 +2801,7 @@ function pruneShowdownServerFootprint() {
     }
   }
 
-  // 4. Remove pastas temporárias de logs/SQLite caso existam
+  // 5. Remove pastas temporárias de logs/SQLite caso existam
   for (const dirName of ['logs', 'databases', '.build-cache']) {
     const targetDir = path.join(SHOWDOWN_SERVER_ROOT, dirName);
     try {
@@ -2891,13 +2922,13 @@ async function ensureShowdownServerRunning({ waitForReady = true, timeoutMs = 10
       console.log(`[ShowdownSim] Iniciando simulador leve (single-process, sem plugins) na porta ${SHOWDOWN_INTERNAL_PORT}...`);
       const child = spawn(
         process.execPath,
-        ['--max-old-space-size=192', entryScript],
+        ['--max-old-space-size=160', entryScript],
         {
           cwd: SHOWDOWN_SERVER_ROOT,
           env: {
             ...process.env,
             PORT: String(SHOWDOWN_INTERNAL_PORT),
-            NODE_OPTIONS: '--max-old-space-size=192',
+            NODE_OPTIONS: '--max-old-space-size=160',
           },
           stdio: ['ignore', 'pipe', 'pipe'],
         }
@@ -3014,7 +3045,7 @@ function buildInjectedShowdownHtml(clientDir) {
   html = html.replace(/top\.location\.replace\([^)]*\)/g, 'void 0');
 
   const headCfg =
-    `<script>(function(){var h=window.location.hostname||'127.0.0.1';var isHttps=window.location.protocol==='https:';var p=window.location.port?Number(window.location.port):(isHttps?443:80);window.Config=window.Config||{};var srv={id:'gls-local',host:h,port:p,httpport:p,altport:p,registered:false};window.Config.defaultserver=srv;window.Config.server=srv;var isEmbed=/(?:\\?|&)embed=1(?:&|$)/.test(window.location.search);if(isEmbed){document.documentElement.classList.add('dark','gls-embed-root');document.documentElement.style.colorScheme='dark';try{var raw=localStorage.getItem('showdown_prefs');var prefs=raw?JSON.parse(raw):{};if(!prefs||typeof prefs!=='object')prefs={};prefs.dark=true;prefs.mute=true;prefs.effectvolume=0;prefs.musicvolume=0;prefs.notifvolume=0;localStorage.setItem('showdown_prefs',JSON.stringify(prefs));localStorage.setItem('showdown_dark','1');}catch(_){}window.__glsAllowAudio=false;try{var origPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!window.__glsAllowAudio){this.muted=true;this.volume=0;}return origPlay.apply(this,arguments);};}catch(_){}}})();</script>`;
+    `<script>(function(){if(typeof window.global==='undefined'){window.global=window;}if(typeof window.process==='undefined'){window.process={env:{},platform:'browser',versions:{}};}if(typeof window.require==='undefined'){var _noop=function(){return '';};var _mod=new Proxy({},{get:function(_,k){return k==='__esModule'?false:_noop;}});window.require=function(){return _mod;};}var h=window.location.hostname||'127.0.0.1';var isHttps=window.location.protocol==='https:';var p=window.location.port?Number(window.location.port):(isHttps?443:80);window.Config=window.Config||{};var srv={id:'gls-local',host:h,port:p,httpport:p,altport:p,registered:false};window.Config.defaultserver=srv;window.Config.server=srv;var isEmbed=/(?:\\?|&)embed=1(?:&|$)/.test(window.location.search);if(isEmbed){document.documentElement.classList.add('dark','gls-embed-root');document.documentElement.style.colorScheme='dark';try{var raw=localStorage.getItem('showdown_prefs');var prefs=raw?JSON.parse(raw):{};if(!prefs||typeof prefs!=='object')prefs={};prefs.dark=true;prefs.mute=true;prefs.effectvolume=0;prefs.musicvolume=0;prefs.notifvolume=0;localStorage.setItem('showdown_prefs',JSON.stringify(prefs));localStorage.setItem('showdown_dark','1');}catch(_){}window.__glsAllowAudio=false;try{var origPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!window.__glsAllowAudio){this.muted=true;this.volume=0;}return origPlay.apply(this,arguments);};}catch(_){}}})();</script>`;
   if (!html.includes('window.Config.defaultserver')) {
     if (/<head[^>]*>/i.test(html)) {
       html = html.replace(/<head[^>]*>/i, (m) => `${m}\n${headCfg}`);
@@ -3205,8 +3236,14 @@ async function startServer() {
   ensureShowdownClientBuilt();
   ensureShowdownServerConfig();
 
-  console.log('[3/3] Servidor GLS web online! Simulador Showdown configurado em modo sob demanda (economia de RAM).');
+  console.log('[3/3] Servidor GLS web online! Pré-aquecendo simulador leve em segundo plano...');
   console.log(`\n  >>> Acesse: http://localhost:${PORT} <<<\n`);
+
+  setTimeout(() => {
+    ensureShowdownServerRunning({ waitForReady: true, timeoutMs: 20000 }).catch((err) => {
+      console.warn('[ShowdownSim] Aviso no pré-aquecimento:', err.message);
+    });
+  }, 3000);
 }
 
 startServer().catch((err) => {

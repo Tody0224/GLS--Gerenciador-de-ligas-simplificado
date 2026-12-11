@@ -201,6 +201,11 @@
   }
 
   (function configureShowdownServer() {
+    if (typeof window.require === 'undefined') {
+      var _noop = function () { return ''; };
+      var _mod = new Proxy({}, { get: function (_, k) { return k === '__esModule' ? false : _noop; } });
+      window.require = function () { return _mod; };
+    }
     var srv = resolveShowdownEndpoint();
     window.Config = window.Config || {};
     window.Config.defaultserver = srv;

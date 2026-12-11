@@ -485,7 +485,6 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
               );
             }}
             className="w-full h-full border-0 bg-slate-950"
-            allow="autoplay"
           />
         </div>
       </div>
