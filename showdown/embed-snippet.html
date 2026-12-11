@@ -202,9 +202,17 @@
 
   (function configureShowdownServer() {
     if (typeof window.require === 'undefined') {
-      var _noop = function () { return ''; };
-      var _mod = new Proxy({}, { get: function (_, k) { return k === '__esModule' ? false : _noop; } });
-      window.require = function () { return _mod; };
+      var _fn = function () { return _proxy; };
+      var _proxy = new Proxy(_fn, {
+        get: function (_, k) {
+          if (k === '__esModule') return false;
+          if (k === Symbol.toPrimitive || k === 'toString' || k === 'valueOf') return function () { return ''; };
+          return _proxy;
+        },
+        apply: function () { return _proxy; },
+        construct: function () { return _proxy; }
+      });
+      window.require = function () { return _proxy; };
     }
     var srv = resolveShowdownEndpoint();
     window.Config = window.Config || {};
