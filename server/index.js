@@ -364,7 +364,7 @@ app.get(['/healthz', '/api/health'], (_req, res) => {
 // Proxy reverso HTTP para o simulador Showdown interno (SockJS /info, /xhr, etc.)
 app.use('/showdown', async (req, res) => {
   touchShowdownActivity();
-  await ensureShowdownServerRunning({ waitForReady: true, timeoutMs: 10000 }).catch(() => {});
+  await ensureShowdownServerRunning({ waitForReady: true, timeoutMs: 18000 }).catch(() => {});
   if (res.writableEnded) return;
 
   const targetPath = req.originalUrl || `/showdown${req.url || ''}`;
@@ -2707,15 +2707,70 @@ function stubShowdownChatPlugins(pluginsDir) {
 function pruneShowdownServerFootprint() {
   if (!fs.existsSync(SHOWDOWN_SERVER_ROOT)) return;
 
-  // 1. Neutraliza todos os plugins opcionais de chat (trivia, mafia, datasearch, random-battles, etc.)
-  //    Economiza ~70-100 MB de RAM na inicialização do simulador sem afetar batalhas.
+  // 1. Neutraliza plugins opcionais de chat (trivia, mafia, datasearch, random-battles, etc.)
   const distPluginsDir = path.join(SHOWDOWN_SERVER_ROOT, 'dist', 'server', 'chat-plugins');
   const stubbed = stubShowdownChatPlugins(distPluginsDir);
   if (stubbed > 0) {
     console.log(`[ShowdownSim] ${stubbed} plugins opcionais neutralizados para economia de RAM.`);
   }
 
-  // 2. Remove pastas temporárias de logs/SQLite caso existam
+  // 2. Remove mods pesados não utilizados (OMs, SSB, April Fools, DLC snapshots) mantendo apenas gen1..gen8
+  const allowedMods = new Set(['gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8']);
+  let removedMods = 0;
+  for (const modsRelPath of [path.join('dist', 'data', 'mods'), path.join('data', 'mods')]) {
+    const modsDir = path.join(SHOWDOWN_SERVER_ROOT, modsRelPath);
+    if (!fs.existsSync(modsDir)) continue;
+    try {
+      for (const entry of fs.readdirSync(modsDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        if (!allowedMods.has(entry.name)) {
+          fs.rmSync(path.join(modsDir, entry.name), { recursive: true, force: true });
+          removedMods += 1;
+        } else {
+          // Remove tabelas gigantes de learnsets antigos dentro de gen1..gen8
+          const oldLearnsets = path.join(modsDir, entry.name, 'learnsets.js');
+          if (fs.existsSync(oldLearnsets)) {
+            fs.rmSync(oldLearnsets, { force: true });
+          }
+        }
+      }
+    } catch {
+      // ignora erro de limpeza de mods
+    }
+  }
+  if (removedMods > 0) {
+    console.log(`[ShowdownSim] ${removedMods} pastas de mods extras removidas para economia de RAM.`);
+  }
+
+  // 3. Filtra dist/config/formats.js para manter apenas formatos Custom Game (Gen 1..9 Singles/Doubles)
+  const distFormatsPath = path.join(SHOWDOWN_SERVER_ROOT, 'dist', 'config', 'formats.js');
+  if (fs.existsSync(distFormatsPath)) {
+    try {
+      const rawFmt = fs.readFileSync(distFormatsPath, 'utf-8');
+      if (!rawFmt.includes('GLS-FILTERED-FORMATS')) {
+        const pruneScript = [
+          "const fs = require('fs');",
+          `const p = ${JSON.stringify(distFormatsPath)};`,
+          "const mod = require(p);",
+          "const list = Array.isArray(mod.Formats) ? mod.Formats : [];",
+          "const kept = list.filter((f) => f && typeof f.name === 'string' && /^\\[Gen [1-9]\\] (Doubles )?Custom Game$/i.test(f.name));",
+          "if (kept.length > 0) {",
+          "  const out = '// GLS-FILTERED-FORMATS\\nexports.Formats = ' + JSON.stringify(kept, null, 2) + ';\\n';",
+          "  fs.writeFileSync(p, out, 'utf-8');",
+          "  console.log('[ShowdownSim] Formatos reduzidos para ' + kept.length + ' modos Custom Game.');",
+          "}",
+        ].join(' ');
+        execFileSync(process.execPath, ['-e', pruneScript], {
+          cwd: SHOWDOWN_SERVER_ROOT,
+          stdio: 'inherit',
+        });
+      }
+    } catch (err) {
+      console.warn('[ShowdownSim] Aviso ao filtrar formatos:', err.message);
+    }
+  }
+
+  // 4. Remove pastas temporárias de logs/SQLite caso existam
   for (const dirName of ['logs', 'databases', '.build-cache']) {
     const targetDir = path.join(SHOWDOWN_SERVER_ROOT, dirName);
     try {

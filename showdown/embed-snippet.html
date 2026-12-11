@@ -496,10 +496,14 @@
 
     function sendNickAuth(nickToUse) {
       if (!window.app || !window.app.socket || window.app.socket.readyState !== 1) {
+        const state = window.app?.socket?.readyState;
+        console.warn('[GLS Showdown] Aguardando WebSocket abrir para autenticar. readyState =', state);
+        setStatusMessage('Aguardando o simulador Showdown iniciar no servidor...');
         return;
       }
       activeNick = nickToUse;
       nickAttempts += 1;
+      console.info(`[GLS Showdown] Enviando autenticação /trn ${activeNick} (tentativa ${nickAttempts})`);
       setStatusMessage(`Registrando treinador (${activeNick}) no simulador...`);
       window.app.send(`/trn ${activeNick},0,`);
     }
@@ -676,9 +680,16 @@
 
             if (line.startsWith('|popup|') || line.startsWith('|error|')) {
               const detail = line.split('|').slice(2).join(' ').replace(/\|\|/g, ' ').trim();
+              console.warn('[GLS Showdown] Mensagem do servidor:', line);
               if (detail && !battleStarted) {
                 setStatusMessage(`Showdown: ${detail}`);
               }
+              continue;
+            }
+
+            if (line.startsWith('|challstr|')) {
+              console.info('[GLS Showdown] Handshake |challstr| recebido; enviando /trn...');
+              sendNickAuth(activeNick);
               continue;
             }
 
@@ -686,6 +697,7 @@
               const parts = line.split('|');
               const confirmedName = (parts[2] || '').replace(/^[@+★☆&~#%\s]+/, '');
               const isNamed = parts[3] === '1';
+              console.info('[GLS Showdown] |updateuser| recebido:', { confirmedName, isNamed, esperado: activeNick });
               if (
                 isNamed &&
                 normalizeId(confirmedName) === normalizeId(activeNick)
