@@ -254,8 +254,8 @@ export class ShowdownBridge {
       this.connecting = false;
       this.connected = true;
       this.hasLoggedOfflineWarning = false;
+      this.arbiterAuthAttempts = 0;
       console.log(`[ShowdownBridge] Conectado ao servidor oficial Showdown em ${SHOWDOWN_WS_URL}`);
-      this.send(`|/trn ${this.arbiterNick},0,`);
     });
 
     this.ws.on('message', (raw) => {
@@ -279,6 +279,28 @@ export class ShowdownBridge {
       this.connected = false;
       setTimeout(() => this.connect(), 4000);
     });
+  }
+
+  async authenticateArbiter(challstr) {
+    if (!challstr) return;
+    this.arbiterAuthAttempts = (this.arbiterAuthAttempts || 0) + 1;
+    const userid = this.arbiterNick.toLowerCase().replace(/[^a-z0-9]/g, '');
+    try {
+      const url =
+        `https://play.pokemonshowdown.com/api/getassertion?userid=${encodeURIComponent(userid)}` +
+        `&challstr=${encodeURIComponent(challstr)}`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'GLS-Tournament-Bridge/1.0' },
+      });
+      const assertion = res.ok ? (await res.text()).trim() : '';
+      if (assertion && !assertion.startsWith(';')) {
+        this.send(`|/trn ${this.arbiterNick},0,${assertion}`);
+      } else {
+        console.warn('[ShowdownBridge] Loginserver recusou assertion para árbitro:', assertion);
+      }
+    } catch (err) {
+      console.warn('[ShowdownBridge] Erro ao autenticar árbitro no Showdown:', err.message);
+    }
   }
 
   send(command) {
@@ -679,12 +701,15 @@ export class ShowdownBridge {
 
       if (!currentRoom) {
         if (line.startsWith('|challstr|')) {
-          this.send(`|/trn ${this.arbiterNick},0,`);
+          this.lastChallstr = line.slice('|challstr|'.length).trim();
+          void this.authenticateArbiter(this.lastChallstr);
           continue;
         }
         if (line.startsWith('|nametaken|')) {
-          this.arbiterNick = `glsRef${crypto.randomBytes(4).toString('hex')}`;
-          this.send(`|/trn ${this.arbiterNick},0,`);
+          if ((this.arbiterAuthAttempts || 0) < 3 && this.lastChallstr) {
+            this.arbiterNick = `glsRef${crypto.randomBytes(4).toString('hex')}`;
+            void this.authenticateArbiter(this.lastChallstr);
+          }
           continue;
         }
         if (line.startsWith('|updateuser|')) {

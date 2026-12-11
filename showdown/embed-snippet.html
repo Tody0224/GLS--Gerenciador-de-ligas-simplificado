@@ -186,9 +186,10 @@
     return {
       id: 'showdown',
       host: 'sim3.psim.us',
-      port: 8000,
+      port: 443,
       httpport: 8000,
       altport: 80,
+      https: true,
       registered: true,
     };
   }
@@ -198,6 +199,7 @@
     window.Config = window.Config || {};
     window.Config.defaultserver = srv;
     window.Config.server = srv;
+    window.Config.roomsFirstOpenScript = function () {};
   })();
 
   (function initTournamentEmbed() {
@@ -473,6 +475,8 @@
     let activeNick = String(session.nick || '').trim();
     let nickConfirmed = false;
     let nickAttempts = 0;
+    let authInFlight = false;
+    let latestChallstr = '';
     let teamSent = false;
     let battleStarted = false;
     let bothPlayersReady = false;
@@ -487,18 +491,47 @@
         .replace(/[^a-z0-9]/g, '');
     }
 
-    function sendNickAuth(nickToUse) {
+    async function sendNickAuth(nickToUse) {
+      if (nickConfirmed || battleStarted || authInFlight) return;
       if (!window.app || !window.app.socket || window.app.socket.readyState !== 1) {
         const state = window.app?.socket?.readyState;
         console.warn('[GLS Showdown] Aguardando WebSocket abrir para autenticar. readyState =', state);
         setStatusMessage('Conectando ao servidor oficial do Pokémon Showdown (sim3.psim.us)...');
         return;
       }
+
+      const challstr = latestChallstr || window.app?.user?.challstr || '';
+      if (!challstr) {
+        setStatusMessage('Aguardando handshake de autenticação do Showdown...');
+        return;
+      }
+
       activeNick = nickToUse;
       nickAttempts += 1;
-      console.info(`[GLS Showdown] Enviando autenticação /trn ${activeNick} (tentativa ${nickAttempts})`);
+      authInFlight = true;
+      console.info(`[GLS Showdown] Solicitando assertion para ${activeNick} (tentativa ${nickAttempts})`);
       setStatusMessage(`Registrando treinador (${activeNick}) no simulador...`);
-      window.app.send(`/trn ${activeNick},0,`);
+
+      try {
+        const res = await fetch(
+          `${apiBase}/api/showdown/assertion?userid=${encodeURIComponent(
+            normalizeId(activeNick)
+          )}&challstr=${encodeURIComponent(challstr)}`
+        );
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok || !data.assertion) {
+          console.warn('[GLS Showdown] Falha ao obter assertion:', data?.error || res.status);
+          setStatusMessage('Autenticando treinador no Showdown (tentando novamente)...');
+          return;
+        }
+        if (window.app?.socket?.readyState === 1 && !nickConfirmed) {
+          window.app.send(`/trn ${activeNick},0,${data.assertion}`);
+        }
+      } catch (err) {
+        console.warn('[GLS Showdown] Erro de rede ao obter assertion:', err);
+      } finally {
+        authInFlight = false;
+      }
     }
 
     function tryJoinSpectatorRoom(roomId) {
@@ -607,7 +640,8 @@
       const expectedHost = localServer.host;
 
       const socketUrl = window.app.socket?.url || '';
-      const currentServerHost = window.app.server?.host || '';
+      const currentServerHost =
+        window.app.server?.host || window.Config?.server?.host || '';
       const isSameOriginTarget =
         currentServerHost === expectedHost ||
         socketUrl.includes(expectedHost);
@@ -698,14 +732,15 @@
             }
 
             if (line.startsWith('|challstr|')) {
-              console.info('[GLS Showdown] Handshake |challstr| recebido; enviando /trn...');
-              sendNickAuth(activeNick);
+              latestChallstr = line.slice('|challstr|'.length).trim();
+              console.info('[GLS Showdown] Handshake |challstr| recebido; autenticando...');
+              void sendNickAuth(activeNick);
               continue;
             }
 
             if (line.startsWith('|updateuser|')) {
               const parts = line.split('|');
-              const confirmedName = (parts[2] || '').replace(/^[@+★☆&~#%\s]+/, '');
+              const confirmedName = (parts[2] || '').replace(/^[^a-zA-Z0-9]+/, '');
               const isNamed = parts[3] === '1';
               console.info('[GLS Showdown] |updateuser| recebido:', { confirmedName, isNamed, esperado: activeNick });
               if (
@@ -726,8 +761,12 @@
             }
 
             if (line.startsWith('|nametaken|') && !nickConfirmed) {
-              const fallbackNick = `glsG${Math.random().toString(36).slice(2, 10)}`;
-              sendNickAuth(fallbackNick);
+              if (isSpectator) {
+                const fallbackNick = `glsG${Math.random().toString(36).slice(2, 10)}`;
+                void sendNickAuth(fallbackNick);
+              } else {
+                console.warn('[GLS Showdown] |nametaken| recebido para jogador:', line);
+              }
               continue;
             }
 
@@ -749,19 +788,22 @@
         };
       }
 
-      sendNickAuth(activeNick);
+      if (window.app?.user?.challstr) {
+        latestChallstr = window.app.user.challstr;
+      }
+      void sendNickAuth(activeNick);
       const nickRetryTimer = setInterval(() => {
         if (nickConfirmed || battleStarted) {
           clearInterval(nickRetryTimer);
           return;
         }
-        if (nickAttempts >= 3) {
+        if (isSpectator && nickAttempts >= 3) {
           const fallbackNick = `glsG${Math.random().toString(36).slice(2, 10)}`;
-          sendNickAuth(fallbackNick);
+          void sendNickAuth(fallbackNick);
         } else {
-          sendNickAuth(activeNick);
+          void sendNickAuth(activeNick);
         }
-      }, 1500);
+      }, 2000);
       window.addEventListener('beforeunload', () => clearInterval(nickRetryTimer));
 
       if (isSpectator) {
