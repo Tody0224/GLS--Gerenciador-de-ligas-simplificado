@@ -1928,6 +1928,7 @@ function submitTournamentAuctionLineup(tournament, userId, matchId, selectedPoke
 }
 
 async function updateTournamentAtomically(tournamentId, update) {
+  tournamentReadCache.delete(tournamentId);
   if (pool) {
     const client = await pool.connect();
     let transactionStarted = false;
@@ -2266,6 +2267,7 @@ app.post('/api/tournaments/:id/auction-lineup', async (req, res) => {
 });
 
 app.put('/api/tournaments/:id', async (req, res) => {
+  tournamentReadCache.delete(req.params.id);
   try {
     const { id } = req.params;
     const { tournament } = req.body ?? {};
@@ -2369,17 +2371,35 @@ const showdownBridge = new ShowdownBridge({
   updateTournamentAtomically,
 });
 
+const tournamentReadCache = new Map();
+const TOURNAMENT_READ_CACHE_TTL_MS = 1500;
+
 async function loadTournamentAndMatch(tournamentId, matchId) {
+  const now = Date.now();
+  const cached = tournamentReadCache.get(tournamentId);
   let tournament = null;
-  if (pool) {
-    const { rows } = await pool.query('SELECT data FROM gls_tournaments WHERE id = $1', [
-      tournamentId,
-    ]);
-    tournament = rows[0]?.data ?? null;
+
+  if (cached && now - cached.cachedAt < TOURNAMENT_READ_CACHE_TTL_MS) {
+    tournament = cached.tournament;
   } else {
-    const db = loadLocalDatabase();
-    tournament = db.tournaments.find((t) => t.id === tournamentId) ?? null;
+    if (pool) {
+      const { rows } = await pool.query('SELECT data FROM gls_tournaments WHERE id = $1', [
+        tournamentId,
+      ]);
+      tournament = rows[0]?.data ?? null;
+    } else {
+      const db = loadLocalDatabase();
+      tournament = db.tournaments.find((t) => t.id === tournamentId) ?? null;
+    }
+    if (tournament) {
+      tournamentReadCache.set(tournamentId, { tournament, cachedAt: now });
+      if (tournamentReadCache.size > 32) {
+        const oldestKey = tournamentReadCache.keys().next().value;
+        if (oldestKey) tournamentReadCache.delete(oldestKey);
+      }
+    }
   }
+
   if (!tournament) return { tournament: null, match: null };
   const match = (tournament.matches || []).find((m) => m.id === matchId) ?? null;
   return { tournament, match };
@@ -2470,7 +2490,9 @@ app.post('/api/tournaments/:id/matches/:matchId/battle/room', (req, res) => {
   const { battleRoomId, gameNumber } = req.body ?? {};
   if (typeof battleRoomId === 'string' && battleRoomId.startsWith('battle-')) {
     touchShowdownActivity();
+    tournamentReadCache.delete(id);
     showdownBridge.registerBattleRoom(id, matchId, battleRoomId, Number(gameNumber) || 1);
+    if (typeof global.gc === 'function') global.gc();
   }
   return res.json({ ok: true });
 });
@@ -2844,17 +2866,17 @@ function ensureShowdownServerConfig() {
     }
     if (fs.existsSync(cfgFile)) {
       const content = fs.readFileSync(cfgFile, 'utf-8');
-      if (!content.includes('GLS-RENDER-CONFIG-V11')) {
+      if (!content.includes('GLS-RENDER-CONFIG-V16')) {
         const extra = [
           '',
-          '// GLS-RENDER-CONFIG-V11 — Perfil ultra-leve para 512MB RAM',
+          '// GLS-RENDER-CONFIG-V16 — Execução 100% single-process (sem processo filho de simulação)',
           `exports.port = ${SHOWDOWN_INTERNAL_PORT};`,
           "exports.bindaddress = '127.0.0.1';",
           'exports.noguestsecurity = true;',
           'exports.nothrottle = true;',
           'exports.allowrequestingties = true;',
           'exports.workers = 0;',
-          'exports.simulatorprocesses = 1;',
+          'exports.simulatorprocesses = 0;',
           'exports.usesqlite = false;',
           'exports.usesqlitechat = false;',
           'exports.backuplogs = false;',
