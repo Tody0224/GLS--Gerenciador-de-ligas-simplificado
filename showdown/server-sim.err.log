@@ -9,3 +9,6 @@
     at emit (node:internal/child_process:972:14)
     at process.processTicksAndRejections (node:internal/process/task_queues:91:21)
 
+
+[1796957993729] CRASH: Error: ENOENT: no such file or directory, rename 'C:\Users\tody0\Documents\desenvolvimento\gls\showdown\server-sim\config\chat-plugins\spotlights.json.NEW' -> 'C:\Users\tody0\Documents\desenvolvimento\gls\showdown\server-sim\config\chat-plugins\spotlights.json'
+

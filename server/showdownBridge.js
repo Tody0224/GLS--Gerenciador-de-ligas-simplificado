@@ -2,7 +2,7 @@ import WebSocket from 'ws';
 import crypto from 'node:crypto';
 
 const SHOWDOWN_WS_URL =
-  process.env.SHOWDOWN_WS_URL || 'ws://127.0.0.1:8000/showdown/websocket';
+  process.env.SHOWDOWN_WS_URL || 'wss://sim3.psim.us/showdown/websocket';
 const BRIDGE_SECRET =
   process.env.SHOWDOWN_BRIDGE_SECRET || 'gls-showdown-bridge-secret-change-me';
 
@@ -221,27 +221,41 @@ export class ShowdownBridge {
     this.getTournamentById = getTournamentById;
     this.ws = null;
     this.connected = false;
+    this.connecting = false;
     this.hasLoggedOfflineWarning = false;
+    this.arbiterNick = `glsRef${crypto.randomBytes(4).toString('hex')}`;
     this.activeMatches = new Map();
     this.pendingRooms = new Map();
     this.matchChats = new Map();
   }
 
   connect() {
+    if (this.connecting) return;
+    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+
+    this.connecting = true;
     try {
-      this.ws = new WebSocket(SHOWDOWN_WS_URL);
+      this.ws = new WebSocket(SHOWDOWN_WS_URL, {
+        headers: {
+          Origin: 'https://play.pokemonshowdown.com',
+          'User-Agent': 'GLS-Tournament-Bridge/1.0',
+        },
+      });
     } catch (err) {
+      this.connecting = false;
       console.error('[ShowdownBridge] Erro ao iniciar WebSocket:', err.message);
       setTimeout(() => this.connect(), 5000);
       return;
     }
 
     this.ws.on('open', () => {
+      this.connecting = false;
       this.connected = true;
       this.hasLoggedOfflineWarning = false;
-      const arbiterNick = `glsRef${crypto.randomBytes(3).toString('hex')}`;
-      console.log(`[ShowdownBridge] Conectado ao simulador Showdown em ${SHOWDOWN_WS_URL}`);
-      this.send(`|/trn ${arbiterNick},0,`);
+      console.log(`[ShowdownBridge] Conectado ao servidor oficial Showdown em ${SHOWDOWN_WS_URL}`);
+      this.send(`|/trn ${this.arbiterNick},0,`);
     });
 
     this.ws.on('message', (raw) => {
@@ -249,17 +263,19 @@ export class ShowdownBridge {
     });
 
     this.ws.on('error', (err) => {
+      this.connecting = false;
       if (this.connected) {
         console.warn('[ShowdownBridge] Erro no WebSocket Showdown:', err.message);
       } else if (!this.hasLoggedOfflineWarning) {
         this.hasLoggedOfflineWarning = true;
         console.warn(
-          `[ShowdownBridge] Simulador Showdown indisponível em ${SHOWDOWN_WS_URL}. Inicie o servidor na porta 8000 (make run / make dev).`
+          `[ShowdownBridge] Não foi possível conectar ao Showdown em ${SHOWDOWN_WS_URL}: ${err.message}`
         );
       }
     });
 
     this.ws.on('close', () => {
+      this.connecting = false;
       this.connected = false;
       setTimeout(() => this.connect(), 4000);
     });
@@ -331,8 +347,6 @@ export class ShowdownBridge {
         status: match.showdownBattleRoomId ? 'active' : 'waiting',
       };
       this.pendingRooms.set(key, state);
-    } else if (!state.battleRoomId) {
-      state.format = this.buildFormatString(tournament);
     }
 
     return { key, state };
@@ -340,38 +354,14 @@ export class ShowdownBridge {
 
   buildFormatString(tournament) {
     if (tournament.showdownFormat && String(tournament.showdownFormat).trim()) {
-      return String(tournament.showdownFormat).trim();
+      const cleanCustom = String(tournament.showdownFormat).split('@')[0].trim();
+      if (cleanCustom) return cleanCustom;
     }
 
     const reg = tournament.regulationSnapshot || {};
     const gen = Number.isInteger(reg.generation) ? reg.generation : 9;
-    const isDoubles = reg.battleFormat !== 'singles';
-    const baseFormat = isDoubles
-      ? `gen${gen}doublescustomgame`
-      : `gen${gen}customgame`;
-
-    // Nota: "[Gen 9] Doubles Custom Game" e "[Gen 9] Custom Game" já incluem
-    // "Team Preview" e "Cancel Mod" nativamente no Pokémon Showdown; reenviá-los
-    // após "@@@" causa erro de regra duplicada ("already exists").
-    const rules = [
-      'Species Clause',
-      'Nickname Clause',
-      'Endless Battle Clause',
-      'HP Percentage Mod',
-    ];
-
-    if (isDoubles) {
-      rules.push(
-        'Item Clause = 1',
-        'Adjust Level = 50',
-        'Picked Team Size = 4',
-        'Terastal Clause'
-      );
-    } else {
-      rules.push('Sleep Clause Mod');
-    }
-
-    return `${baseFormat}@@@${rules.join(', ')}`;
+    const isDoubles = reg.battleFormat === 'doubles';
+    return isDoubles ? `gen${gen}doublescustomgame` : `gen${gen}customgame`;
   }
 
   validateAndBuildPlayerPaste(tournament, match, participant, fallbackTeamSnapshot = null) {
@@ -450,6 +440,7 @@ export class ShowdownBridge {
   }
 
   preparePlayerSession({ tournament, match, userId, fallbackTeamSnapshot = null }) {
+    if (!this.connected) this.connect();
     if (match.isCompleted || match.isBye) {
       throw new Error('Esta partida já foi concluída.');
     }
@@ -520,6 +511,7 @@ export class ShowdownBridge {
   }
 
   prepareSpectatorSession({ tournament, match, userId }) {
+    if (!this.connected) this.connect();
     if (match.isBye) {
       throw new Error('Partidas de BYE não possuem arena para assistir.');
     }
@@ -652,6 +644,7 @@ export class ShowdownBridge {
 
   registerBattleRoom(tournamentId, matchId, battleRoomId, gameNumber = 1) {
     if (!battleRoomId || !String(battleRoomId).startsWith('battle-')) return;
+    if (!this.connected) this.connect();
 
     const key = `${tournamentId}:${matchId}:g${gameNumber}`;
     const state = this.pendingRooms.get(key);
@@ -682,6 +675,27 @@ export class ShowdownBridge {
       if (line.startsWith('>')) {
         currentRoom = line.slice(1).trim();
         continue;
+      }
+
+      if (!currentRoom) {
+        if (line.startsWith('|challstr|')) {
+          this.send(`|/trn ${this.arbiterNick},0,`);
+          continue;
+        }
+        if (line.startsWith('|nametaken|')) {
+          this.arbiterNick = `glsRef${crypto.randomBytes(4).toString('hex')}`;
+          this.send(`|/trn ${this.arbiterNick},0,`);
+          continue;
+        }
+        if (line.startsWith('|updateuser|')) {
+          const parts = line.split('|');
+          if (parts[3] === '1') {
+            for (const roomId of this.activeMatches.keys()) {
+              this.send(`|/join ${roomId}`);
+            }
+          }
+          continue;
+        }
       }
 
       const matchMeta = this.activeMatches.get(currentRoom);

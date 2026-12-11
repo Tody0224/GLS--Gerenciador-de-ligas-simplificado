@@ -183,20 +183,13 @@
 
 <script>
   function resolveShowdownEndpoint() {
-    var host = window.location.hostname || '127.0.0.1';
-    var isHttps = window.location.protocol === 'https:';
-    var port = window.location.port
-      ? Number(window.location.port)
-      : isHttps
-      ? 443
-      : 80;
     return {
-      id: 'gls-local',
-      host: host,
-      port: port,
-      httpport: port,
-      altport: port,
-      registered: false,
+      id: 'showdown',
+      host: 'sim3.psim.us',
+      port: 443,
+      httpport: 8000,
+      altport: 80,
+      registered: true,
     };
   }
 
@@ -498,7 +491,7 @@
       if (!window.app || !window.app.socket || window.app.socket.readyState !== 1) {
         const state = window.app?.socket?.readyState;
         console.warn('[GLS Showdown] Aguardando WebSocket abrir para autenticar. readyState =', state);
-        setStatusMessage('Aguardando o simulador Showdown iniciar no servidor...');
+        setStatusMessage('Conectando ao servidor oficial do Pokémon Showdown (sim3.psim.us)...');
         return;
       }
       activeNick = nickToUse;
@@ -628,7 +621,7 @@
 
       if (!window.app.socket || window.app.socket.readyState !== 1) {
         setStatusMessage(
-          `Conectando ao simulador Showdown em ${expectedHost}:${localServer.port}...`
+          `Conectando ao servidor oficial do Pokémon Showdown (${expectedHost})...`
         );
         return;
       }
@@ -682,7 +675,11 @@
               const detail = line.split('|').slice(2).join(' ').replace(/\|\|/g, ' ').trim();
               console.warn('[GLS Showdown] Mensagem do servidor:', line);
               if (detail && !battleStarted) {
-                setStatusMessage(`Showdown: ${detail}`);
+                if (/no challenge|not online|offline/i.test(detail)) {
+                  setStatusMessage('Aguardando o oponente conectar na arena...');
+                } else {
+                  setStatusMessage(`Showdown: ${detail}`);
+                }
               }
               continue;
             }
