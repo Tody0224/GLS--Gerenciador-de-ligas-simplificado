@@ -2703,13 +2703,13 @@ async function ensureShowdownServerRunning() {
       console.log(`[ShowdownSim] Iniciando simulador Pokémon Showdown (modo single-process) na porta interna ${SHOWDOWN_INTERNAL_PORT}...`);
       const child = spawn(
         process.execPath,
-        ['--optimize-for-size', '--max-old-space-size=192', entryScript],
+        ['--max-old-space-size=224', entryScript],
         {
           cwd: SHOWDOWN_SERVER_ROOT,
           env: {
             ...process.env,
             PORT: String(SHOWDOWN_INTERNAL_PORT),
-            NODE_OPTIONS: '--optimize-for-size --max-old-space-size=192',
+            NODE_OPTIONS: '--max-old-space-size=224',
           },
           stdio: ['ignore', 'pipe', 'pipe'],
         }
