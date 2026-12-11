@@ -1,10 +1,16 @@
 import crypto from 'node:crypto';
-import { packPokePaste } from './showdownLocalServer.js';
+import {
+  packPokePaste,
+  validateTeamAgainstFormat,
+} from './showdownLocalServer.js';
 
 const BRIDGE_SECRET =
   process.env.SHOWDOWN_BRIDGE_SECRET || 'gls-showdown-bridge-secret-change-me';
 
 const READY_HEARTBEAT_TTL_MS = 25000;
+
+const DEFAULT_DOUBLES_CUSTOM_RULES =
+  'Species Clause,Nickname Clause,Endless Battle Clause,HP Percentage Mod,Item Clause = 1,Adjust Level = 50,Picked Team Size = 4,Terastal Clause';
 
 const STAT_KEY_TO_SHOWDOWN = {
   hp: 'HP',
@@ -354,14 +360,28 @@ export class ShowdownBridge {
 
   buildFormatString(tournament) {
     if (tournament.showdownFormat && String(tournament.showdownFormat).trim()) {
-      const cleanCustom = String(tournament.showdownFormat).split('@')[0].trim();
-      if (cleanCustom) return cleanCustom;
+      const rawCustom = String(tournament.showdownFormat).trim();
+      if (rawCustom.includes('@@@')) {
+        const [base, rules] = rawCustom.split('@@@');
+        const cleanedRules = rules
+          .split(',')
+          .map((r) => r.trim())
+          .filter(Boolean)
+          .join(',');
+        return cleanedRules ? `${base.trim()}@@@${cleanedRules}` : base.trim();
+      }
+      if (/doublescustomgame$/i.test(rawCustom)) {
+        return `${rawCustom}@@@${DEFAULT_DOUBLES_CUSTOM_RULES}`;
+      }
+      return rawCustom;
     }
 
     const reg = tournament.regulationSnapshot || {};
     const gen = Number.isInteger(reg.generation) ? reg.generation : 9;
     const isDoubles = reg.battleFormat === 'doubles';
-    return isDoubles ? `gen${gen}doublescustomgame` : `gen${gen}customgame`;
+    return isDoubles
+      ? `gen${gen}doublescustomgame@@@${DEFAULT_DOUBLES_CUSTOM_RULES}`
+      : `gen${gen}customgame`;
   }
 
   validateAndBuildPlayerPaste(tournament, match, participant, fallbackTeamSnapshot = null) {
@@ -467,8 +487,13 @@ export class ShowdownBridge {
     const gameNumber = (match.scoreA || 0) + (match.scoreB || 0) + 1;
     const { key, state } = this.getOrCreatePendingState(tournament, match, gameNumber);
 
+    const formatProblems = validateTeamAgainstFormat(pokePasteText, state.format);
+    if (formatProblems.length > 0) {
+      throw new Error(formatProblems.join(' '));
+    }
+
     const now = Date.now();
-    const packedTeam = packPokePaste(pokePasteText);
+    const packedTeam = packPokePaste(pokePasteText, state.format);
     if (isPlayerA) {
       state.playerA.ready = true;
       state.playerA.lastSeenAt = now;

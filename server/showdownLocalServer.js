@@ -1,7 +1,7 @@
 import { WebSocketServer } from 'ws';
 import showdownPkg from 'pokemon-showdown';
 
-const { BattleStream, Dex, Teams, toID } = showdownPkg;
+const { BattleStream, Dex, Teams, TeamValidator, toID } = showdownPkg;
 
 const SOCKJS_WS_REGEX = /^\/showdown\/[^/]+\/[^/]+\/websocket\/?(?:\?.*)?$/;
 const RAW_WS_REGEX = /^\/showdown\/websocket\/?(?:\?.*)?$/;
@@ -26,21 +26,106 @@ function extractSideProtocol(lines, viewerSide) {
   return out;
 }
 
-function resolveValidFormatId(rawFormat) {
-  const candidate = toID(rawFormat || '');
-  if (candidate) {
-    const fmt = Dex.formats.get(candidate);
-    if (fmt && fmt.exists) return fmt.id;
+export function normalizeShowdownFormat(rawFormat) {
+  const raw = String(rawFormat || '').trim();
+  const atIdx = raw.indexOf('@@@');
+  const basePart = atIdx >= 0 ? raw.slice(0, atIdx) : raw;
+  const rulesPart = atIdx >= 0 ? raw.slice(atIdx + 3) : '';
+
+  const baseCandidate = toID(basePart);
+  const baseFmt = baseCandidate ? Dex.formats.get(baseCandidate) : null;
+  const baseId =
+    baseFmt && baseFmt.exists
+      ? baseFmt.id
+      : baseCandidate.includes('double')
+      ? 'gen9doublescustomgame'
+      : 'gen9customgame';
+
+  const cleanedRules = rulesPart
+    .split(',')
+    .map((rule) => rule.trim())
+    .filter(Boolean);
+
+  if (cleanedRules.length === 0) return baseId;
+
+  const fullFormat = `${baseId}@@@${cleanedRules.join(',')}`;
+  try {
+    Dex.formats.getRuleTable(Dex.formats.get(fullFormat));
+    return fullFormat;
+  } catch (err) {
+    console.warn('[ShowdownLocalServer] Regras customizadas inválidas, usando formato base:', err.message);
+    return baseId;
   }
-  return candidate.includes('double') ? 'gen9doublescustomgame' : 'gen9customgame';
 }
 
-export function packPokePaste(pokePasteText) {
+export function translateValidationProblemsToPt(problems) {
+  if (!Array.isArray(problems) || problems.length === 0) return [];
+  const translated = [];
+  for (const raw of problems) {
+    const msg = String(raw || '').trim();
+    if (!msg) continue;
+    if (/Species Clause/i.test(msg)) {
+      translated.push('Regra de Pokémon duplicado (Species Clause): sua equipe só pode ter um exemplar de cada espécie.');
+    } else if (/Item Clause/i.test(msg)) {
+      translated.push('Regra de item duplicado (Item Clause): cada Pokémon da equipe precisa segurar um item diferente.');
+    } else if (/You must bring at least (\d+) Pok/i.test(msg)) {
+      const match = msg.match(/You must bring at least (\d+)/i);
+      translated.push(`Sua equipe precisa ter pelo menos ${match?.[1] || 4} Pokémon para este formato.`);
+    } else if (/^\(You have more than (?:one|1) (.+)\)$/i.test(msg)) {
+      const itemOrMon = msg.match(/^\(You have more than (?:one|1) (.+)\)$/i)?.[1];
+      if (itemOrMon) translated.push(`Duplicata encontrada: ${itemOrMon}.`);
+    } else {
+      translated.push(msg);
+    }
+  }
+  return [...new Set(translated)];
+}
+
+export function validateTeamAgainstFormat(pokePasteText, rawFormat) {
+  if (!pokePasteText || typeof pokePasteText !== 'string') return [];
+  const fullFormat = normalizeShowdownFormat(rawFormat);
+  try {
+    const sets = Teams.import(pokePasteText);
+    if (!sets || !sets.length) return [];
+    const validator = new TeamValidator(fullFormat);
+    const problems = validator.validateTeam(sets);
+    return translateValidationProblemsToPt(problems);
+  } catch (err) {
+    console.warn('[ShowdownLocalServer] Aviso na validação do time:', err.message);
+    return [];
+  }
+}
+
+export function preparePackedTeamForFormat(packedTeam, fullFormat) {
+  if (!packedTeam || typeof packedTeam !== 'string') return '';
+  try {
+    const sets = Teams.unpack(packedTeam);
+    if (!sets || !sets.length) return packedTeam;
+
+    const validator = new TeamValidator(fullFormat);
+    validator.validateTeam(sets);
+
+    const ruleTable = Dex.formats.getRuleTable(Dex.formats.get(fullFormat));
+    if (ruleTable.adjustLevel) {
+      for (const set of sets) {
+        set.level = ruleTable.adjustLevel;
+      }
+    }
+
+    return Teams.pack(sets) || packedTeam;
+  } catch {
+    return packedTeam;
+  }
+}
+
+export function packPokePaste(pokePasteText, rawFormat = '') {
   if (!pokePasteText || typeof pokePasteText !== 'string') return '';
   try {
     const imported = Teams.import(pokePasteText);
     if (!imported || !imported.length) return '';
-    return Teams.pack(imported) || '';
+    const packed = Teams.pack(imported) || '';
+    if (!packed) return '';
+    return rawFormat ? preparePackedTeamForFormat(packed, normalizeShowdownFormat(rawFormat)) : packed;
   } catch {
     return '';
   }
@@ -271,9 +356,9 @@ export class ShowdownLocalServer {
     }
 
     if (cmd === 'challenge') {
-      const parts = arg.split(',');
-      const targetId = toID(parts[0] || '');
-      const format = (parts[1] || 'gen9customgame').trim();
+      const commaIdx = arg.indexOf(',');
+      const targetId = toID(commaIdx >= 0 ? arg.slice(0, commaIdx) : arg);
+      const format = commaIdx >= 0 ? arg.slice(commaIdx + 1).trim() : 'gen9customgame';
       if (!targetId || targetId === client.userid) return;
 
       // Se já existe uma sala ativa entre esses dois jogadores, apenas re-entra nela
@@ -426,16 +511,17 @@ export class ShowdownLocalServer {
   }
 
   async startBattle({ p1Client, p2Client, format }) {
-    const formatId = resolveValidFormatId(format);
-    const roomId = `battle-${formatId}-${++this.roomSeq}`;
+    const fullFormatId = normalizeShowdownFormat(format);
+    const baseFormatId = fullFormatId.split('@@@')[0];
+    const roomId = `battle-${baseFormatId}-${++this.roomSeq}`;
 
-    const p1Team = this.resolveTeamForClient(p1Client);
-    const p2Team = this.resolveTeamForClient(p2Client);
+    const p1Team = preparePackedTeamForFormat(this.resolveTeamForClient(p1Client), fullFormatId);
+    const p2Team = preparePackedTeamForFormat(this.resolveTeamForClient(p2Client), fullFormatId);
 
     const stream = new BattleStream();
     const room = {
       roomId,
-      formatId,
+      formatId: fullFormatId,
       p1Id: p1Client.userid,
       p2Id: p2Client.userid,
       p1Name: p1Client.nick,
@@ -474,7 +560,7 @@ export class ShowdownLocalServer {
           p2Id: room.p2Id,
           p1Name: room.p1Name,
           p2Name: room.p2Name,
-          formatId,
+          formatId: fullFormatId,
         });
       } catch (err) {
         console.error('[ShowdownLocalServer] Erro em onBattleCreated:', err);
@@ -485,7 +571,7 @@ export class ShowdownLocalServer {
 
     try {
       await stream.write(
-        `>start ${JSON.stringify({ formatid: formatId })}\n` +
+        `>start ${JSON.stringify({ formatid: fullFormatId })}\n` +
           `>player p1 ${JSON.stringify({ name: room.p1Name, team: p1Team })}\n` +
           `>player p2 ${JSON.stringify({ name: room.p2Name, team: p2Team })}`
       );

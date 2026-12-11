@@ -86,4 +86,22 @@ describe('validação de golpes da Pokédex Nacional', () => {
       expect.objectContaining({ severity: 'warning', message: expect.stringContaining('indisponível') }),
     ]);
   });
+
+  it('bloqueia Pokémon e itens duplicados em regulações Doubles (Species Clause e Item Clause)', () => {
+    const doublesReg: Regulation = { ...regulation, battleFormat: 'doubles' };
+    const dupTeam: CompetitiveTeam = {
+      ...team,
+      members: [
+        { ...team.members[0]!, slot: 1, pokemonId: 25, speciesName: 'pikachu', heldItem: 'leftovers' },
+        { ...team.members[0]!, slot: 2, pokemonId: 25, speciesName: 'pikachu', heldItem: 'leftovers' },
+      ],
+    };
+    const issues = validateTeamAgainstRegulation(dupTeam, doublesReg);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ severity: 'error', message: expect.stringContaining('Species Clause') }),
+        expect.objectContaining({ severity: 'error', message: expect.stringContaining('Item Clause') }),
+      ])
+    );
+  });
 });

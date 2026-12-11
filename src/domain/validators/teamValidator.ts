@@ -49,10 +49,39 @@ export function validateTeamAgainstRegulation(
     });
   }
 
+  const isDoubles = regulation.battleFormat === 'doubles';
+  const seenPokemonIds = new Map<number, number>();
+  const seenItems = new Map<string, number>();
+
   team.members.forEach((member, index) => {
     if (!member) return;
     const slotNumber = index + 1;
     const displayName = member.speciesName.replace(/-/g, ' ');
+
+    if (isDoubles) {
+      if (seenPokemonIds.has(member.pokemonId)) {
+        issues.push({
+          slot: slotNumber,
+          severity: 'error',
+          message: `Aba ${slotNumber} (${displayName}): Pokémon duplicado não é permitido em Doubles (Species Clause).`,
+        });
+      } else {
+        seenPokemonIds.set(member.pokemonId, slotNumber);
+      }
+
+      const normalizedItem = (member.heldItem || '').trim().toLowerCase();
+      if (normalizedItem) {
+        if (seenItems.has(normalizedItem)) {
+          issues.push({
+            slot: slotNumber,
+            severity: 'error',
+            message: `Aba ${slotNumber} (${displayName}): Item "${normalizedItem.replace(/-/g, ' ')}" duplicado não é permitido em Doubles (Item Clause).`,
+          });
+        } else {
+          seenItems.set(normalizedItem, slotNumber);
+        }
+      }
+    }
 
     if (!isPokemonAllowedInRegulation(member.pokemonId, regulation)) {
       issues.push({
