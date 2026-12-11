@@ -334,6 +334,10 @@ const SHOWDOWN_INTERNAL_PORT = Number(process.env.SHOWDOWN_INTERNAL_PORT) || 800
 const app = express();
 app.use(cors());
 
+app.get('/healthz', (_req, res) => {
+  res.status(200).json({ ok: true, status: 'up' });
+});
+
 // Proxy reverso HTTP para o simulador Showdown interno (SockJS /info, /xhr, etc.)
 app.use('/showdown', (req, res) => {
   const targetPath = req.originalUrl || `/showdown${req.url || ''}`;
@@ -2632,6 +2636,8 @@ function ensureShowdownServerConfig() {
           'exports.noguestsecurity = true;',
           'exports.nothrottle = true;',
           'exports.allowrequestingties = true;',
+          'exports.workers = 1;',
+          'exports.nofswatcher = true;',
           '',
         ].join('\n');
         fs.appendFileSync(cfgFile, extra, 'utf-8');
@@ -2665,14 +2671,19 @@ async function ensureShowdownServerRunning() {
   }
 
   console.log(`[ShowdownSim] Iniciando simulador Pokémon Showdown na porta interna ${SHOWDOWN_INTERNAL_PORT}...`);
-  showdownChildProcess = spawn(process.execPath, [entryScript], {
-    cwd: SHOWDOWN_SERVER_ROOT,
-    env: {
-      ...process.env,
-      PORT: String(SHOWDOWN_INTERNAL_PORT),
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  showdownChildProcess = spawn(
+    process.execPath,
+    ['--max-old-space-size=256', entryScript],
+    {
+      cwd: SHOWDOWN_SERVER_ROOT,
+      env: {
+        ...process.env,
+        PORT: String(SHOWDOWN_INTERNAL_PORT),
+        NODE_OPTIONS: '--max-old-space-size=256',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
+  );
 
   showdownChildProcess.stdout?.on('data', (chunk) => {
     const text = chunk.toString().trim();
@@ -2862,27 +2873,40 @@ function attachShowdownWebSocketTunnel(httpServer) {
 }
 
 async function startServer() {
+  const httpServer = http.createServer(app);
+  attachShowdownWebSocketTunnel(httpServer);
+
+  await new Promise((resolve) => {
+    httpServer.listen(PORT, '0.0.0.0', () => {
+      console.log(`[1/3] Porta HTTP ${PORT} aberta para o Render.`);
+      resolve();
+    });
+  });
+
   if (pool) {
-    await initPostgresDatabase();
+    try {
+      await initPostgresDatabase();
+      console.log('[2/3] Banco PostgreSQL inicializado com sucesso.');
+    } catch (pgErr) {
+      console.error('[2/3] Falha ao conectar no PostgreSQL (usando fallback local db.json):', pgErr.message);
+      pool = null;
+      ensureDataDir();
+      loadLocalDatabase();
+    }
   } else {
     ensureDataDir();
     loadLocalDatabase();
+    console.log('[2/3] Banco local JSON carregado.');
   }
 
   ensureShowdownClientBuilt();
   await ensureShowdownServerRunning();
   showdownBridge.connect();
 
-  const httpServer = http.createServer(app);
-  attachShowdownWebSocketTunnel(httpServer);
-
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log('[3/3] Servidor GLS iniciado com sucesso!');
-    console.log(`\n  >>> Acesse: http://localhost:${PORT} <<<\n`);
-  });
+  console.log('[3/3] Servidor GLS iniciado com sucesso!');
+  console.log(`\n  >>> Acesse: http://localhost:${PORT} <<<\n`);
 }
 
 startServer().catch((err) => {
-  console.error('Falha crítica ao iniciar o servidor:', err);
-  process.exit(1);
+  console.error('Erro na rotina de inicialização:', err);
 });
