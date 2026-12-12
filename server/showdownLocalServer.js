@@ -58,6 +58,64 @@ export function normalizeShowdownFormat(rawFormat) {
   }
 }
 
+export function validateCustomShowdownRules(rawBaseFormat, rawCustomRules) {
+  const baseCandidate = toID(String(rawBaseFormat || ''));
+  const baseFmt = baseCandidate ? Dex.formats.get(baseCandidate) : null;
+  const baseId =
+    baseFmt && baseFmt.exists
+      ? baseFmt.id
+      : baseCandidate.includes('double')
+      ? 'gen9doublescustomgame'
+      : 'gen9customgame';
+
+  const rawList = Array.isArray(rawCustomRules)
+    ? rawCustomRules
+    : typeof rawCustomRules === 'string'
+    ? rawCustomRules.split(/[,\n]/)
+    : [];
+
+  const seen = new Set();
+  const cleanedRules = [];
+  for (const item of rawList) {
+    const trimmed = String(item || '').trim();
+    if (!trimmed) continue;
+    if (trimmed.length > 80 || /[@|;\r\n]/.test(trimmed)) {
+      return {
+        ok: false,
+        error: `Regra customizada inválida: "${trimmed.slice(0, 40)}". Evite caracteres especiais.`,
+      };
+    }
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleanedRules.push(trimmed);
+    if (cleanedRules.length > 30) {
+      return {
+        ok: false,
+        error: 'Limite máximo de 30 regras customizadas excedido.',
+      };
+    }
+  }
+
+  if (cleanedRules.length === 0) {
+    return { ok: true, fullFormat: baseId, rules: [] };
+  }
+
+  try {
+    for (const rule of cleanedRules) {
+      Dex.formats.validateRule(rule, baseFmt || undefined);
+    }
+    const fullFormat = `${baseId}@@@${cleanedRules.join(',')}`;
+    Dex.formats.getRuleTable(Dex.formats.get(fullFormat));
+    return { ok: true, fullFormat, rules: cleanedRules };
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Regra customizada inválida no Showdown (${err instanceof Error ? err.message : 'erro desconhecido'}).`,
+    };
+  }
+}
+
 export function translateValidationProblemsToPt(problems) {
   if (!Array.isArray(problems) || problems.length === 0) return [];
   const translated = [];

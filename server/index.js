@@ -16,8 +16,9 @@ import {
   mergeTournamentVotes,
   proposePokemonVote,
 } from './tournamentPokemonVotes.js';
-import { ShowdownBridge } from './showdownBridge.js';
+import { propagateTopCutBracket, ShowdownBridge } from './showdownBridge.js';
 import { createShowdownLocalServer } from './showdownLocalServer.js';
+import { kickTournamentParticipant } from './tournamentKick.js';
 
 const { Pool } = pg;
 
@@ -2197,6 +2198,41 @@ app.post('/api/tournaments/:id/auction-lineup', async (req, res) => {
   }
 });
 
+app.post('/api/tournaments/:id/kick', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Entre na sua conta para gerenciar participantes.' });
+    }
+    const { targetUserId } = req.body ?? {};
+    if (typeof targetUserId !== 'string' || !targetUserId.trim()) {
+      return res.status(400).json({ ok: false, error: 'Participante inválido.' });
+    }
+
+    const result = await updateTournamentAtomically(req.params.id, (tournament) =>
+      kickTournamentParticipant(tournament, callerId, targetUserId.trim(), {
+        propagateTopCutBracket,
+      })
+    );
+
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({
+        ok: false,
+        error: result.error ?? 'Não foi possível expulsar o participante.',
+      });
+    }
+
+    return res.json({
+      ok: true,
+      mode: result.mode,
+      tournament: toPublicTournament(result.tournament, callerId),
+    });
+  } catch (err) {
+    console.error('Erro em POST /api/tournaments/:id/kick:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao expulsar participante.' });
+  }
+});
+
 app.put('/api/tournaments/:id', async (req, res) => {
   tournamentReadCache.delete(req.params.id);
   try {
@@ -2610,7 +2646,15 @@ app.post('/api/friendly-battles/invite', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Faça login para convidar para uma batalha.' });
     }
 
-    const { targetUserId, targetUsername, battleFormat, generation, teamSnapshot } = req.body ?? {};
+    const {
+      targetUserId,
+      targetUsername,
+      battleFormat,
+      generation,
+      customRules,
+      regulationSnapshot,
+      teamSnapshot,
+    } = req.body ?? {};
     const trimmedTargetName = typeof targetUsername === 'string' ? targetUsername.trim() : '';
     const trimmedTargetId = typeof targetUserId === 'string' ? targetUserId.trim() : '';
 
@@ -2635,13 +2679,16 @@ app.post('/api/friendly-battles/invite', async (req, res) => {
     }
 
     const safeFormat = battleFormat === 'singles' ? 'singles' : 'doubles';
-    const safeGen = Number.isInteger(Number(generation)) ? Number(generation) : 9;
+    const parsedGen = Number(generation);
+    const safeGen = Number.isInteger(parsedGen) && parsedGen >= 1 && parsedGen <= 9 ? parsedGen : 9;
 
     const session = showdownBridge.createFriendlyBattle({
       challenger: { id: challenger.id, username: challenger.username },
       target: { id: target.id, username: target.username },
       battleFormat: safeFormat,
       generation: safeGen,
+      customRules,
+      regulationSnapshot: regulationSnapshot ?? null,
       teamSnapshot,
     });
 

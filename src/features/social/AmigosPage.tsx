@@ -403,10 +403,10 @@ export const AmigosPage: React.FC = () => {
         <button
           type="button"
           onClick={() => openFriendlyInviteModal()}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-bold text-white shadow-md shadow-indigo-600/20 transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 border border-indigo-400/50 text-sm font-extrabold text-white shadow-lg shadow-indigo-600/30 transition-all shrink-0"
         >
           <Swords className="w-4 h-4" />
-          <span>Convidar para Amistoso</span>
+          <span>Batalha Amistosa</span>
         </button>
       </div>
 
@@ -464,8 +464,12 @@ export const AmigosPage: React.FC = () => {
                         ? `${opponentName} te desafiou`
                         : `Amistoso contra ${opponentName}`}
                     </div>
-                    <div className="text-[11px] text-slate-400">
-                      {formatFriendlyBattleLabel(inv.battleFormat)} •{' '}
+                    <div className="text-[11px] text-slate-400 truncate">
+                      {formatFriendlyBattleLabel(inv.battleFormat, {
+                        regulationName: inv.regulationName,
+                        customRules: inv.customRules,
+                      })}{' '}
+                      •{' '}
                       {inv.status === 'pending'
                         ? isIncomingPending
                           ? 'Aguardando sua resposta'

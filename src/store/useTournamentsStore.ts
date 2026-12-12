@@ -201,6 +201,7 @@ interface TournamentsState {
   joinTournamentWithTeam: (inviteCode: string, team: CompetitiveTeam) => ActionResult;
   submitParticipantTeam: (tournamentId: string, team: CompetitiveTeam) => ActionResult;
   leaveTournament: (tournamentId: string) => void;
+  kickParticipant: (tournamentId: string, targetUserId: string) => Promise<ActionResult & { mode?: string }>;
   startSwissPhase: (
     tournamentId: string,
     options?: { dropPendingParticipants?: boolean }
@@ -821,6 +822,54 @@ export const useTournamentsStore = create<TournamentsState>()(
         }));
         const latest = get().tournaments.find((t) => t.id === tournamentId);
         if (latest) queueTournamentUpsert(latest);
+      },
+
+      kickParticipant: async (tournamentId, targetUserId) => {
+        const session = useAuthStore.getState().session;
+        if (!session) {
+          return { ok: false, error: 'Entre na sua conta para gerenciar participantes.' };
+        }
+        if (get().pendingTournamentIds.includes(tournamentId)) {
+          await syncQueuedTournament(tournamentId);
+        }
+        try {
+          const token = session.token;
+          const response = await fetch(
+            `/api/tournaments/${encodeURIComponent(tournamentId)}/kick`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
+              body: JSON.stringify({ targetUserId }),
+            }
+          );
+          const data = (await response.json()) as {
+            ok?: boolean;
+            error?: string;
+            mode?: string;
+            tournament?: Tournament;
+          };
+          if (!response.ok || !data.ok || !data.tournament) {
+            return {
+              ok: false,
+              error: data.error ?? 'Não foi possível expulsar o participante.',
+            };
+          }
+          const updatedTournament = data.tournament;
+          set((state) => ({
+            tournaments: state.tournaments.map((item) =>
+              item.id === tournamentId ? updatedTournament : item
+            ),
+          }));
+          return { ok: true, tournamentId, mode: data.mode };
+        } catch {
+          return {
+            ok: false,
+            error: 'Não foi possível expulsar o participante. Verifique a conexão e tente novamente.',
+          };
+        }
       },
 
       startSwissPhase: (tournamentId, options) => {

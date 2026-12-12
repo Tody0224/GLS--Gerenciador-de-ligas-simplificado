@@ -1,8 +1,13 @@
 import { create } from 'zustand';
+import {
+  formatFriendlyBattleSummaryLabel,
+  FriendlyBattleFormat,
+  FriendlyRegulationLike,
+} from '../domain/friendlyBattleRules';
 import { CompetitiveTeam } from '../domain/models/team';
 import { useAuthStore } from './useAuthStore';
 
-export type FriendlyBattleFormat = 'doubles' | 'singles';
+export type { FriendlyBattleFormat, FriendlyRegulationLike };
 
 export interface FriendlyBattleInvite {
   id: string;
@@ -10,6 +15,9 @@ export interface FriendlyBattleInvite {
   battleFormat: FriendlyBattleFormat;
   generation: number;
   format: string;
+  customRules: string[];
+  regulation: FriendlyRegulationLike | null;
+  regulationName: string | null;
   challengerId: string;
   challengerUsername: string;
   targetId: string;
@@ -58,6 +66,9 @@ interface FriendlyBattlesState {
     targetUserId?: string;
     targetUsername?: string;
     battleFormat: FriendlyBattleFormat;
+    generation?: number;
+    customRules?: string[];
+    regulationSnapshot?: FriendlyRegulationLike | null;
     teamSnapshot: CompetitiveTeam;
   }) => Promise<ActionResult>;
   acceptFriendlyInvite: (params: {
@@ -80,8 +91,15 @@ function getAuthHeaders(): { token: string | null; headers: Record<string, strin
   return { token, headers };
 }
 
-export function formatFriendlyBattleLabel(battleFormat: FriendlyBattleFormat): string {
-  return battleFormat === 'singles' ? 'Singles Custom' : 'Doubles Custom';
+export function formatFriendlyBattleLabel(
+  battleFormat: FriendlyBattleFormat,
+  options?: { regulationName?: string | null; customRules?: string[] | null }
+): string {
+  return formatFriendlyBattleSummaryLabel({
+    battleFormat,
+    regulationName: options?.regulationName ?? null,
+    customRules: options?.customRules ?? null,
+  });
 }
 
 export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) => ({
@@ -152,7 +170,15 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
     }
   },
 
-  sendFriendlyInvite: async ({ targetUserId, targetUsername, battleFormat, teamSnapshot }) => {
+  sendFriendlyInvite: async ({
+    targetUserId,
+    targetUsername,
+    battleFormat,
+    generation = 9,
+    customRules,
+    regulationSnapshot = null,
+    teamSnapshot,
+  }) => {
     const { token, headers } = getAuthHeaders();
     if (!token) {
       return {
@@ -169,7 +195,9 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
           targetUserId: targetUserId?.trim() || undefined,
           targetUsername: targetUsername?.trim() || undefined,
           battleFormat,
-          generation: 9,
+          generation,
+          customRules,
+          regulationSnapshot,
           teamSnapshot,
         }),
       });
@@ -194,7 +222,10 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
           battleUrl: data.battleUrl,
           playerAName: data.invite.challengerUsername,
           playerBName: data.invite.targetUsername,
-          formatLabel: formatFriendlyBattleLabel(data.invite.battleFormat),
+          formatLabel: formatFriendlyBattleLabel(data.invite.battleFormat, {
+            regulationName: data.invite.regulationName,
+            customRules: data.invite.customRules,
+          }),
         },
       });
       void get().syncFriendlyBattles();
@@ -239,7 +270,10 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
           battleUrl: data.battleUrl,
           playerAName: data.invite.challengerUsername,
           playerBName: data.invite.targetUsername,
-          formatLabel: formatFriendlyBattleLabel(data.invite.battleFormat),
+          formatLabel: formatFriendlyBattleLabel(data.invite.battleFormat, {
+            regulationName: data.invite.regulationName,
+            customRules: data.invite.customRules,
+          }),
         },
       });
       void get().syncFriendlyBattles();
@@ -284,7 +318,10 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
           battleUrl: data.battleUrl,
           playerAName: data.invite.challengerUsername,
           playerBName: data.invite.targetUsername,
-          formatLabel: formatFriendlyBattleLabel(data.invite.battleFormat),
+          formatLabel: formatFriendlyBattleLabel(data.invite.battleFormat, {
+            regulationName: data.invite.regulationName,
+            customRules: data.invite.customRules,
+          }),
         },
       });
       void get().syncFriendlyBattles();

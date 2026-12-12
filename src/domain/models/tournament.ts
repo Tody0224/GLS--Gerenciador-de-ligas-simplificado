@@ -115,6 +115,8 @@ export interface TournamentParticipant {
   gamesLost: number;
   opponentIds: string[];
   hadBye: boolean;
+  isKicked?: boolean;
+  kickedAt?: string;
 }
 
 export function hasParticipantSubmittedTeam(participant: TournamentParticipant): boolean {

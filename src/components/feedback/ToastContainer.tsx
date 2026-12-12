@@ -47,7 +47,7 @@ export const ToastContainer: React.FC = () => {
     <div
       aria-live="polite"
       aria-label="Notificações do sistema"
-      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
+      className="fixed top-20 right-4 z-50 flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
     >
       {toasts.map((toast) => {
         const style = VARIANT_STYLES[toast.variant];

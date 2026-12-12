@@ -215,7 +215,9 @@ export function computeSwissStandings(
     }
   }
 
-  const rows: SwissStandingRow[] = updatedParticipants.map((p) => {
+  const rows: SwissStandingRow[] = updatedParticipants
+    .filter((p) => !p.isKicked)
+    .map((p) => {
     const totalMatches = p.wins + p.losses + p.ties;
     const rawMw = totalMatches === 0 ? 0 : p.matchPoints / (totalMatches * 3);
 
@@ -309,11 +311,12 @@ export function generateSwissRoundPairings(
   seriesFormat: SeriesFormat
 ): TournamentMatch[] {
   const refreshedParticipants = recalculateParticipantsSwissStats(participants, existingMatches);
+  const activeRefreshed = refreshedParticipants.filter((p) => !p.isKicked);
   const byeWinGames = seriesFormat === 'MD3' ? 2 : 1;
 
   let orderedPool: TournamentParticipant[];
   if (roundNumber === 1) {
-    orderedPool = shuffleArray(refreshedParticipants);
+    orderedPool = shuffleArray(activeRefreshed);
   } else {
     orderedPool = computeSwissStandings(refreshedParticipants, existingMatches).map(
       (r) => r.participant

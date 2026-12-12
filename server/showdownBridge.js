@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {
   packPokePaste,
+  validateCustomShowdownRules,
   validateTeamAgainstFormat,
 } from './showdownLocalServer.js';
 
@@ -10,8 +11,9 @@ const BRIDGE_SECRET =
 const READY_HEARTBEAT_TTL_MS = 25000;
 const FRIENDLY_INVITE_TTL_MS = 30 * 60 * 1000;
 
-const DEFAULT_DOUBLES_CUSTOM_RULES =
+export const DEFAULT_DOUBLES_CUSTOM_RULES =
   'Species Clause,Nickname Clause,Endless Battle Clause,HP Percentage Mod,Item Clause = 1,Adjust Level = 50,Picked Team Size = 4,Terastal Clause';
+export const DEFAULT_DOUBLES_CUSTOM_RULES_LIST = DEFAULT_DOUBLES_CUSTOM_RULES.split(',');
 
 const STAT_KEY_TO_SHOWDOWN = {
   hp: 'HP',
@@ -172,7 +174,7 @@ function serializeTeamSnapshotToPokePaste(teamSnapshot) {
   return blocks.join('\n\n');
 }
 
-function propagateTopCutBracket(allMatches, matchId, scoreA, scoreB, winnerId) {
+export function propagateTopCutBracket(allMatches, matchId, scoreA, scoreB, winnerId) {
   const nextMatches = allMatches.map((m) => ({ ...m }));
   const target = nextMatches.find((m) => m.id === matchId);
   if (!target) {
@@ -817,11 +819,78 @@ export class ShowdownBridge {
   // BATALHAS AMISTOSAS (ENTRE AMIGOS OU POR NICK)
   // ==========================================
 
-  buildFriendlyFormatString(battleFormat = 'doubles', generation = 9) {
-    const safeGen = Number.isInteger(generation) && generation >= 1 && generation <= 9 ? generation : 9;
-    return battleFormat === 'singles'
-      ? `gen${safeGen}customgame`
-      : `gen${safeGen}doublescustomgame@@@${DEFAULT_DOUBLES_CUSTOM_RULES}`;
+  sanitizeRegulationSnapshot(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 120) : '';
+    if (!name) return null;
+    const generation =
+      Number.isInteger(Number(raw.generation)) &&
+      Number(raw.generation) >= 1 &&
+      Number(raw.generation) <= 9
+        ? Number(raw.generation)
+        : 9;
+    const battleFormat = raw.battleFormat === 'singles' ? 'singles' : 'doubles';
+    const ruleType = raw.ruleType === 'only_selected' ? 'only_selected' : 'allow_all_except_banned';
+    const allowedPokemonIds = Array.isArray(raw.allowedPokemonIds)
+      ? raw.allowedPokemonIds
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0)
+          .slice(0, 1500)
+      : [];
+    const bannedPokemonIds = Array.isArray(raw.bannedPokemonIds)
+      ? raw.bannedPokemonIds
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0)
+          .slice(0, 1500)
+      : [];
+
+    return {
+      id: typeof raw.id === 'string' ? raw.id.slice(0, 100) : 'friendly-reg',
+      name,
+      generation,
+      versionGroup:
+        typeof raw.versionGroup === 'string' && raw.versionGroup.trim()
+          ? raw.versionGroup.trim().slice(0, 60)
+          : 'scarlet-violet',
+      battleFormat,
+      ruleType,
+      allowedPokemonIds: [...new Set(allowedPokemonIds)],
+      bannedPokemonIds: [...new Set(bannedPokemonIds)],
+    };
+  }
+
+  buildFriendlyFormatConfig(battleFormat = 'doubles', generation = 9, customRules = undefined) {
+    const safeFormat = battleFormat === 'singles' ? 'singles' : 'doubles';
+    const safeGen =
+      Number.isInteger(Number(generation)) && Number(generation) >= 1 && Number(generation) <= 9
+        ? Number(generation)
+        : 9;
+    const baseFormat =
+      safeFormat === 'singles' ? `gen${safeGen}customgame` : `gen${safeGen}doublescustomgame`;
+
+    const hasExplicitRules =
+      customRules !== undefined && customRules !== null;
+    const rawRules = hasExplicitRules
+      ? customRules
+      : safeFormat === 'doubles'
+      ? DEFAULT_DOUBLES_CUSTOM_RULES_LIST
+      : [];
+
+    const validated = validateCustomShowdownRules(baseFormat, rawRules);
+    if (!validated.ok) {
+      throw new Error(validated.error || 'Regras customizadas inválidas.');
+    }
+
+    return {
+      battleFormat: safeFormat,
+      generation: safeGen,
+      format: validated.fullFormat,
+      customRules: validated.rules,
+    };
+  }
+
+  buildFriendlyFormatString(battleFormat = 'doubles', generation = 9, customRules = undefined) {
+    return this.buildFriendlyFormatConfig(battleFormat, generation, customRules).format;
   }
 
   serializeFriendlyBattleSummary(fb) {
@@ -835,6 +904,9 @@ export class ShowdownBridge {
       battleFormat: fb.battleFormat,
       generation: fb.generation,
       format: fb.format,
+      customRules: Array.isArray(fb.customRules) ? fb.customRules : [],
+      regulation: fb.regulationSnapshot || null,
+      regulationName: fb.regulationSnapshot?.name || null,
       challengerId: fb.playerA.userId,
       challengerUsername: fb.playerA.displayName,
       targetId: fb.playerB.userId,
@@ -884,7 +956,7 @@ export class ShowdownBridge {
     return { token, ...summary };
   }
 
-  validateFriendlyTeam(teamSnapshot, format) {
+  validateFriendlyTeam(teamSnapshot, format, regulationSnapshot = null) {
     if (!teamSnapshot || !Array.isArray(teamSnapshot.members)) {
       throw new Error('Selecione uma equipe válida antes de batalhar.');
     }
@@ -892,6 +964,26 @@ export class ShowdownBridge {
     if (activeMembers.length === 0) {
       throw new Error('A equipe selecionada está vazia.');
     }
+    if (teamSnapshot.members.length > 6) {
+      throw new Error('A equipe ultrapassa o limite máximo de 6 Pokémon.');
+    }
+
+    if (regulationSnapshot) {
+      for (const member of activeMembers) {
+        const pid = Number(member.pokemonId);
+        const allowed =
+          regulationSnapshot.ruleType === 'only_selected'
+            ? regulationSnapshot.allowedPokemonIds.includes(pid)
+            : !regulationSnapshot.bannedPokemonIds.includes(pid);
+        if (!allowed) {
+          const speciesLabel = String(member.speciesName || `#${pid}`).replace(/-/g, ' ');
+          throw new Error(
+            `${speciesLabel} não é permitido na regulação "${regulationSnapshot.name}".`
+          );
+        }
+      }
+    }
+
     const pokePasteText = serializeTeamSnapshotToPokePaste(teamSnapshot);
     if (!pokePasteText.trim()) {
       throw new Error('Não foi possível preparar os Pokémon da equipe selecionada.');
@@ -904,7 +996,15 @@ export class ShowdownBridge {
     return { pokePasteText, packedTeam };
   }
 
-  createFriendlyBattle({ challenger, target, battleFormat = 'doubles', generation = 9, teamSnapshot }) {
+  createFriendlyBattle({
+    challenger,
+    target,
+    battleFormat = 'doubles',
+    generation = 9,
+    customRules = undefined,
+    regulationSnapshot = null,
+    teamSnapshot,
+  }) {
     this.cleanupFriendlyBattles();
     if (!challenger?.id || !target?.id) {
       throw new Error('Treinadores inválidos para a batalha amistosa.');
@@ -913,9 +1013,18 @@ export class ShowdownBridge {
       throw new Error('Você não pode convidar a si mesmo para uma batalha amistosa.');
     }
 
-    const safeFormat = battleFormat === 'singles' ? 'singles' : 'doubles';
-    const format = this.buildFriendlyFormatString(safeFormat, generation);
-    const { pokePasteText, packedTeam } = this.validateFriendlyTeam(teamSnapshot, format);
+    const sanitizedRegulation = this.sanitizeRegulationSnapshot(regulationSnapshot);
+    const effectiveGen =
+      Number.isInteger(Number(generation)) && Number(generation) >= 1 && Number(generation) <= 9
+        ? Number(generation)
+        : sanitizedRegulation?.generation ?? 9;
+
+    const formatConfig = this.buildFriendlyFormatConfig(battleFormat, effectiveGen, customRules);
+    const { pokePasteText, packedTeam } = this.validateFriendlyTeam(
+      teamSnapshot,
+      formatConfig.format,
+      sanitizedRegulation
+    );
 
     // Cancela convites pendentes antigos idênticos do mesmo desafiante para o mesmo oponente
     for (const existing of this.friendlyBattles.values()) {
@@ -937,9 +1046,11 @@ export class ShowdownBridge {
     const fb = {
       id: inviteId,
       status: 'pending',
-      battleFormat: safeFormat,
-      generation: Number.isInteger(generation) && generation >= 1 && generation <= 9 ? generation : 9,
-      format,
+      battleFormat: formatConfig.battleFormat,
+      generation: formatConfig.generation,
+      format: formatConfig.format,
+      customRules: formatConfig.customRules,
+      regulationSnapshot: sanitizedRegulation,
       playerA: {
         userId: challenger.id,
         displayName: challenger.username,
@@ -987,7 +1098,11 @@ export class ShowdownBridge {
       throw new Error('Este convite de batalha não está mais disponível.');
     }
 
-    const { pokePasteText, packedTeam } = this.validateFriendlyTeam(teamSnapshot, fb.format);
+    const { pokePasteText, packedTeam } = this.validateFriendlyTeam(
+      teamSnapshot,
+      fb.format,
+      fb.regulationSnapshot
+    );
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
 
@@ -1022,7 +1137,11 @@ export class ShowdownBridge {
     const slot = isPlayerA ? fb.playerA : fb.playerB;
 
     if (!slot.packedTeam && teamSnapshot) {
-      const { pokePasteText, packedTeam } = this.validateFriendlyTeam(teamSnapshot, fb.format);
+      const { pokePasteText, packedTeam } = this.validateFriendlyTeam(
+        teamSnapshot,
+        fb.format,
+        fb.regulationSnapshot
+      );
       slot.pokePasteText = pokePasteText;
       slot.packedTeam = packedTeam;
     }

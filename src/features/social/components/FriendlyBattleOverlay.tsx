@@ -10,10 +10,16 @@ import {
   Play,
   X,
   Users,
+  ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { useTeamsStore } from '../../../store/useTeamsStore';
 import { useSocialStore } from '../../../store/useSocialStore';
+import {
+  validateTeamForFriendlyCustomRules,
+  validateTeamForFriendlyRegulation,
+} from '../../../domain/friendlyBattleRules';
 import {
   formatFriendlyBattleLabel,
   useFriendlyBattlesStore,
@@ -78,6 +84,11 @@ export const FriendlyBattleOverlay: React.FC = () => {
     }
   }, [availableTeams, selectedTeamId]);
 
+  const selectedAcceptTeam = useMemo(
+    () => availableTeams.find((t) => t.id === selectedTeamId) ?? null,
+    [availableTeams, selectedTeamId]
+  );
+
   const incomingInvites = useMemo(() => {
     if (!currentUserId) return [];
     return invites.filter(
@@ -132,7 +143,7 @@ export const FriendlyBattleOverlay: React.FC = () => {
   };
 
   const handleAcceptIncoming = async (inviteId: string) => {
-    const team = availableTeams.find((t) => t.id === selectedTeamId);
+    const team = selectedAcceptTeam;
     if (!team) {
       setErrorByInviteId((prev) => ({
         ...prev,
@@ -188,61 +199,77 @@ export const FriendlyBattleOverlay: React.FC = () => {
 
   return (
     <>
-      {/* Aba retrátil no canto inferior direito (estilo chat do Facebook) */}
+      {/* Aba retrátil destacada no canto inferior direito */}
       {!activeArena && (
-        <div className="fixed bottom-[4.4rem] right-3 sm:bottom-0 sm:right-4 z-40 flex flex-col items-end">
+        <div className="fixed bottom-[4.6rem] right-3 sm:bottom-0 sm:right-4 z-40 flex flex-col items-end">
           <div
-            className={`overflow-hidden bg-slate-900 border border-slate-700/90 shadow-2xl shadow-black/60 transition-all ${
+            className={`overflow-hidden bg-slate-900 border-2 border-indigo-400/70 shadow-2xl shadow-indigo-950/80 transition-all ${
               isDockOpen
-                ? 'w-[calc(100vw-1.5rem)] sm:w-80 rounded-2xl sm:rounded-b-none sm:border-b-0'
-                : 'w-auto sm:w-60 rounded-xl sm:rounded-b-none sm:border-b-0'
+                ? 'w-[calc(100vw-1.5rem)] sm:w-[400px] rounded-2xl sm:rounded-b-none sm:border-b-0'
+                : 'w-auto min-w-[240px] sm:w-80 rounded-2xl sm:rounded-b-none sm:border-b-0'
             }`}
           >
-            {/* Barra superior da aba (sempre visível para abrir/recolher) */}
+            {/* Barra superior destacada (sempre visível para abrir/recolher) */}
             <button
               type="button"
               onClick={() => setIsDockOpen((prev) => !prev)}
               aria-expanded={isDockOpen}
-              className="w-full h-11 px-3.5 bg-[#0B1120] hover:bg-slate-800/90 flex items-center justify-between gap-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400"
+              className="w-full h-14 px-4 bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 flex items-center justify-between gap-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="relative flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-600/25 border border-indigo-500/40 shrink-0">
-                  <Swords className="w-3.5 h-3.5 text-indigo-300" />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-white/15 border border-white/25 shrink-0 shadow-inner">
+                  <Swords className="w-5 h-5 text-white" />
                   {incomingCount > 0 && (
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[#0B1120] animate-pulse" />
+                    <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-indigo-600 animate-pulse" />
                   )}
                 </div>
-                <span className="text-xs font-bold text-slate-100 truncate">
-                  Batalhas Amistosas
-                </span>
-                {incomingCount > 0 ? (
-                  <span className="text-[11px] font-bold text-rose-400 tabular-nums">
-                    ({incomingCount})
-                  </span>
-                ) : activeCount > 0 ? (
-                  <span className="text-[11px] font-semibold text-indigo-300 tabular-nums">
-                    ({activeCount})
-                  </span>
-                ) : null}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-extrabold text-white tracking-tight truncate">
+                      Batalha Amistosa
+                    </span>
+                    {incomingCount > 0 ? (
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold tabular-nums">
+                        {incomingCount} novo{incomingCount > 1 ? 's' : ''}
+                      </span>
+                    ) : activeCount > 0 ? (
+                      <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold tabular-nums">
+                        {activeCount}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-[11px] font-medium text-indigo-100/90 truncate">
+                    Desafiar amigo ou por nick
+                  </p>
+                </div>
               </div>
 
               {isDockOpen ? (
-                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                <ChevronDown className="w-5 h-5 text-white/90 shrink-0" />
               ) : (
-                <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+                <ChevronUp className="w-5 h-5 text-white/90 shrink-0" />
               )}
             </button>
 
             {/* Conteúdo retrátil */}
             {isDockOpen && (
-              <div className="border-t border-slate-800 bg-slate-900 max-h-[65vh] sm:max-h-[430px] overflow-y-auto p-3.5 space-y-3.5">
+              <div className="border-t border-indigo-400/30 bg-slate-900 max-h-[68vh] sm:max-h-[470px] overflow-y-auto p-4 space-y-4">
+                <button
+                  type="button"
+                  onClick={() => openInviteModal()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-sm font-extrabold text-white shadow-lg shadow-indigo-600/30 transition-all"
+                >
+                  <Swords className="w-4 h-4" />
+                  <span>Nova Batalha (Regulamento & Regras)</span>
+                </button>
+
                 {/* Desafiar rápido por nick */}
                 <form onSubmit={handleQuickChallengeSubmit} className="space-y-1.5">
                   <label
                     htmlFor="dock-friendly-nick"
                     className="block text-[11px] font-semibold text-slate-300"
                   >
-                    Convidar por nick
+                    Atalho rápido por nick
                   </label>
                   <div className="flex items-center gap-1.5">
                     <input
@@ -255,7 +282,7 @@ export const FriendlyBattleOverlay: React.FC = () => {
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-indigo-600 border border-slate-700 hover:border-indigo-500 text-xs font-bold text-white transition-colors shrink-0"
                     >
                       <Swords className="w-3.5 h-3.5" />
                       <span>Desafiar</span>
@@ -309,31 +336,61 @@ export const FriendlyBattleOverlay: React.FC = () => {
                     <div className="space-y-2">
                       {incomingInvites.map((inv) => {
                         const isBusy = busyInviteId === inv.id;
+                        const localIssues = selectedAcceptTeam
+                          ? [
+                              ...validateTeamForFriendlyRegulation(
+                                selectedAcceptTeam,
+                                inv.regulation
+                              ),
+                              ...validateTeamForFriendlyCustomRules(
+                                selectedAcceptTeam,
+                                inv.customRules
+                              ),
+                            ]
+                          : [];
+
                         return (
                           <div
                             key={inv.id}
-                            className="rounded-xl bg-slate-950 border border-indigo-500/40 p-2.5 space-y-2"
+                            className="rounded-xl bg-slate-950 border border-indigo-500/40 p-3 space-y-2"
                           >
-                            <div className="min-w-0">
+                            <div className="min-w-0 space-y-1">
                               <p className="text-xs font-bold text-white truncate">
                                 {inv.challengerUsername} te desafiou
                               </p>
-                              <p className="text-[11px] text-slate-400">
-                                {formatFriendlyBattleLabel(inv.battleFormat)}
+                              <p className="text-[11px] text-slate-300">
+                                {formatFriendlyBattleLabel(inv.battleFormat, {
+                                  regulationName: inv.regulationName,
+                                  customRules: inv.customRules,
+                                })}
                               </p>
+                              {inv.regulationName && (
+                                <p className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 bg-emerald-950/60 border border-emerald-800/60 px-2 py-0.5 rounded-md mr-1">
+                                  <ShieldCheck className="w-3 h-3 shrink-0" />
+                                  <span>{inv.regulationName}</span>
+                                </p>
+                              )}
+                              {inv.customRules?.length > 0 && (
+                                <p className="text-[10px] text-slate-400 flex items-start gap-1">
+                                  <SlidersHorizontal className="w-3 h-3 shrink-0 mt-0.5 text-indigo-400" />
+                                  <span className="line-clamp-2">
+                                    {inv.customRules.join(', ')}
+                                  </span>
+                                </p>
+                              )}
                             </div>
 
-                            {errorByInviteId[inv.id] && (
+                            {(errorByInviteId[inv.id] || localIssues[0]) && (
                               <div className="rounded-lg bg-rose-950/70 border border-rose-800/70 px-2 py-1.5 text-[11px] text-rose-200 flex items-start gap-1.5">
                                 <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-400" />
-                                <span>{errorByInviteId[inv.id]}</span>
+                                <span>{errorByInviteId[inv.id] || localIssues[0]}</span>
                               </div>
                             )}
 
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                disabled={isBusy || availableTeams.length === 0}
+                                disabled={isBusy || availableTeams.length === 0 || localIssues.length > 0}
                                 onClick={() => void handleAcceptIncoming(inv.id)}
                                 className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white transition-colors"
                               >
@@ -384,8 +441,11 @@ export const FriendlyBattleOverlay: React.FC = () => {
                                 vs {opponentName}
                               </p>
                               <p className="text-[11px] text-slate-400 truncate">
-                                {formatFriendlyBattleLabel(inv.battleFormat)} ·{' '}
-                                {inv.status === 'pending' ? 'Aguardando' : 'Arena pronta'}
+                                {formatFriendlyBattleLabel(inv.battleFormat, {
+                                  regulationName: inv.regulationName,
+                                  customRules: inv.customRules,
+                                })}{' '}
+                                · {inv.status === 'pending' ? 'Aguardando' : 'Arena pronta'}
                               </p>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
@@ -438,7 +498,7 @@ export const FriendlyBattleOverlay: React.FC = () => {
 
                   {friendsList.length === 0 ? (
                     <p className="text-[11px] text-slate-500">
-                      Use o campo acima para desafiar qualquer treinador pelo nick.
+                      Use o botão acima para desafiar qualquer treinador pelo nick.
                     </p>
                   ) : (
                     <div className="space-y-1">
@@ -461,7 +521,7 @@ export const FriendlyBattleOverlay: React.FC = () => {
                                 userId: friend.userId,
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-indigo-600 text-[11px] font-semibold text-slate-200 hover:text-white transition-colors shrink-0"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-indigo-600 text-[11px] font-semibold text-slate-200 hover:text-white transition-colors shrink-0"
                           >
                             <Swords className="w-3 h-3" />
                             <span>Batalhar</span>
