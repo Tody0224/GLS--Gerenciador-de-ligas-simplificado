@@ -266,12 +266,12 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
           </div>
 
           <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 z-10 pointer-events-none" />
             <PokemonTypeFilter
               value={typeFilter}
               onChange={setTypeFilter}
               label="Todos os tipos"
-              className="w-full pl-8 pr-6 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
+              className="w-full pl-8 pr-12 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
             />
           </div>
 

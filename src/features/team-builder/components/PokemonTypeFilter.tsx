@@ -1,11 +1,12 @@
 import React from 'react';
-import { getPokemonTypeLabel, POKEMON_TYPES } from '../../../domain/constants/types';
+import { getPokemonTypeLabel, POKEMON_TYPES, TYPE_COLORS } from '../../../domain/constants/types';
 import { SearchableSelect } from './SearchableSelect';
 
 const typeOptions = POKEMON_TYPES.map((type) => ({
   value: type,
   label: getPokemonTypeLabel(type),
-  aliases: [type],
+  aliases: [type.charAt(0).toUpperCase() + type.slice(1)],
+  badgeClassName: TYPE_COLORS[type],
 }));
 
 interface PokemonTypeFilterProps {
@@ -15,7 +16,12 @@ interface PokemonTypeFilterProps {
   className: string;
 }
 
-export const PokemonTypeFilter: React.FC<PokemonTypeFilterProps> = ({ value, onChange, label, className }) => (
+export const PokemonTypeFilter: React.FC<PokemonTypeFilterProps> = ({
+  value,
+  onChange,
+  label,
+  className,
+}) => (
   <SearchableSelect
     value={value}
     onChange={onChange}

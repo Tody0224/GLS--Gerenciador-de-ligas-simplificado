@@ -897,12 +897,14 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               />
             </div>
 
-            <PokemonTypeFilter
-              value={typeFilter}
-              onChange={setTypeFilter}
-              label="Todos os tipos"
-              className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
-            />
+            <div className="w-full sm:w-44">
+              <PokemonTypeFilter
+                value={typeFilter}
+                onChange={setTypeFilter}
+                label="Todos os tipos"
+                className="w-full pl-3 pr-12 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+            </div>
             <div className="w-full sm:w-56">
               <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Velocidade de batalha" />
             </div>

@@ -18,6 +18,9 @@ import {
   Download,
   ExternalLink,
   Clock,
+  Swords,
+  Play,
+  Loader2,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
@@ -26,6 +29,11 @@ import {
 } from '../../store/useSocialStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
 import { useTournamentsStore } from '../../store/useTournamentsStore';
+import { useTeamsStore } from '../../store/useTeamsStore';
+import {
+  formatFriendlyBattleLabel,
+  useFriendlyBattlesStore,
+} from '../../store/useFriendlyBattlesStore';
 import {
   ChatAttachment,
   FriendContactView,
@@ -87,6 +95,14 @@ export const AmigosPage: React.FC = () => {
 
   const { regulations, addRegulation, setActiveRegulationId } = useRegulationsStore();
   const { tournaments } = useTournamentsStore();
+  const teams = useTeamsStore((s) => s.teams);
+  const {
+    invites: friendlyInvites,
+    openInviteModal: openFriendlyInviteModal,
+    acceptFriendlyInvite,
+    joinFriendlyBattle,
+    declineFriendlyInvite,
+  } = useFriendlyBattlesStore();
 
   const [sidebarTab, setSidebarTab] = useState<'friends' | 'requests'>('friends');
   const [addFriendInput, setAddFriendInput] = useState('');
@@ -95,6 +111,9 @@ export const AmigosPage: React.FC = () => {
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [friendlyFeedback, setFriendlyFeedback] = useState<string | null>(null);
+  const [busyFriendlyId, setBusyFriendlyId] = useState<string | null>(null);
+  const [quickAcceptTeamId, setQuickAcceptTeamId] = useState('');
 
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
   const [mobileShowChat, setMobileShowChat] = useState(false);
@@ -312,6 +331,63 @@ export const AmigosPage: React.FC = () => {
     [tournaments, currentUserId]
   );
 
+  const availableTeams = useMemo(
+    () =>
+      teams
+        .filter((t) => !t.ownerUserId || t.ownerUserId === currentUserId)
+        .filter((t) => t.members.some(Boolean)),
+    [teams, currentUserId]
+  );
+
+  useEffect(() => {
+    if (availableTeams.length > 0 && !availableTeams.some((t) => t.id === quickAcceptTeamId)) {
+      setQuickAcceptTeamId(availableTeams[0].id);
+    }
+  }, [availableTeams, quickAcceptTeamId]);
+
+  const activeFriendlyInvites = useMemo(
+    () =>
+      friendlyInvites.filter(
+        (inv) => inv.status === 'pending' || inv.status === 'ready' || inv.status === 'active'
+      ),
+    [friendlyInvites]
+  );
+
+  const handleAcceptFriendlyFromList = async (inviteId: string) => {
+    const team = availableTeams.find((t) => t.id === quickAcceptTeamId);
+    if (!team) {
+      setFriendlyFeedback('Monte uma equipe no Team Builder antes de aceitar a batalha.');
+      return;
+    }
+    setBusyFriendlyId(inviteId);
+    setFriendlyFeedback(null);
+    const res = await acceptFriendlyInvite({ inviteId, teamSnapshot: team });
+    setBusyFriendlyId(null);
+    if (!res.ok) {
+      setFriendlyFeedback(res.error || 'Não foi possível aceitar o convite.');
+    }
+  };
+
+  const handleJoinFriendlyFromList = async (inviteId: string) => {
+    setBusyFriendlyId(inviteId);
+    setFriendlyFeedback(null);
+    const res = await joinFriendlyBattle({ inviteId });
+    setBusyFriendlyId(null);
+    if (!res.ok) {
+      setFriendlyFeedback(res.error || 'Não foi possível abrir a arena.');
+    }
+  };
+
+  const handleDeclineFriendlyFromList = async (inviteId: string) => {
+    setBusyFriendlyId(inviteId);
+    setFriendlyFeedback(null);
+    const res = await declineFriendlyInvite(inviteId);
+    setBusyFriendlyId(null);
+    if (!res.ok) {
+      setFriendlyFeedback(res.error || 'Não foi possível cancelar o convite.');
+    }
+  };
+
   const totalPendingRequests = incomingRequests.length + outgoingRequests.length;
 
   return (
@@ -320,10 +396,122 @@ export const AmigosPage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-bold text-white">Amigos & Chat</h2>
           <p className="text-sm text-slate-400">
-            Adicione outros treinadores, converse e compartilhe regulações ou convites de campeonato.
+            Adicione treinadores, converse, compartilhe regulações e convide amigos ou qualquer nick para batalhas amistosas.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => openFriendlyInviteModal()}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-bold text-white shadow-md shadow-indigo-600/20 transition-colors shrink-0"
+        >
+          <Swords className="w-4 h-4" />
+          <span>Convidar para Amistoso</span>
+        </button>
       </div>
+
+      {/* Faixa de Batalhas Amistosas Pendentes ou Ativas */}
+      {activeFriendlyInvites.length > 0 && (
+        <div className="shrink-0 rounded-2xl bg-indigo-950/35 border border-indigo-500/40 px-4 py-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-indigo-200">
+              <Swords className="w-4 h-4 text-indigo-400" />
+              <span>Batalhas Amistosas ({activeFriendlyInvites.length})</span>
+            </div>
+
+            {availableTeams.length > 0 &&
+              activeFriendlyInvites.some(
+                (inv) => inv.status === 'pending' && inv.targetId === currentUserId
+              ) && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-slate-300">Equipe p/ aceitar:</span>
+                  <select
+                    value={quickAcceptTeamId}
+                    onChange={(e) => setQuickAcceptTeamId(e.target.value)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                  >
+                    {availableTeams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+          </div>
+
+          {friendlyFeedback && (
+            <div className="px-3 py-1.5 rounded-lg bg-rose-950/70 border border-rose-800/70 text-xs text-rose-200">
+              {friendlyFeedback}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {activeFriendlyInvites.map((inv) => {
+              const isIncomingPending = inv.status === 'pending' && inv.targetId === currentUserId;
+              const opponentName =
+                inv.challengerId === currentUserId ? inv.targetUsername : inv.challengerUsername;
+              const isBusy = busyFriendlyId === inv.id;
+
+              return (
+                <div
+                  key={inv.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs flex-1 min-w-[260px]"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-white truncate">
+                      {isIncomingPending
+                        ? `${opponentName} te desafiou`
+                        : `Amistoso contra ${opponentName}`}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {formatFriendlyBattleLabel(inv.battleFormat)} •{' '}
+                      {inv.status === 'pending'
+                        ? isIncomingPending
+                          ? 'Aguardando sua resposta'
+                          : 'Aguardando oponente aceitar'
+                        : 'Arena pronta'}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isIncomingPending ? (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleAcceptFriendlyFromList(inv.id)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white"
+                      >
+                        {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+                        <span>Aceitar</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleJoinFriendlyFromList(inv.id)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-bold text-white"
+                      >
+                        {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+                        <span>Abrir Arena</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleDeclineFriendlyFromList(inv.id)}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-xs font-semibold text-slate-300 hover:text-rose-200"
+                    >
+                      {isIncomingPending ? 'Recusar' : 'Cancelar'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Container Principal Split-Pane */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-hidden">
@@ -655,8 +843,16 @@ export const AmigosPage: React.FC = () => {
               </div>
               <h3 className="text-lg font-bold text-white">Selecione um amigo para conversar</h3>
               <p className="text-xs text-slate-400 max-w-md">
-                Escolha um treinador na sua lista de amigos ao lado ou envie uma solicitação de amizade para começar a trocar mensagens e compartilhar regras.
+                Escolha um treinador na sua lista de amigos ao lado, envie uma solicitação de amizade ou convide qualquer treinador pelo nick para uma batalha amistosa.
               </p>
+              <button
+                type="button"
+                onClick={() => openFriendlyInviteModal()}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors"
+              >
+                <Swords className="w-4 h-4" />
+                <span>Desafiar Treinador por Nick</span>
+              </button>
             </div>
           ) : (
             <>
@@ -688,6 +884,21 @@ export const AmigosPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openFriendlyInviteModal({
+                        username: activeFriend.friendUsername,
+                        userId: activeFriend.friendUserId,
+                      })
+                    }
+                    title={`Convidar ${activeFriend.friendUsername} para uma batalha amistosa`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors shadow"
+                  >
+                    <Swords className="w-3.5 h-3.5" />
+                    <span>Batalhar</span>
+                  </button>
+
                   {activeConversationMessages.length > 0 && (
                     <button
                       type="button"

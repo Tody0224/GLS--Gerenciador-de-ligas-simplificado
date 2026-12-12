@@ -23,12 +23,15 @@ import {
   Upload,
   Sparkles,
   Calculator,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useTeamsStore } from '../../store/useTeamsStore';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
 import { useTournamentsStore } from '../../store/useTournamentsStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { getVersionLabel } from '../../domain/constants/versionGroups';
+import { getPokemonTypeLabel, POKEMON_TYPES, TYPE_COLORS } from '../../domain/constants/types';
 import { AsyncStateNotice } from '../../components/feedback/AsyncStateNotice';
 import {
   fetchAllAbilitiesIndex,
@@ -94,6 +97,7 @@ export const TeamBuilderPage: React.FC = () => {
   const [activeViewTab, setActiveViewTab] = useState<'builder' | 'speed' | 'synergy' | 'damage'>('builder');
   const [tournamentSubmitError, setTournamentSubmitError] = useState('');
   const [isImportPokePasteOpen, setIsImportPokePasteOpen] = useState(false);
+  const [isTypePickerOpen, setIsTypePickerOpen] = useState(false);
   const [copiedPasteMode, setCopiedPasteMode] = useState<'full' | 'ots' | null>(null);
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
   const catalogSearchRef = useRef<HTMLInputElement | null>(null);
@@ -698,7 +702,7 @@ export const TeamBuilderPage: React.FC = () => {
   const targetSlotIndex = selectedSlot;
 
   return (
-    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto overscroll-y-contain">
+    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto overscroll-y-contain [overflow-anchor:none]">
       {targetTournament && (
         <div className="shrink-0 rounded-xl bg-indigo-950/40 border border-indigo-500/50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-indigo-100">
@@ -1039,7 +1043,7 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
       <div
         ref={catalogSectionRef}
-        className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5"
+        className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5 min-h-[calc(100vh-5.5rem)]"
       >
         <div className="-mx-5 px-5 pt-5 pb-4 rounded-t-2xl bg-slate-900 space-y-5 shadow-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -1053,17 +1057,125 @@ export const TeamBuilderPage: React.FC = () => {
             </p>
           </div>
 
-          {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 self-start">
             <button
               type="button"
-              onClick={clearAllFilters}
-              className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
+              onClick={() => setIsTypePickerOpen((prev) => !prev)}
+              aria-expanded={isTypePickerOpen}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                isTypePickerOpen || primaryType || secondaryType
+                  ? 'bg-indigo-600/20 border-indigo-500/60 text-indigo-200 hover:bg-indigo-600/30'
+                  : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Limpar Todos os Filtros</span>
+              <Filter className="w-3.5 h-3.5" />
+              <span>
+                Escolher Tipos
+                {primaryType || secondaryType
+                  ? ` (${[primaryType, secondaryType].filter(Boolean).length})`
+                  : ''}
+              </span>
+              {isTypePickerOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
             </button>
-          )}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Limpar Todos os Filtros</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Aba retrátil visual para escolher tipos sem digitar */}
+        {isTypePickerOpen && (
+          <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-slate-300">
+                <span className="font-semibold text-white">Seleção rápida de tipos</span>
+                <span className="text-slate-500">·</span>
+                <span className="text-slate-400">
+                  Clique em até 2 tipos para filtrar sem digitar
+                </span>
+              </div>
+              {(primaryType || secondaryType) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrimaryType('');
+                    setSecondaryType('');
+                  }}
+                  className="text-[11px] font-semibold text-indigo-300 hover:text-indigo-200"
+                >
+                  Limpar tipos
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-1.5">
+              {POKEMON_TYPES.map((type) => {
+                const isPrimary = primaryType === type;
+                const isSecondary = secondaryType === type;
+                const isSelected = isPrimary || isSecondary;
+                const labelPt = getPokemonTypeLabel(type);
+                const labelEn = type.charAt(0).toUpperCase() + type.slice(1);
+
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => {
+                      if (isPrimary) {
+                        setPrimaryType(secondaryType);
+                        setSecondaryType('');
+                      } else if (isSecondary) {
+                        setSecondaryType('');
+                      } else if (!primaryType) {
+                        setPrimaryType(type);
+                      } else {
+                        setSecondaryType(type);
+                      }
+                    }}
+                    className={`relative px-2 py-1.5 rounded-lg text-left transition-all border ${
+                      isSelected
+                        ? `${TYPE_COLORS[type]} border-white ring-2 ring-indigo-400/70 shadow-md`
+                        : 'bg-slate-900 border-slate-800 hover:border-slate-600 text-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      {!isSelected && (
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${TYPE_COLORS[type]}`}
+                        />
+                      )}
+                      <span className="text-[11px] font-bold truncate">{labelPt}</span>
+                    </div>
+                    <div
+                      className={`text-[10px] truncate ${
+                        isSelected ? 'opacity-90' : 'text-slate-400'
+                      }`}
+                    >
+                      {labelEn}
+                    </div>
+                    {isSelected && (
+                      <span className="absolute top-1 right-1 text-[9px] font-extrabold leading-none opacity-90">
+                        {isPrimary ? '1' : '2'}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Linha 1 de Filtros: Nome, Tipo 1, Tipo 2, Habilidade, Golpes */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -1080,22 +1192,22 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
 
           <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 z-10 pointer-events-none" />
             <PokemonTypeFilter
               value={primaryType}
               onChange={setPrimaryType}
               label="Tipo 1 (Todos)"
-              className="w-full pl-8 pr-6 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
+              className="w-full pl-8 pr-12 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
             />
           </div>
 
           <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 z-10 pointer-events-none" />
             <PokemonTypeFilter
               value={secondaryType}
               onChange={setSecondaryType}
               label="Tipo 2 (Opcional)"
-              className="w-full pl-8 pr-6 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
+              className="w-full pl-8 pr-12 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
             />
           </div>
 
@@ -1256,6 +1368,7 @@ export const TeamBuilderPage: React.FC = () => {
         )}
         </div>
 
+        <div className="min-h-[52vh]">
         {hasSearchError ? (
           <AsyncStateNotice
             state="error"
@@ -1361,6 +1474,7 @@ export const TeamBuilderPage: React.FC = () => {
             )}
           </div>
         )}
+        </div>
       </div>
         </div>
       )}

@@ -2541,6 +2541,267 @@ app.delete('/api/tournaments/:id', async (req, res) => {
 });
 
 // ==========================================
+// BATALHAS AMISTOSAS (AMIGOS OU POR NICK)
+// ==========================================
+async function lookupRegisteredUser({ userId = '', username = '' }) {
+  const cleanId = typeof userId === 'string' ? userId.trim() : '';
+  const cleanName = typeof username === 'string' ? username.trim().toLowerCase() : '';
+  if (!cleanId && !cleanName) return null;
+
+  if (pool) {
+    if (cleanId) {
+      const { rows } = await pool.query(
+        'SELECT id, username, normalized_username FROM gls_users WHERE id = $1 LIMIT 1',
+        [cleanId]
+      );
+      if (rows[0]) return rows[0];
+    }
+    if (cleanName) {
+      const { rows } = await pool.query(
+        'SELECT id, username, normalized_username FROM gls_users WHERE normalized_username = $1 LIMIT 1',
+        [cleanName]
+      );
+      return rows[0] || null;
+    }
+    return null;
+  }
+
+  const db = loadLocalDatabase();
+  const users = Array.isArray(db.users) ? db.users : [];
+  if (cleanId) {
+    const byId = users.find((u) => u.id === cleanId);
+    if (byId) return byId;
+  }
+  if (cleanName) {
+    return (
+      users.find(
+        (u) => (u.normalizedUsername || String(u.username || '').toLowerCase()) === cleanName
+      ) || null
+    );
+  }
+  return null;
+}
+
+function buildShowdownBattleUrl(token, battleRoomId = null) {
+  const clientBaseUrl = (process.env.SHOWDOWN_CLIENT_URL || '/showdown-client').replace(/\/$/, '');
+  const roomParam = battleRoomId ? `&room=${encodeURIComponent(battleRoomId)}` : '';
+  return `${clientBaseUrl}/index.html?embed=1&token=${encodeURIComponent(token)}${roomParam}`;
+}
+
+app.get('/api/friendly-battles', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Faça login para ver batalhas amistosas.' });
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    const invites = showdownBridge.listFriendlyBattlesForUser(callerId);
+    return res.json({ ok: true, invites });
+  } catch (err) {
+    console.error('Erro em GET /api/friendly-battles:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao listar batalhas amistosas.' });
+  }
+});
+
+app.post('/api/friendly-battles/invite', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Faça login para convidar para uma batalha.' });
+    }
+
+    const { targetUserId, targetUsername, battleFormat, generation, teamSnapshot } = req.body ?? {};
+    const trimmedTargetName = typeof targetUsername === 'string' ? targetUsername.trim() : '';
+    const trimmedTargetId = typeof targetUserId === 'string' ? targetUserId.trim() : '';
+
+    if (!trimmedTargetId && !trimmedTargetName) {
+      return res.status(400).json({ ok: false, error: 'Informe o nick ou selecione um amigo para desafiar.' });
+    }
+
+    const challenger = await lookupRegisteredUser({ userId: callerId });
+    if (!challenger) {
+      return res.status(401).json({ ok: false, error: 'Sua sessão não foi encontrada. Faça login novamente.' });
+    }
+
+    const target = await lookupRegisteredUser({
+      userId: trimmedTargetId,
+      username: trimmedTargetName,
+    });
+    if (!target) {
+      return res.status(404).json({
+        ok: false,
+        error: `Treinador "${trimmedTargetName || trimmedTargetId}" não encontrado. Confira se o nick está correto.`,
+      });
+    }
+
+    const safeFormat = battleFormat === 'singles' ? 'singles' : 'doubles';
+    const safeGen = Number.isInteger(Number(generation)) ? Number(generation) : 9;
+
+    const session = showdownBridge.createFriendlyBattle({
+      challenger: { id: challenger.id, username: challenger.username },
+      target: { id: target.id, username: target.username },
+      battleFormat: safeFormat,
+      generation: safeGen,
+      teamSnapshot,
+    });
+
+    const battleUrl = buildShowdownBattleUrl(session.token, session.battleRoomId);
+    return res.json({ ok: true, battleUrl, invite: session });
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível criar o convite amistoso.',
+    });
+  }
+});
+
+app.post('/api/friendly-battles/:inviteId/accept', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Faça login para aceitar a batalha.' });
+    }
+
+    const { inviteId } = req.params;
+    const { teamSnapshot } = req.body ?? {};
+    const session = showdownBridge.acceptFriendlyBattle({
+      inviteId,
+      userId: callerId,
+      teamSnapshot,
+    });
+
+    const battleUrl = buildShowdownBattleUrl(session.token, session.battleRoomId);
+    return res.json({ ok: true, battleUrl, invite: session });
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível aceitar a batalha amistosa.',
+    });
+  }
+});
+
+app.post('/api/friendly-battles/:inviteId/join', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Faça login para entrar na arena.' });
+    }
+
+    const { inviteId } = req.params;
+    const { teamSnapshot } = req.body ?? {};
+    const session = showdownBridge.joinFriendlyBattle({
+      inviteId,
+      userId: callerId,
+      teamSnapshot: teamSnapshot ?? null,
+    });
+
+    const battleUrl = buildShowdownBattleUrl(session.token, session.battleRoomId);
+    return res.json({ ok: true, battleUrl, invite: session });
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível abrir a arena amistosa.',
+    });
+  }
+});
+
+app.post('/api/friendly-battles/:inviteId/decline', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Faça login para recusar ou cancelar o convite.' });
+    }
+
+    const { inviteId } = req.params;
+    const invite = showdownBridge.declineFriendlyBattle({ inviteId, userId: callerId });
+    return res.json({ ok: true, invite });
+  } catch (err) {
+    return res.status(403).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível recusar o convite.',
+    });
+  }
+});
+
+app.post('/api/friendly-battles/:inviteId/leave', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+
+    showdownBridge.leaveFriendlyBattle({ inviteId: req.params.inviteId, userId: callerId });
+    return res.json({ ok: true });
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Erro ao sair da arena.' });
+  }
+});
+
+app.get('/api/friendly-battles/:inviteId/status', async (req, res) => {
+  try {
+    const { inviteId } = req.params;
+    let viewerId = await accountUser(req);
+
+    if (!viewerId && typeof req.query?.token === 'string') {
+      const payload = showdownBridge.verifySignedToken(req.query.token);
+      if (payload && payload.kind === 'friendly' && payload.inviteId === inviteId && payload.userId) {
+        viewerId = payload.userId;
+      }
+    }
+
+    if (!viewerId) {
+      return res.status(401).json({ ok: false, error: 'Acesso não autorizado a esta batalha.' });
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    const status = showdownBridge.getFriendlyBattleStatus({ inviteId, userId: viewerId });
+    if (!status) {
+      return res.status(404).json({ ok: false, error: 'Batalha amistosa não encontrada.' });
+    }
+
+    return res.json({
+      ok: true,
+      ...status,
+      gameNumber: 1,
+      lastGameWinnerId: status.winnerId,
+      showdownBattleRoomId: status.battleRoomId,
+    });
+  } catch (err) {
+    console.error('Erro em GET /api/friendly-battles/:inviteId/status:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao consultar status da batalha amistosa.' });
+  }
+});
+
+app.post('/api/friendly-battles/:inviteId/room', async (req, res) => {
+  try {
+    const { inviteId } = req.params;
+    const { battleRoomId, token } = req.body ?? {};
+    let viewerId = await accountUser(req);
+
+    if (!viewerId && typeof token === 'string') {
+      const payload = showdownBridge.verifySignedToken(token);
+      if (payload && payload.kind === 'friendly' && payload.inviteId === inviteId && payload.userId) {
+        viewerId = payload.userId;
+      }
+    }
+
+    if (!viewerId) {
+      return res.status(401).json({ ok: false, error: 'Acesso não autorizado.' });
+    }
+
+    if (typeof battleRoomId === 'string' && battleRoomId.startsWith('battle-')) {
+      const updated = showdownBridge.registerFriendlyBattleRoom(inviteId, battleRoomId, viewerId);
+      if (!updated) {
+        return res.status(403).json({ ok: false, error: 'Você não participa desta batalha amistosa.' });
+      }
+    }
+    return res.json({ ok: true });
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Erro ao registrar sala da batalha.' });
+  }
+});
+
+// ==========================================
 // SERVIR CLIENTE WEB DO POKÉMON SHOWDOWN (CONECTADO AO SERVIDOR OFICIAL SMOGON)
 // ==========================================
 const SHOWDOWN_CLIENT_ROOT = path.join(__dirname, '..', 'showdown', 'client-web');

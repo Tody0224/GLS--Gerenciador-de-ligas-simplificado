@@ -575,11 +575,13 @@
 
       if (!bothPlayersReady) {
         try {
-          const res = await fetch(
-            `${apiBase}/api/tournaments/${session.tournamentId}/matches/${session.matchId}/battle/status?userId=${encodeURIComponent(
-              session.userId || ''
-            )}`
-          );
+          const statusBase = session.statusEndpoint
+            ? `${apiBase}${session.statusEndpoint}`
+            : `${apiBase}/api/tournaments/${session.tournamentId}/matches/${session.matchId}/battle/status`;
+          const statusQuery = session.statusEndpoint
+            ? `?token=${encodeURIComponent(token)}`
+            : `?userId=${encodeURIComponent(session.userId || '')}`;
+          const res = await fetch(`${statusBase}${statusQuery}`);
           if (res.ok) {
             const data = await res.json();
             if (data && data.battleRoomId && !battleStarted) {
@@ -732,14 +734,14 @@
 
                 if (!isSpectator && !registeredRooms.has(roomId)) {
                   registeredRooms.add(roomId);
-                  fetch(
-                    `${apiBase}/api/tournaments/${session.tournamentId}/matches/${session.matchId}/battle/room`,
-                    {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ battleRoomId: roomId, gameNumber }),
-                    }
-                  ).catch(() => {});
+                  const roomUrl = session.roomEndpoint
+                    ? `${apiBase}${session.roomEndpoint}`
+                    : `${apiBase}/api/tournaments/${session.tournamentId}/matches/${session.matchId}/battle/room`;
+                  fetch(roomUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ battleRoomId: roomId, gameNumber, token }),
+                  }).catch(() => {});
                 }
               }
               continue;

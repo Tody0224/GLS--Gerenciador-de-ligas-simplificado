@@ -1,0 +1,508 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Swords,
+  ChevronUp,
+  ChevronDown,
+  Loader2,
+  AlertCircle,
+  Check,
+  Play,
+  X,
+  Users,
+} from 'lucide-react';
+import { useAuthStore } from '../../../store/useAuthStore';
+import { useTeamsStore } from '../../../store/useTeamsStore';
+import { useSocialStore } from '../../../store/useSocialStore';
+import {
+  formatFriendlyBattleLabel,
+  useFriendlyBattlesStore,
+} from '../../../store/useFriendlyBattlesStore';
+import { ShowdownBattleModal } from '../../tournaments/components/ShowdownBattleModal';
+import { FriendlyBattleInviteModal } from './FriendlyBattleInviteModal';
+
+export const FriendlyBattleOverlay: React.FC = () => {
+  const session = useAuthStore((s) => s.session);
+  const teams = useTeamsStore((s) => s.teams);
+  const friendships = useSocialStore((s) => s.friendships);
+  const {
+    invites,
+    activeArena,
+    syncFriendlyBattles,
+    openInviteModal,
+    acceptFriendlyInvite,
+    joinFriendlyBattle,
+    declineFriendlyInvite,
+    closeArena,
+    resetForLogout,
+  } = useFriendlyBattlesStore();
+
+  const [isDockOpen, setIsDockOpen] = useState(false);
+  const [quickNick, setQuickNick] = useState('');
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [busyInviteId, setBusyInviteId] = useState<string | null>(null);
+  const [errorByInviteId, setErrorByInviteId] = useState<Record<string, string>>({});
+
+  const seenIncomingIdsRef = useRef<Set<string>>(new Set());
+
+  const currentUserId = session?.userId ?? '';
+  const authToken = session?.token;
+
+  useEffect(() => {
+    if (!currentUserId || !authToken) {
+      resetForLogout();
+      seenIncomingIdsRef.current.clear();
+      setIsDockOpen(false);
+      return;
+    }
+
+    void syncFriendlyBattles();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncFriendlyBattles();
+      }
+    }, 5000);
+
+    return () => window.clearInterval(interval);
+  }, [currentUserId, authToken, syncFriendlyBattles, resetForLogout]);
+
+  const availableTeams = useMemo(() => {
+    return teams
+      .filter((t) => !t.ownerUserId || t.ownerUserId === currentUserId)
+      .filter((t) => t.members.some(Boolean));
+  }, [teams, currentUserId]);
+
+  useEffect(() => {
+    if (availableTeams.length > 0 && !availableTeams.some((t) => t.id === selectedTeamId)) {
+      setSelectedTeamId(availableTeams[0].id);
+    }
+  }, [availableTeams, selectedTeamId]);
+
+  const incomingInvites = useMemo(() => {
+    if (!currentUserId) return [];
+    return invites.filter(
+      (inv) => inv.status === 'pending' && inv.targetId === currentUserId
+    );
+  }, [invites, currentUserId]);
+
+  const ongoingInvites = useMemo(() => {
+    if (!currentUserId) return [];
+    return invites.filter(
+      (inv) =>
+        (inv.status === 'pending' && inv.challengerId === currentUserId) ||
+        inv.status === 'ready' ||
+        inv.status === 'active'
+    );
+  }, [invites, currentUserId]);
+
+  const friendsList = useMemo(() => {
+    if (!currentUserId) return [];
+    return friendships
+      .filter(
+        (f) =>
+          f.status === 'accepted' &&
+          (f.requesterId === currentUserId || f.addresseeId === currentUserId)
+      )
+      .map((f) => ({
+        userId: f.requesterId === currentUserId ? f.addresseeId : f.requesterId,
+        username: f.requesterId === currentUserId ? f.addresseeUsername : f.requesterUsername,
+      }))
+      .sort((a, b) => a.username.localeCompare(b.username));
+  }, [friendships, currentUserId]);
+
+  // Abre a aba automaticamente apenas quando chega um novo convite recebido
+  useEffect(() => {
+    let hasNew = false;
+    for (const inv of incomingInvites) {
+      if (!seenIncomingIdsRef.current.has(inv.id)) {
+        seenIncomingIdsRef.current.add(inv.id);
+        hasNew = true;
+      }
+    }
+    if (hasNew && !activeArena) {
+      setIsDockOpen(true);
+    }
+  }, [incomingInvites, activeArena]);
+
+  const handleQuickChallengeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = quickNick.trim();
+    openInviteModal(cleaned ? { username: cleaned } : undefined);
+    setQuickNick('');
+  };
+
+  const handleAcceptIncoming = async (inviteId: string) => {
+    const team = availableTeams.find((t) => t.id === selectedTeamId);
+    if (!team) {
+      setErrorByInviteId((prev) => ({
+        ...prev,
+        [inviteId]: 'Monte uma equipe no Team Builder antes de aceitar.',
+      }));
+      return;
+    }
+
+    setBusyInviteId(inviteId);
+    setErrorByInviteId((prev) => {
+      const next = { ...prev };
+      delete next[inviteId];
+      return next;
+    });
+
+    const result = await acceptFriendlyInvite({ inviteId, teamSnapshot: team });
+    setBusyInviteId(null);
+
+    if (!result.ok) {
+      setErrorByInviteId((prev) => ({
+        ...prev,
+        [inviteId]: result.error || 'Não foi possível aceitar o convite.',
+      }));
+    } else {
+      setIsDockOpen(false);
+    }
+  };
+
+  const handleJoinOngoing = async (inviteId: string) => {
+    setBusyInviteId(inviteId);
+    const result = await joinFriendlyBattle({ inviteId });
+    setBusyInviteId(null);
+    if (!result.ok) {
+      setErrorByInviteId((prev) => ({
+        ...prev,
+        [inviteId]: result.error || 'Não foi possível abrir a arena.',
+      }));
+    } else {
+      setIsDockOpen(false);
+    }
+  };
+
+  const handleDeclineInvite = async (inviteId: string) => {
+    setBusyInviteId(inviteId);
+    await declineFriendlyInvite(inviteId);
+    setBusyInviteId(null);
+  };
+
+  if (!session) return null;
+
+  const incomingCount = incomingInvites.length;
+  const activeCount = ongoingInvites.length;
+
+  return (
+    <>
+      {/* Aba retrátil no canto inferior direito (estilo chat do Facebook) */}
+      {!activeArena && (
+        <div className="fixed bottom-[4.4rem] right-3 sm:bottom-0 sm:right-4 z-40 flex flex-col items-end">
+          <div
+            className={`overflow-hidden bg-slate-900 border border-slate-700/90 shadow-2xl shadow-black/60 transition-all ${
+              isDockOpen
+                ? 'w-[calc(100vw-1.5rem)] sm:w-80 rounded-2xl sm:rounded-b-none sm:border-b-0'
+                : 'w-auto sm:w-60 rounded-xl sm:rounded-b-none sm:border-b-0'
+            }`}
+          >
+            {/* Barra superior da aba (sempre visível para abrir/recolher) */}
+            <button
+              type="button"
+              onClick={() => setIsDockOpen((prev) => !prev)}
+              aria-expanded={isDockOpen}
+              className="w-full h-11 px-3.5 bg-[#0B1120] hover:bg-slate-800/90 flex items-center justify-between gap-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="relative flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-600/25 border border-indigo-500/40 shrink-0">
+                  <Swords className="w-3.5 h-3.5 text-indigo-300" />
+                  {incomingCount > 0 && (
+                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[#0B1120] animate-pulse" />
+                  )}
+                </div>
+                <span className="text-xs font-bold text-slate-100 truncate">
+                  Batalhas Amistosas
+                </span>
+                {incomingCount > 0 ? (
+                  <span className="text-[11px] font-bold text-rose-400 tabular-nums">
+                    ({incomingCount})
+                  </span>
+                ) : activeCount > 0 ? (
+                  <span className="text-[11px] font-semibold text-indigo-300 tabular-nums">
+                    ({activeCount})
+                  </span>
+                ) : null}
+              </div>
+
+              {isDockOpen ? (
+                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+              ) : (
+                <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+              )}
+            </button>
+
+            {/* Conteúdo retrátil */}
+            {isDockOpen && (
+              <div className="border-t border-slate-800 bg-slate-900 max-h-[65vh] sm:max-h-[430px] overflow-y-auto p-3.5 space-y-3.5">
+                {/* Desafiar rápido por nick */}
+                <form onSubmit={handleQuickChallengeSubmit} className="space-y-1.5">
+                  <label
+                    htmlFor="dock-friendly-nick"
+                    className="block text-[11px] font-semibold text-slate-300"
+                  >
+                    Convidar por nick
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id="dock-friendly-nick"
+                      type="text"
+                      value={quickNick}
+                      onChange={(e) => setQuickNick(e.target.value)}
+                      placeholder="Nick do treinador..."
+                      className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-xs text-white placeholder:text-slate-500"
+                    />
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors shrink-0"
+                    >
+                      <Swords className="w-3.5 h-3.5" />
+                      <span>Desafiar</span>
+                    </button>
+                  </div>
+                </form>
+
+                {/* Convites recebidos */}
+                {incomingInvites.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-slate-800/80">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                        Convites Recebidos ({incomingInvites.length})
+                      </span>
+                    </div>
+
+                    {availableTeams.length === 0 ? (
+                      <p className="text-xs text-amber-300 bg-amber-950/30 border border-amber-800/50 rounded-lg p-2.5">
+                        Monte uma equipe para aceitar.{' '}
+                        <Link
+                          to="/team-builder"
+                          onClick={() => setIsDockOpen(false)}
+                          className="underline font-bold"
+                        >
+                          Ir ao Team Builder
+                        </Link>
+                      </p>
+                    ) : (
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="dock-accept-team"
+                          className="block text-[11px] text-slate-400"
+                        >
+                          Equipe para aceitar:
+                        </label>
+                        <select
+                          id="dock-accept-team"
+                          value={selectedTeamId}
+                          onChange={(e) => setSelectedTeamId(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        >
+                          {availableTeams.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name} ({t.members.filter(Boolean).length}/6)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      {incomingInvites.map((inv) => {
+                        const isBusy = busyInviteId === inv.id;
+                        return (
+                          <div
+                            key={inv.id}
+                            className="rounded-xl bg-slate-950 border border-indigo-500/40 p-2.5 space-y-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">
+                                {inv.challengerUsername} te desafiou
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                {formatFriendlyBattleLabel(inv.battleFormat)}
+                              </p>
+                            </div>
+
+                            {errorByInviteId[inv.id] && (
+                              <div className="rounded-lg bg-rose-950/70 border border-rose-800/70 px-2 py-1.5 text-[11px] text-rose-200 flex items-start gap-1.5">
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-400" />
+                                <span>{errorByInviteId[inv.id]}</span>
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isBusy || availableTeams.length === 0}
+                                onClick={() => void handleAcceptIncoming(inv.id)}
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white transition-colors"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="w-3.5 h-3.5" />
+                                )}
+                                <span>Aceitar</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleDeclineInvite(inv.id)}
+                                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-xs font-semibold text-slate-300 hover:text-rose-200 transition-colors"
+                              >
+                                Recusar
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Batalhas enviadas / em andamento */}
+                {ongoingInvites.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-slate-800/80">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+                      Salas e Convites ({ongoingInvites.length})
+                    </span>
+                    <div className="space-y-1.5">
+                      {ongoingInvites.map((inv) => {
+                        const opponentName =
+                          inv.challengerId === currentUserId
+                            ? inv.targetUsername
+                            : inv.challengerUsername;
+                        const isBusy = busyInviteId === inv.id;
+
+                        return (
+                          <div
+                            key={inv.id}
+                            className="rounded-xl bg-slate-950 border border-slate-800 p-2.5 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">
+                                vs {opponentName}
+                              </p>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                {formatFriendlyBattleLabel(inv.battleFormat)} ·{' '}
+                                {inv.status === 'pending' ? 'Aguardando' : 'Arena pronta'}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleJoinOngoing(inv.id)}
+                                title="Abrir arena"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-[11px] font-bold text-white"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Play className="w-3 h-3" />
+                                )}
+                                <span>Abrir</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleDeclineInvite(inv.id)}
+                                title="Cancelar convite"
+                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-slate-400 hover:text-rose-200"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Atalho rápido para desafiar amigos */}
+                <div className="space-y-2 pt-2 border-t border-slate-800/80">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Amigos ({friendsList.length})</span>
+                    </span>
+                    <Link
+                      to="/amigos"
+                      onClick={() => setIsDockOpen(false)}
+                      className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+                    >
+                      Ver chat
+                    </Link>
+                  </div>
+
+                  {friendsList.length === 0 ? (
+                    <p className="text-[11px] text-slate-500">
+                      Use o campo acima para desafiar qualquer treinador pelo nick.
+                    </p>
+                  ) : (
+                    <div className="space-y-1">
+                      {friendsList.slice(0, 6).map((friend) => (
+                        <div
+                          key={friend.userId}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                            <span className="text-xs font-medium text-slate-200 truncate">
+                              {friend.username}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openInviteModal({
+                                username: friend.username,
+                                userId: friend.userId,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-indigo-600 text-[11px] font-semibold text-slate-200 hover:text-white transition-colors shrink-0"
+                          >
+                            <Swords className="w-3 h-3" />
+                            <span>Batalhar</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal de envio de convite (por nick ou amigo) */}
+      <FriendlyBattleInviteModal />
+
+      {/* Arena Showdown para batalha amistosa ativa */}
+      {activeArena && currentUserId && (
+        <ShowdownBattleModal
+          isOpen={true}
+          tournamentId="friendly"
+          matchId={activeArena.inviteId}
+          battleUrl={activeArena.battleUrl}
+          mode="player"
+          currentUserId={currentUserId}
+          playerAName={activeArena.playerAName}
+          playerBName={activeArena.playerBName}
+          seriesFormat="MD1"
+          initialScoreA={0}
+          initialScoreB={0}
+          isFriendly={true}
+          formatLabel={activeArena.formatLabel}
+          statusUrl={`/api/friendly-battles/${encodeURIComponent(activeArena.inviteId)}/status`}
+          leaveUrl={`/api/friendly-battles/${encodeURIComponent(activeArena.inviteId)}/leave`}
+          authToken={authToken}
+          onClose={closeArena}
+          onSyncRequired={syncFriendlyBattles}
+        />
+      )}
+    </>
+  );
+};

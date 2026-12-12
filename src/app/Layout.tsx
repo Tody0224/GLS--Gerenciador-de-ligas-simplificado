@@ -16,8 +16,10 @@ import { useTeamsStore } from '../store/useTeamsStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useSocialStore } from '../store/useSocialStore';
 import { useTournamentsStore } from '../store/useTournamentsStore';
+import { useFriendlyBattlesStore } from '../store/useFriendlyBattlesStore';
 import { useToastStore } from '../store/useToastStore';
 import { ChangePasswordModal } from '../features/auth/ChangePasswordModal';
+import { FriendlyBattleOverlay } from '../features/social/components/FriendlyBattleOverlay';
 import { AsyncStateNotice } from '../components/feedback/AsyncStateNotice';
 import { startAccountSync, useAccountSyncStatus } from '../services/storage/accountSync';
 
@@ -33,6 +35,7 @@ export const Layout: React.FC = () => {
     pendingTournamentIds,
     pendingTournamentDeleteIds,
   } = useTournamentsStore();
+  const friendlyInvites = useFriendlyBattlesStore((s) => s.invites);
   const pushToast = useToastStore((s) => s.pushToast);
   const accountSyncError = useAccountSyncStatus((s) => s.error);
   const isAccountSyncing = useAccountSyncStatus((s) => s.isSyncing);
@@ -104,8 +107,11 @@ export const Layout: React.FC = () => {
     const pendingRequests = friendships.filter(
       (f) => f.status === 'pending' && f.addresseeId === session.userId
     ).length;
-    return unreadMessages + pendingRequests;
-  }, [session?.userId, messages, friendships]);
+    const pendingFriendlyInvites = friendlyInvites.filter(
+      (inv) => inv.status === 'pending' && inv.targetId === session.userId
+    ).length;
+    return unreadMessages + pendingRequests + pendingFriendlyInvites;
+  }, [session?.userId, messages, friendships, friendlyInvites]);
 
   const userRegulations = regulations.filter(
     (r) => !r.ownerUserId || r.ownerUserId === session?.userId
@@ -272,7 +278,7 @@ export const Layout: React.FC = () => {
       </nav>
 
       {(accountSyncError || isAccountSyncing || syncError || showSyncLoading) && (
-        <div className="fixed bottom-24 right-4 z-40 flex max-w-sm flex-col gap-2 shadow-2xl sm:bottom-4">
+        <div className="fixed bottom-32 right-4 z-40 flex max-w-sm flex-col gap-2 shadow-2xl sm:bottom-14">
           {accountSyncError && <AsyncStateNotice state="error" message={accountSyncError} />}
           {!accountSyncError && isAccountSyncing && <AsyncStateNotice state="loading" message="Sincronizando equipes e regulações..." />}
           {syncError ? (
@@ -291,6 +297,8 @@ export const Layout: React.FC = () => {
         isOpen={isPasswordModalOpen}
         onClose={() => setIsPasswordModalOpen(false)}
       />
+
+      <FriendlyBattleOverlay />
     </div>
   );
 };

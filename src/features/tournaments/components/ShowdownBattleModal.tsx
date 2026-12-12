@@ -18,9 +18,11 @@ import { SeriesFormat } from '../../../domain/models/tournament';
 
 interface BattleStatusSnapshot {
   isCompleted: boolean;
+  status?: string;
   scoreA: number;
   scoreB: number;
   winnerId: string | null;
+  winnerName?: string | null;
   lastGameWinnerId: string | null;
   battleRoomId?: string | null;
   gameNumber?: number;
@@ -46,6 +48,11 @@ interface ShowdownBattleModalProps {
   onClose: () => void;
   onSyncRequired: () => Promise<void> | void;
   onNextGameReady?: () => Promise<void> | void;
+  statusUrl?: string;
+  leaveUrl?: string;
+  authToken?: string;
+  isFriendly?: boolean;
+  formatLabel?: string;
 }
 
 export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
@@ -63,11 +70,17 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
   onClose,
   onSyncRequired,
   onNextGameReady,
+  statusUrl,
+  leaveUrl,
+  authToken,
+  isFriendly = false,
+  formatLabel,
 }) => {
   const [isLoadingFrame, setIsLoadingFrame] = useState(true);
   const [scoreA, setScoreA] = useState(initialScoreA);
   const [scoreB, setScoreB] = useState(initialScoreB);
   const [seriesFinished, setSeriesFinished] = useState(false);
+  const [inviteCancelled, setInviteCancelled] = useState(false);
   const [gameEndedBanner, setGameEndedBanner] = useState<string | null>(null);
 
   const [playerAReady, setPlayerAReady] = useState(false);
@@ -81,6 +94,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const lastKnownTotalGamesRef = useRef(initialScoreA + initialScoreB);
+  const completedNotifiedRef = useRef(false);
 
   useEscapeKey(isOpen, onClose);
 
@@ -89,10 +103,12 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
     setScoreA(initialScoreA);
     setScoreB(initialScoreB);
     setSeriesFinished(false);
+    setInviteCancelled(false);
     setGameEndedBanner(null);
     setLiveBattleRoomId(null);
     setGameNumber(initialScoreA + initialScoreB + 1);
     lastKnownTotalGamesRef.current = initialScoreA + initialScoreB;
+    completedNotifiedRef.current = false;
   }, [battleUrl, initialScoreA, initialScoreB]);
 
   useEffect(() => {
@@ -117,28 +133,49 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
   };
 
   useEffect(() => {
-    if (!isOpen || !tournamentId || !matchId) return;
+    const hasEndpoint = Boolean(statusUrl) || Boolean(tournamentId && matchId);
+    if (!isOpen || !hasEndpoint) return;
 
     let cancelled = false;
 
     const checkMatchStatus = async () => {
       try {
-        const query =
-          mode === 'player' && currentUserId
-            ? `?userId=${encodeURIComponent(currentUserId)}`
-            : '';
-        const res = await fetch(
-          `/api/tournaments/${tournamentId}/matches/${matchId}/battle/status${query}`
-        );
+        let endpoint = statusUrl;
+        if (!endpoint) {
+          const query =
+            mode === 'player' && currentUserId
+              ? `?userId=${encodeURIComponent(currentUserId)}`
+              : '';
+          endpoint = `/api/tournaments/${tournamentId}/matches/${matchId}/battle/status${query}`;
+        }
+
+        const headers: Record<string, string> = {};
+        if (authToken) {
+          headers.Authorization = `Bearer ${authToken}`;
+        }
+
+        const res = await fetch(endpoint, { headers });
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as { ok?: boolean } & BattleStatusSnapshot;
         if (!data.ok || cancelled) return;
 
-        setScoreA(data.scoreA);
-        setScoreB(data.scoreB);
+        setScoreA(data.scoreA ?? 0);
+        setScoreB(data.scoreB ?? 0);
         if (typeof data.gameNumber === 'number') setGameNumber(data.gameNumber);
         setPlayerAReady(Boolean(data.playerAReady));
         setPlayerBReady(Boolean(data.playerBReady));
+
+        if (isFriendly && (data.status === 'declined' || data.status === 'cancelled')) {
+          setInviteCancelled(true);
+          setSeriesFinished(true);
+          setGameEndedBanner(
+            data.status === 'declined'
+              ? 'O oponente recusou o convite de batalha amistosa.'
+              : 'Este convite de batalha amistosa foi cancelado.'
+          );
+          await onSyncRequired();
+          return;
+        }
 
         const readyNow = Boolean(data.bothPlayersReady);
         setBothPlayersReady(readyNow);
@@ -163,6 +200,20 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
           }
         } else {
           setLiveBattleRoomId(null);
+        }
+
+        if (isFriendly) {
+          if (data.isCompleted && !completedNotifiedRef.current) {
+            completedNotifiedRef.current = true;
+            setSeriesFinished(true);
+            setGameEndedBanner(
+              data.winnerName
+                ? `Batalha amistosa encerrada! Vitória de ${data.winnerName}!`
+                : 'Batalha amistosa encerrada!'
+            );
+            await onSyncRequired();
+          }
+          return;
         }
 
         const totalGames = data.scoreA + data.scoreB;
@@ -208,6 +259,9 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
     isOpen,
     tournamentId,
     matchId,
+    statusUrl,
+    authToken,
+    isFriendly,
     mode,
     currentUserId,
     seriesFormat,
@@ -215,15 +269,23 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
   ]);
 
   const handleCloseModal = () => {
-    if (mode === 'player' && currentUserId && tournamentId && matchId) {
-      void fetch(
-        `/api/tournaments/${tournamentId}/matches/${matchId}/battle/leave`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: currentUserId, gameNumber }),
+    if (mode === 'player' && currentUserId) {
+      const targetLeaveUrl =
+        leaveUrl ||
+        (tournamentId && matchId
+          ? `/api/tournaments/${tournamentId}/matches/${matchId}/battle/leave`
+          : '');
+      if (targetLeaveUrl) {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (authToken) {
+          headers.Authorization = `Bearer ${authToken}`;
         }
-      ).catch(() => {});
+        void fetch(targetLeaveUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ userId: currentUserId, gameNumber }),
+        }).catch(() => {});
+      }
     }
     onClose();
   };
@@ -232,6 +294,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
 
   const showWaitingLobby =
     !seriesFinished &&
+    !inviteCancelled &&
     !liveBattleRoomId &&
     (mode === 'spectator' || !bothPlayersReady);
 
@@ -275,7 +338,9 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                 </span>
                 <span className="truncate">{playerBName}</span>
                 <span className="text-[11px] font-semibold text-slate-400">
-                  ({seriesFormat} • Game {gameNumber})
+                  {isFriendly
+                    ? `(Amistoso • ${formatLabel || 'Doubles Custom'})`
+                    : `(${seriesFormat} • Game ${gameNumber})`}
                 </span>
                 {mode === 'spectator' && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-600/60 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
@@ -287,7 +352,9 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
               <p className="text-[11px] text-slate-400 truncate">
                 {mode === 'spectator'
                   ? 'Assistindo partida ao vivo • O placar é sincronizado automaticamente'
-                  : 'Arena Pokémon Showdown integrada • O resultado é salvo automaticamente ao término'}
+                  : isFriendly
+                    ? 'Batalha amistosa integrada no Pokémon Showdown • Sem impacto em campeonatos'
+                    : 'Arena Pokémon Showdown integrada • O resultado é salvo automaticamente ao término'}
               </p>
             </div>
           </div>
@@ -358,9 +425,11 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
         {gameEndedBanner && (
           <div
             className={`px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 border-b ${
-              seriesFinished
-                ? 'bg-emerald-950/90 border-emerald-700 text-emerald-200'
-                : 'bg-indigo-950/90 border-indigo-700 text-indigo-200'
+              inviteCancelled
+                ? 'bg-rose-950/90 border-rose-700 text-rose-200'
+                : seriesFinished
+                  ? 'bg-emerald-950/90 border-emerald-700 text-emerald-200'
+                  : 'bg-indigo-950/90 border-indigo-700 text-indigo-200'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -373,7 +442,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                 onClick={handleCloseModal}
                 className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
               >
-                Voltar ao Torneio
+                {isFriendly ? 'Fechar Arena' : 'Voltar ao Torneio'}
               </button>
             )}
           </div>
@@ -400,10 +469,14 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                     <h3 className="text-base font-bold text-white">
                       {mode === 'spectator'
                         ? 'Aguardando Início da Batalha'
-                        : 'Sala de Preparação da Partida'}
+                        : isFriendly
+                          ? 'Aguardando Oponente Aceitar o Amistoso'
+                          : 'Sala de Preparação da Partida'}
                     </h3>
                     <p className="text-xs text-slate-400">
-                      A batalha começa automaticamente quando os dois participantes clicarem para jogar.
+                      {isFriendly
+                        ? 'Assim que o treinador convidado escolher a equipe e aceitar o convite, a batalha inicia automaticamente.'
+                        : 'A batalha começa automaticamente quando os dois participantes clicarem para jogar.'}
                     </p>
                   </div>
                 </div>
@@ -427,7 +500,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                     ) : (
                       <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
                         <Clock className="w-3.5 h-3.5 animate-pulse" />
-                        <span>Aguardando clicar...</span>
+                        <span>Aguardando entrar...</span>
                       </div>
                     )}
                   </div>
@@ -450,7 +523,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                     ) : (
                       <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
                         <Clock className="w-3.5 h-3.5 animate-pulse" />
-                        <span>Aguardando clicar...</span>
+                        <span>{isFriendly ? 'Aguardando aceitar...' : 'Aguardando clicar...'}</span>
                       </div>
                     )}
                   </div>

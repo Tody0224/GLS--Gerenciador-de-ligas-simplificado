@@ -5,9 +5,10 @@ import {
 } from './showdownLocalServer.js';
 
 const BRIDGE_SECRET =
-  process.env.SHOWDOWN_BRIDGE_SECRET || 'gls-showdown-bridge-secret-change-me';
+  process.env.SHOWDOWN_BRIDGE_SECRET || crypto.randomBytes(32).toString('hex');
 
 const READY_HEARTBEAT_TTL_MS = 25000;
+const FRIENDLY_INVITE_TTL_MS = 30 * 60 * 1000;
 
 const DEFAULT_DOUBLES_CUSTOM_RULES =
   'Species Clause,Nickname Clause,Endless Battle Clause,HP Percentage Mod,Item Clause = 1,Adjust Level = 50,Picked Team Size = 4,Terastal Clause';
@@ -227,10 +228,21 @@ export class ShowdownBridge {
     this.activeMatches = new Map();
     this.pendingRooms = new Map();
     this.finalizedRooms = new Set();
+    this.friendlyBattles = new Map();
   }
 
   connect() {
     this.connected = true;
+  }
+
+  cleanupFriendlyBattles() {
+    const now = Date.now();
+    for (const [id, fb] of this.friendlyBattles.entries()) {
+      const refTime = fb.updatedAtMs || fb.createdAtMs || 0;
+      if (now - refTime > FRIENDLY_INVITE_TTL_MS) {
+        this.friendlyBattles.delete(id);
+      }
+    }
   }
 
   getFallbackTeamForNick(userid) {
@@ -242,6 +254,14 @@ export class ShowdownBridge {
       }
       if (state.playerB?.nick?.toLowerCase() === normalized && state.playerB.packedTeam) {
         return state.playerB.packedTeam;
+      }
+    }
+    for (const fb of this.friendlyBattles.values()) {
+      if (fb.playerA?.nick?.toLowerCase() === normalized && fb.playerA.packedTeam) {
+        return fb.playerA.packedTeam;
+      }
+      if (fb.playerB?.nick?.toLowerCase() === normalized && fb.playerB.packedTeam) {
+        return fb.playerB.packedTeam;
       }
     }
     return '';
@@ -262,11 +282,34 @@ export class ShowdownBridge {
     return null;
   }
 
+  findFriendlyBattleByPlayerNicks(p1Id, p2Id) {
+    const id1 = String(p1Id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const id2 = String(p2Id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!id1 || !id2) return null;
+
+    for (const fb of this.friendlyBattles.values()) {
+      if (fb.status === 'declined' || fb.status === 'cancelled') continue;
+      const nickA = String(fb.playerA?.nick || '').toLowerCase();
+      const nickB = String(fb.playerB?.nick || '').toLowerCase();
+      if ((nickA === id1 && nickB === id2) || (nickA === id2 && nickB === id1)) {
+        return fb;
+      }
+    }
+    return null;
+  }
+
   handleLocalBattleCreated({ roomId, p1Id, p2Id }) {
     if (!roomId || !String(roomId).startsWith('battle-')) return;
     const state = this.findPendingStateByPlayerNicks(p1Id, p2Id);
-    if (!state) return;
-    this.registerBattleRoom(state.tournamentId, state.matchId, roomId, state.gameNumber);
+    if (state) {
+      this.registerBattleRoom(state.tournamentId, state.matchId, roomId, state.gameNumber);
+      return;
+    }
+
+    const fb = this.findFriendlyBattleByPlayerNicks(p1Id, p2Id);
+    if (fb) {
+      this.registerFriendlyBattleRoom(fb.id, roomId);
+    }
   }
 
   async handleLocalBattleWin({ roomId, winnerName, p1Id, p2Id, logs }) {
@@ -288,9 +331,16 @@ export class ShowdownBridge {
       }
     }
 
-    if (!matchMeta) return;
-    matchMeta.logs = Array.isArray(logs) ? logs : [];
-    await this.finalizeBattleGame(roomId, matchMeta, winnerName);
+    if (matchMeta) {
+      matchMeta.logs = Array.isArray(logs) ? logs : [];
+      await this.finalizeBattleGame(roomId, matchMeta, winnerName);
+      return;
+    }
+
+    const fb = this.findFriendlyBattleByPlayerNicks(p1Id, p2Id);
+    if (fb) {
+      this.finalizeFriendlyBattle(fb, roomId, winnerName);
+    }
   }
 
   sanitizeNick(name) {
@@ -315,6 +365,25 @@ export class ShowdownBridge {
     const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
     const sig = crypto.createHmac('sha256', BRIDGE_SECRET).update(encoded).digest('hex');
     return `${encoded}.${sig}`;
+  }
+
+  verifySignedToken(token) {
+    if (typeof token !== 'string' || !token.includes('.')) return null;
+    const [encoded, sig] = token.split('.');
+    if (!encoded || !sig) return null;
+    const expected = crypto.createHmac('sha256', BRIDGE_SECRET).update(encoded).digest('hex');
+    const sigBuf = Buffer.from(sig, 'utf-8');
+    const expBuf = Buffer.from(expected, 'utf-8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
+    try {
+      const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf-8'));
+      if (payload?.exp && Date.now() > payload.exp) return null;
+      return payload;
+    } catch {
+      return null;
+    }
   }
 
   isPlayerCurrentlyReady(playerSlot) {
@@ -742,6 +811,335 @@ export class ShowdownBridge {
         `${matchMeta.tournamentId}:${matchMeta.matchId}:g${matchMeta.gameNumber}`
       );
     }
+  }
+
+  // ==========================================
+  // BATALHAS AMISTOSAS (ENTRE AMIGOS OU POR NICK)
+  // ==========================================
+
+  buildFriendlyFormatString(battleFormat = 'doubles', generation = 9) {
+    const safeGen = Number.isInteger(generation) && generation >= 1 && generation <= 9 ? generation : 9;
+    return battleFormat === 'singles'
+      ? `gen${safeGen}customgame`
+      : `gen${safeGen}doublescustomgame@@@${DEFAULT_DOUBLES_CUSTOM_RULES}`;
+  }
+
+  serializeFriendlyBattleSummary(fb) {
+    const playerAReady = this.isPlayerCurrentlyReady(fb.playerA);
+    const playerBReady = this.isPlayerCurrentlyReady(fb.playerB);
+    const bothPlayersReady = Boolean(fb.acceptedAt) && playerAReady && playerBReady;
+
+    return {
+      id: fb.id,
+      status: fb.status,
+      battleFormat: fb.battleFormat,
+      generation: fb.generation,
+      format: fb.format,
+      challengerId: fb.playerA.userId,
+      challengerUsername: fb.playerA.displayName,
+      targetId: fb.playerB.userId,
+      targetUsername: fb.playerB.displayName,
+      playerAReady,
+      playerBReady,
+      bothPlayersReady,
+      battleRoomId: fb.battleRoomId,
+      winnerId: fb.winnerId,
+      winnerName: fb.winnerName,
+      scoreA: fb.scoreA,
+      scoreB: fb.scoreB,
+      isCompleted: fb.status === 'completed',
+      createdAt: fb.createdAt,
+      updatedAt: fb.updatedAt,
+    };
+  }
+
+  buildFriendlyBattleSession(fb, userId) {
+    const isPlayerA = fb.playerA.userId === userId;
+    const isPlayerB = fb.playerB.userId === userId;
+    if (!isPlayerA && !isPlayerB) {
+      throw new Error('Você não participa desta batalha amistosa.');
+    }
+
+    const me = isPlayerA ? fb.playerA : fb.playerB;
+    const opponent = isPlayerA ? fb.playerB : fb.playerA;
+
+    const payload = {
+      kind: 'friendly',
+      inviteId: fb.id,
+      userId: me.userId,
+      nick: me.nick,
+      opponentNick: opponent.nick,
+      role: isPlayerA ? 'challenger' : 'accepter',
+      format: fb.format,
+      pokePasteText: me.pokePasteText || '',
+      matchKey: `friendly:${fb.id}:g1`,
+      battleRoomId: fb.battleRoomId,
+      statusEndpoint: `/api/friendly-battles/${fb.id}/status`,
+      roomEndpoint: `/api/friendly-battles/${fb.id}/room`,
+      exp: Date.now() + 1000 * 60 * 60,
+    };
+
+    const token = this.signTokenPayload(payload);
+    const summary = this.serializeFriendlyBattleSummary(fb);
+    return { token, ...summary };
+  }
+
+  validateFriendlyTeam(teamSnapshot, format) {
+    if (!teamSnapshot || !Array.isArray(teamSnapshot.members)) {
+      throw new Error('Selecione uma equipe válida antes de batalhar.');
+    }
+    const activeMembers = teamSnapshot.members.filter(Boolean);
+    if (activeMembers.length === 0) {
+      throw new Error('A equipe selecionada está vazia.');
+    }
+    const pokePasteText = serializeTeamSnapshotToPokePaste(teamSnapshot);
+    if (!pokePasteText.trim()) {
+      throw new Error('Não foi possível preparar os Pokémon da equipe selecionada.');
+    }
+    const problems = validateTeamAgainstFormat(pokePasteText, format);
+    if (problems.length > 0) {
+      throw new Error(problems.join(' '));
+    }
+    const packedTeam = packPokePaste(pokePasteText, format);
+    return { pokePasteText, packedTeam };
+  }
+
+  createFriendlyBattle({ challenger, target, battleFormat = 'doubles', generation = 9, teamSnapshot }) {
+    this.cleanupFriendlyBattles();
+    if (!challenger?.id || !target?.id) {
+      throw new Error('Treinadores inválidos para a batalha amistosa.');
+    }
+    if (challenger.id === target.id) {
+      throw new Error('Você não pode convidar a si mesmo para uma batalha amistosa.');
+    }
+
+    const safeFormat = battleFormat === 'singles' ? 'singles' : 'doubles';
+    const format = this.buildFriendlyFormatString(safeFormat, generation);
+    const { pokePasteText, packedTeam } = this.validateFriendlyTeam(teamSnapshot, format);
+
+    // Cancela convites pendentes antigos idênticos do mesmo desafiante para o mesmo oponente
+    for (const existing of this.friendlyBattles.values()) {
+      if (
+        existing.status === 'pending' &&
+        existing.playerA.userId === challenger.id &&
+        existing.playerB.userId === target.id
+      ) {
+        existing.status = 'cancelled';
+        existing.updatedAt = new Date().toISOString();
+        existing.updatedAtMs = Date.now();
+      }
+    }
+
+    const inviteId = crypto.randomUUID();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    const fb = {
+      id: inviteId,
+      status: 'pending',
+      battleFormat: safeFormat,
+      generation: Number.isInteger(generation) && generation >= 1 && generation <= 9 ? generation : 9,
+      format,
+      playerA: {
+        userId: challenger.id,
+        displayName: challenger.username,
+        nick: this.buildMatchBattleNick(`fr:${inviteId}`, 'A'),
+        ready: true,
+        lastSeenAt: nowMs,
+        pokePasteText,
+        packedTeam,
+      },
+      playerB: {
+        userId: target.id,
+        displayName: target.username,
+        nick: this.buildMatchBattleNick(`fr:${inviteId}`, 'B'),
+        ready: false,
+        lastSeenAt: 0,
+        pokePasteText: '',
+        packedTeam: '',
+      },
+      battleRoomId: null,
+      acceptedAt: null,
+      winnerId: null,
+      winnerName: null,
+      scoreA: 0,
+      scoreB: 0,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      createdAtMs: nowMs,
+      updatedAtMs: nowMs,
+    };
+
+    this.friendlyBattles.set(inviteId, fb);
+    return this.buildFriendlyBattleSession(fb, challenger.id);
+  }
+
+  acceptFriendlyBattle({ inviteId, userId, teamSnapshot }) {
+    this.cleanupFriendlyBattles();
+    const fb = this.friendlyBattles.get(inviteId);
+    if (!fb) {
+      throw new Error('Convite de batalha amistosa não encontrado ou expirado.');
+    }
+    if (fb.playerB.userId !== userId) {
+      throw new Error('Apenas o treinador convidado pode aceitar este desafio.');
+    }
+    if (fb.status === 'declined' || fb.status === 'cancelled' || fb.status === 'completed') {
+      throw new Error('Este convite de batalha não está mais disponível.');
+    }
+
+    const { pokePasteText, packedTeam } = this.validateFriendlyTeam(teamSnapshot, fb.format);
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    fb.playerB.pokePasteText = pokePasteText;
+    fb.playerB.packedTeam = packedTeam;
+    fb.playerB.ready = true;
+    fb.playerB.lastSeenAt = nowMs;
+    fb.acceptedAt = fb.acceptedAt || nowIso;
+    if (!fb.battleRoomId) {
+      fb.status = 'ready';
+    }
+    fb.updatedAt = nowIso;
+    fb.updatedAtMs = nowMs;
+
+    return this.buildFriendlyBattleSession(fb, userId);
+  }
+
+  joinFriendlyBattle({ inviteId, userId, teamSnapshot = null }) {
+    this.cleanupFriendlyBattles();
+    const fb = this.friendlyBattles.get(inviteId);
+    if (!fb) {
+      throw new Error('Batalha amistosa não encontrada ou expirada.');
+    }
+    if (fb.playerA.userId !== userId && fb.playerB.userId !== userId) {
+      throw new Error('Você não participa desta batalha amistosa.');
+    }
+    if (fb.status === 'declined' || fb.status === 'cancelled') {
+      throw new Error('Este convite de batalha foi cancelado ou recusado.');
+    }
+
+    const isPlayerA = fb.playerA.userId === userId;
+    const slot = isPlayerA ? fb.playerA : fb.playerB;
+
+    if (!slot.packedTeam && teamSnapshot) {
+      const { pokePasteText, packedTeam } = this.validateFriendlyTeam(teamSnapshot, fb.format);
+      slot.pokePasteText = pokePasteText;
+      slot.packedTeam = packedTeam;
+    }
+
+    if (!slot.packedTeam) {
+      throw new Error('Selecione sua equipe antes de entrar na arena.');
+    }
+
+    const nowMs = Date.now();
+    slot.ready = true;
+    slot.lastSeenAt = nowMs;
+    fb.updatedAt = new Date(nowMs).toISOString();
+    fb.updatedAtMs = nowMs;
+
+    return this.buildFriendlyBattleSession(fb, userId);
+  }
+
+  declineFriendlyBattle({ inviteId, userId }) {
+    const fb = this.friendlyBattles.get(inviteId);
+    if (!fb) return null;
+    if (fb.playerA.userId !== userId && fb.playerB.userId !== userId) {
+      throw new Error('Você não participa desta batalha amistosa.');
+    }
+    if (fb.status === 'completed') return this.serializeFriendlyBattleSummary(fb);
+
+    fb.status = fb.playerA.userId === userId ? 'cancelled' : 'declined';
+    fb.updatedAt = new Date().toISOString();
+    fb.updatedAtMs = Date.now();
+    return this.serializeFriendlyBattleSummary(fb);
+  }
+
+  leaveFriendlyBattle({ inviteId, userId }) {
+    const fb = this.friendlyBattles.get(inviteId);
+    if (!fb) return;
+    if (fb.playerA.userId === userId) {
+      fb.playerA.ready = false;
+      fb.playerA.lastSeenAt = 0;
+    } else if (fb.playerB.userId === userId) {
+      fb.playerB.ready = false;
+      fb.playerB.lastSeenAt = 0;
+    }
+  }
+
+  getFriendlyBattleStatus({ inviteId, userId }) {
+    this.cleanupFriendlyBattles();
+    const fb = this.friendlyBattles.get(inviteId);
+    if (!fb) return null;
+    if (fb.playerA.userId !== userId && fb.playerB.userId !== userId) {
+      return null;
+    }
+
+    const nowMs = Date.now();
+    if (fb.playerA.userId === userId && fb.playerA.ready) {
+      fb.playerA.lastSeenAt = nowMs;
+    } else if (fb.playerB.userId === userId && fb.playerB.ready) {
+      fb.playerB.lastSeenAt = nowMs;
+    }
+
+    return this.serializeFriendlyBattleSummary(fb);
+  }
+
+  registerFriendlyBattleRoom(inviteId, battleRoomId, userId = '') {
+    if (!battleRoomId || !String(battleRoomId).startsWith('battle-')) return false;
+    const fb = this.friendlyBattles.get(inviteId);
+    if (!fb) return false;
+    if (userId && fb.playerA.userId !== userId && fb.playerB.userId !== userId) {
+      return false;
+    }
+    fb.battleRoomId = battleRoomId;
+    if (fb.status !== 'completed') {
+      fb.status = 'active';
+    }
+    fb.updatedAt = new Date().toISOString();
+    fb.updatedAtMs = Date.now();
+    return true;
+  }
+
+  finalizeFriendlyBattle(fb, roomId, winnerNick) {
+    if (!fb || fb.status === 'completed') return;
+    this.finalizedRooms.add(roomId);
+
+    const sanitizedWinner = this.sanitizeNick(winnerNick).toLowerCase();
+    const nickA = this.sanitizeNick(fb.playerA.nick).toLowerCase();
+    const nickB = this.sanitizeNick(fb.playerB.nick).toLowerCase();
+
+    if (sanitizedWinner === nickA) {
+      fb.winnerId = fb.playerA.userId;
+      fb.winnerName = fb.playerA.displayName;
+      fb.scoreA = 1;
+    } else if (sanitizedWinner === nickB) {
+      fb.winnerId = fb.playerB.userId;
+      fb.winnerName = fb.playerB.displayName;
+      fb.scoreB = 1;
+    } else {
+      fb.winnerName = winnerNick || 'Vencedor';
+    }
+
+    fb.battleRoomId = roomId;
+    fb.status = 'completed';
+    fb.updatedAt = new Date().toISOString();
+    fb.updatedAtMs = Date.now();
+  }
+
+  listFriendlyBattlesForUser(userId) {
+    this.cleanupFriendlyBattles();
+    if (!userId) return [];
+    const results = [];
+    for (const fb of this.friendlyBattles.values()) {
+      if (fb.playerA.userId !== userId && fb.playerB.userId !== userId) continue;
+      if (fb.status === 'declined' || fb.status === 'cancelled') continue;
+      // Exibe batalhas completadas apenas nos últimos 2 minutos para feedback imediato
+      if (fb.status === 'completed' && Date.now() - (fb.updatedAtMs || 0) > 2 * 60 * 1000) {
+        continue;
+      }
+      results.push(this.serializeFriendlyBattleSummary(fb));
+    }
+    return results.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   }
 }
 
