@@ -20,6 +20,7 @@ import {
 import { propagateTopCutBracket, ShowdownBridge } from './showdownBridge.js';
 import { createShowdownLocalServer } from './showdownLocalServer.js';
 import { kickTournamentParticipant } from './tournamentKick.js';
+import { UserPresenceTracker } from './userPresence.js';
 
 const { Pool } = pg;
 
@@ -146,7 +147,7 @@ function createInitialSeedData() {
   return { users, friendships, messages, tournaments: [], deletedTournamentIds: [], accountSessions: [], accountData: {} };
 }
 
-function toPublicUser(u) {
+function toPublicUser(u, isOnline = false) {
   return {
     id: u.id,
     username: u.username,
@@ -154,6 +155,7 @@ function toPublicUser(u) {
     passwordHash: '',
     salt: '',
     createdAt: u.createdAt,
+    isOnline: Boolean(isOnline),
   };
 }
 
@@ -348,6 +350,7 @@ function mapPgMessage(row) {
 }
 
 const app = express();
+const presenceTracker = new UserPresenceTracker();
 app.use(cors());
 
 app.get(['/healthz', '/api/health'], (_req, res) => {
@@ -404,6 +407,7 @@ app.delete('/api/account-session', async (req, res) => {
       db.accountSessions = db.accountSessions.filter((session) => session.tokenHash !== hash);
       saveLocalDatabase(db);
     }
+    presenceTracker.markOffline(userId);
     return res.json({ ok: true });
   } catch (err) {
     console.error('Erro ao encerrar sessão da conta:', err);
@@ -411,10 +415,36 @@ app.delete('/api/account-session', async (req, res) => {
   }
 });
 
+app.post('/api/presence/heartbeat', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Sessão inválida ou expirada.' });
+    presenceTracker.markOnline(userId);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, userId, onlineUserIds: presenceTracker.getOnlineUserIds() });
+  } catch (err) {
+    console.error('Erro em POST /api/presence/heartbeat:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao atualizar presença.' });
+  }
+});
+
+app.post('/api/presence/offline', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) return res.status(401).json({ ok: false, error: 'Sessão inválida ou expirada.' });
+    presenceTracker.markOffline(userId);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Erro em POST /api/presence/offline:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao encerrar presença.' });
+  }
+});
+
 app.get('/api/account-data', async (req, res) => {
   try {
     const userId = await accountUser(req);
     if (!userId) return res.status(401).json({ ok: false, error: 'Entre novamente para sincronizar seus dados.' });
+    presenceTracker.markOnline(userId);
     if (pool) {
       const { rows } = await pool.query('SELECT revision, data FROM gls_account_data WHERE user_id = $1', [userId]);
       return res.json({ ok: true, revision: rows[0]?.revision ?? 0, data: rows[0]?.data ?? { teams: {}, regulations: {} } });
@@ -431,6 +461,7 @@ app.put('/api/account-data', async (req, res) => {
   try {
     const userId = await accountUser(req);
     if (!userId) return res.status(401).json({ ok: false, error: 'Entre novamente para sincronizar seus dados.' });
+    presenceTracker.markOnline(userId);
     const { revision, data } = req.body ?? {};
     if (!Number.isSafeInteger(revision) || revision < 0 || !data || typeof data !== 'object' ||
         !data.teams || typeof data.teams !== 'object' || Array.isArray(data.teams) ||
@@ -511,8 +542,16 @@ app.get('/api/health', async (_req, res) => {
 // ==========================================
 // USUÁRIOS & AUTENTICAÇÃO
 // ==========================================
-app.get('/api/users', async (_req, res) => {
+app.get('/api/users', async (req, res) => {
   try {
+    const callerId = await accountUser(req);
+    if (callerId) {
+      presenceTracker.markOnline(callerId);
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    const onlineUserIds = presenceTracker.getOnlineUserIds();
+    const onlineSet = new Set(onlineUserIds);
+
     if (pool) {
       const { rows } = await pool.query(
         'SELECT id, username, normalized_username, created_at FROM gls_users ORDER BY username ASC'
@@ -524,15 +563,16 @@ app.get('/api/users', async (_req, res) => {
         passwordHash: '',
         salt: '',
         createdAt: new Date(r.created_at).toISOString(),
+        isOnline: onlineSet.has(r.id),
       }));
-      return res.json({ ok: true, users });
+      return res.json({ ok: true, users, onlineUserIds });
     }
 
     const db = loadLocalDatabase();
     const publicUsers = db.users
-      .map(toPublicUser)
+      .map((u) => toPublicUser(u, onlineSet.has(u.id)))
       .sort((a, b) => a.username.localeCompare(b.username));
-    return res.json({ ok: true, users: publicUsers });
+    return res.json({ ok: true, users: publicUsers, onlineUserIds });
   } catch (err) {
     console.error('Erro em GET /api/users:', err);
     return res.status(500).json({ ok: false, error: 'Erro interno ao buscar usuários.' });
@@ -589,9 +629,12 @@ app.post('/api/auth/register', async (req, res) => {
         [id, trimmed, normalized, passwordHash, salt, createdAt]
       );
 
+      const token = await createAccountToken(id);
+      presenceTracker.markOnline(id);
+
       return res.status(201).json({
         ok: true,
-        session: { userId: id, username: trimmed, token: await createAccountToken(id) },
+        session: { userId: id, username: trimmed, token },
         user: {
           id,
           username: trimmed,
@@ -599,6 +642,7 @@ app.post('/api/auth/register', async (req, res) => {
           passwordHash: '',
           salt: '',
           createdAt,
+          isOnline: true,
         },
       });
     }
@@ -623,10 +667,13 @@ app.post('/api/auth/register', async (req, res) => {
     db.users.unshift(newUser);
     saveLocalDatabase(db);
 
+    const token = await createAccountToken(newUser.id);
+    presenceTracker.markOnline(newUser.id);
+
     return res.status(201).json({
       ok: true,
-      session: { userId: newUser.id, username: newUser.username, token: await createAccountToken(newUser.id) },
-      user: toPublicUser(newUser),
+      session: { userId: newUser.id, username: newUser.username, token },
+      user: toPublicUser(newUser, true),
     });
   } catch (err) {
     console.error('Erro em POST /api/auth/register:', err);
@@ -689,9 +736,12 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
 
+    const token = await createAccountToken(user.id);
+    presenceTracker.markOnline(user.id);
+
     return res.json({
       ok: true,
-      session: { userId: user.id, username: user.username, token: await createAccountToken(user.id) },
+      session: { userId: user.id, username: user.username, token },
     });
   } catch (err) {
     console.error('Erro em POST /api/auth/login:', err);
@@ -1111,6 +1161,10 @@ app.get('/api/messages/:userId', async (req, res) => {
 
 app.post('/api/messages', async (req, res) => {
   try {
+    const callerId = await accountUser(req);
+    if (callerId) {
+      presenceTracker.markOnline(callerId);
+    }
     const { senderId, senderUsername, recipientId, text, attachment } = req.body ?? {};
     const trimmed = typeof text === 'string' ? text.trim() : '';
 
@@ -2733,6 +2787,7 @@ app.get('/api/friendly-battles', async (req, res) => {
     if (!callerId) {
       return res.status(401).json({ ok: false, error: 'Faça login para ver batalhas amistosas.' });
     }
+    presenceTracker.markOnline(callerId);
     res.setHeader('Cache-Control', 'no-store');
     const invites = showdownBridge.listFriendlyBattlesForUser(callerId);
     return res.json({ ok: true, invites });
@@ -2748,6 +2803,7 @@ app.post('/api/friendly-battles/invite', async (req, res) => {
     if (!callerId) {
       return res.status(401).json({ ok: false, error: 'Faça login para convidar para uma batalha.' });
     }
+    presenceTracker.markOnline(callerId);
 
     const {
       targetUserId,
@@ -2781,6 +2837,13 @@ app.post('/api/friendly-battles/invite', async (req, res) => {
       });
     }
 
+    if (!presenceTracker.isOnline(target.id)) {
+      return res.status(409).json({
+        ok: false,
+        error: `${target.username} está offline no momento. Só é possível desafiar treinadores online.`,
+      });
+    }
+
     const safeFormat = battleFormat === 'singles' ? 'singles' : 'doubles';
     const parsedGen = Number(generation);
     const safeGen = Number.isInteger(parsedGen) && parsedGen >= 1 && parsedGen <= 9 ? parsedGen : 9;
@@ -2811,6 +2874,7 @@ app.post('/api/friendly-battles/:inviteId/accept', async (req, res) => {
     if (!callerId) {
       return res.status(401).json({ ok: false, error: 'Faça login para aceitar a batalha.' });
     }
+    presenceTracker.markOnline(callerId);
 
     const { inviteId } = req.params;
     const { teamSnapshot } = req.body ?? {};
@@ -2836,6 +2900,7 @@ app.post('/api/friendly-battles/:inviteId/join', async (req, res) => {
     if (!callerId) {
       return res.status(401).json({ ok: false, error: 'Faça login para entrar na arena.' });
     }
+    presenceTracker.markOnline(callerId);
 
     const { inviteId } = req.params;
     const { teamSnapshot } = req.body ?? {};

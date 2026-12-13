@@ -132,8 +132,11 @@ interface AuthActionResult {
 
 interface AuthState {
   users: UserAccount[];
+  onlineUserIds: string[];
   session: AuthSession | null;
   isReady: boolean;
+  isUserOnline: (userId: string) => boolean;
+  sendPresenceHeartbeat: () => Promise<void>;
   initAuth: () => Promise<void>;
   syncUsersFromStorage: () => Promise<void>;
   login: (username: string, password: string, rememberMe?: boolean) => Promise<AuthActionResult>;
@@ -151,10 +154,52 @@ interface AuthState {
   logout: () => void;
 }
 
+const initialSession = loadStoredSession();
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   users: loadStoredUsers(),
-  session: loadStoredSession(),
+  onlineUserIds: initialSession?.userId ? [initialSession.userId] : [],
+  session: initialSession,
   isReady: false,
+
+  isUserOnline: (userId) => {
+    if (!userId) return false;
+    const state = get();
+    if (state.session?.userId === userId) return true;
+    if (state.onlineUserIds.includes(userId)) return true;
+    const matched = state.users.find((u) => u.id === userId);
+    return matched?.isOnline === true;
+  },
+
+  sendPresenceHeartbeat: async () => {
+    const session = get().session;
+    if (!session?.token || !session?.userId) return;
+    try {
+      const res = await fetch('/api/presence/heartbeat', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.token}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { ok?: boolean; onlineUserIds?: unknown };
+      if (data.ok && Array.isArray(data.onlineUserIds)) {
+        const nextOnlineIds = data.onlineUserIds.filter((id): id is string => typeof id === 'string');
+        const nextSet = new Set(nextOnlineIds);
+        const currentIds = get().onlineUserIds;
+        const idsChanged =
+          currentIds.length !== nextOnlineIds.length ||
+          nextOnlineIds.some((id, idx) => currentIds[idx] !== id);
+        if (idsChanged) {
+          set((state) => ({
+            onlineUserIds: nextOnlineIds,
+            users: state.users.map((u) => ({ ...u, isOnline: nextSet.has(u.id) })),
+          }));
+        }
+      }
+    } catch {
+      // ignora erro temporário de rede
+    }
+  },
 
   initAuth: async () => {
     const existing = loadStoredUsers();
@@ -168,19 +213,39 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   syncUsersFromStorage: async () => {
+    const session = get().session;
+    const token = session?.token;
     try {
-      const res = await fetch('/api/users', { cache: 'no-store' });
+      const res = await fetch('/api/users', {
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       const data = await res.json();
       if (data.ok && Array.isArray(data.users)) {
-        if (JSON.stringify(get().users) !== JSON.stringify(data.users)) {
-          set({ users: data.users });
+        const nextOnlineIds: string[] = Array.isArray(data.onlineUserIds)
+          ? data.onlineUserIds.filter((id: unknown): id is string => typeof id === 'string')
+          : (data.users as UserAccount[])
+              .filter((u) => u.isOnline === true)
+              .map((u) => u.id);
+        const usersChanged = JSON.stringify(get().users) !== JSON.stringify(data.users);
+        const onlineChanged =
+          JSON.stringify(get().onlineUserIds) !== JSON.stringify(nextOnlineIds);
+        if (usersChanged || onlineChanged) {
+          set({ users: data.users, onlineUserIds: nextOnlineIds });
         }
         return;
       }
     } catch {
       // fallback para armazenamento local se offline
     }
-    set({ users: loadStoredUsers() });
+    const fallbackOnline = session?.userId ? [session.userId] : [];
+    set({
+      users: loadStoredUsers().map((u) => ({
+        ...u,
+        isOnline: session?.userId ? u.id === session.userId : false,
+      })),
+      onlineUserIds: fallbackOnline,
+    });
   },
 
   login: async (usernameInput, password, rememberMe = true) => {
@@ -206,7 +271,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           token: data.session.token,
         };
         persistSession(session, rememberMe);
-        set({ session });
+        set((state) => ({
+          session,
+          onlineUserIds: Array.from(new Set([...state.onlineUserIds, session.userId])),
+        }));
         await get().syncUsersFromStorage();
         return { ok: true };
       } else if (data.error) {
@@ -235,7 +303,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     };
 
     persistSession(session, rememberMe);
-    set({ users, session });
+    set({ users, session, onlineUserIds: [session.userId] });
     return { ok: true };
   },
 
@@ -277,7 +345,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           token: data.session.token,
         };
         persistSession(session, rememberMe);
-        set({ session });
+        set((state) => ({
+          session,
+          onlineUserIds: Array.from(new Set([...state.onlineUserIds, session.userId])),
+        }));
         await get().syncUsersFromStorage();
         return { ok: true };
       } else if (data.error) {
@@ -314,7 +385,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     };
 
     persistSession(session, rememberMe);
-    set({ users: nextUsers, session });
+    set({ users: nextUsers, session, onlineUserIds: [session.userId] });
     return { ok: true };
   },
 
@@ -381,11 +452,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       void fetch('/api/account-session', {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
+        keepalive: true,
       }).then((response) => {
         if (!response.ok) console.warn('Não foi possível encerrar a sessão no servidor:', response.status);
       }).catch((error: unknown) => console.warn('Não foi possível encerrar a sessão no servidor:', error));
     }
     persistSession(null);
-    set({ session: null });
+    set((state) => ({
+      session: null,
+      onlineUserIds: [],
+      users: state.users.map((u) => ({ ...u, isOnline: false })),
+    }));
   },
 }));

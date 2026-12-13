@@ -24,7 +24,7 @@ import { AsyncStateNotice } from '../components/feedback/AsyncStateNotice';
 import { startAccountSync, useAccountSyncStatus } from '../services/storage/accountSync';
 
 export const Layout: React.FC = () => {
-  const { session, logout, syncUsersFromStorage } = useAuthStore();
+  const { session, logout, syncUsersFromStorage, sendPresenceHeartbeat } = useAuthStore();
   const { regulations, activeRegulationId, claimLegacyRegulations, syncTournamentRegulation } = useRegulationsStore();
   const { claimLegacyTeams } = useTeamsStore();
   const { friendships, messages, initSocialForUser } = useSocialStore();
@@ -66,12 +66,22 @@ export const Layout: React.FC = () => {
     claimLegacyRegulations(session.userId);
     claimLegacyTeams(session.userId);
     const stopAccountSync = startAccountSync(session.userId, session.token);
+    void sendPresenceHeartbeat();
     void initSocialForUser(session.userId);
     void syncUsersFromStorage();
     void syncTournamentsFromServer();
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void sendPresenceHeartbeat();
+        void syncUsersFromStorage();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
+        void sendPresenceHeartbeat();
         void initSocialForUser(session.userId);
         void syncUsersFromStorage();
         void syncTournamentsFromServer();
@@ -80,6 +90,7 @@ export const Layout: React.FC = () => {
 
     return () => {
       stopAccountSync();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.clearInterval(interval);
     };
   }, [
@@ -89,6 +100,7 @@ export const Layout: React.FC = () => {
     claimLegacyTeams,
     initSocialForUser,
     syncUsersFromStorage,
+    sendPresenceHeartbeat,
     syncTournamentsFromServer,
   ]);
 

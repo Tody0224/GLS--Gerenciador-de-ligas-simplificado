@@ -5,6 +5,7 @@ export interface UserAccount {
   passwordHash: string;
   salt: string;
   createdAt: string;
+  isOnline?: boolean;
 }
 
 export interface AuthSession {

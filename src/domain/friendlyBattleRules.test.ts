@@ -3,9 +3,12 @@ import {
   DEFAULT_DOUBLES_CUSTOM_RULES,
   formatFriendlyBattleSummaryLabel,
   getDefaultRulesForFormat,
+  getFriendlyChallengeOfflineError,
   isDefaultDoublesRules,
+  isTrainerOnline,
   mergePresetAndExtraRules,
   parseCustomRulesList,
+  sortFriendsByOnlineAndName,
   splitCustomRulesByPreset,
   validateTeamForFriendlyCustomRules,
   validateTeamForFriendlyRegulation,
@@ -110,5 +113,35 @@ describe('friendlyBattleRules', () => {
 
     const errors = validateTeamForFriendlyCustomRules(team, [...DEFAULT_DOUBLES_CUSTOM_RULES]);
     expect(errors).toHaveLength(3);
+  });
+
+  it('resolves online status and sorts online friends first while keeping offline friends listed', () => {
+    const users = [
+      { id: 'u1', isOnline: true },
+      { id: 'u2', isOnline: false },
+      { id: 'u3' },
+    ];
+    const onlineIds = ['u1', 'u3'];
+
+    expect(isTrainerOnline('u1', onlineIds, users, 'me')).toBe(true);
+    expect(isTrainerOnline('u2', onlineIds, users, 'me')).toBe(false);
+    expect(isTrainerOnline('u3', onlineIds, users, 'me')).toBe(true);
+    expect(isTrainerOnline('me', [], users, 'me')).toBe(true);
+
+    const friends = [
+      { userId: 'u2', username: 'ana' },
+      { userId: 'u3', username: 'carlos' },
+      { userId: 'u4', username: 'bruno' },
+      { userId: 'u1', username: 'zeca' },
+    ];
+
+    const sorted = sortFriendsByOnlineAndName(friends, (id) =>
+      isTrainerOnline(id, onlineIds, users, 'me')
+    );
+
+    expect(sorted.map((f) => f.username)).toEqual(['carlos', 'zeca', 'ana', 'bruno']);
+    expect(getFriendlyChallengeOfflineError('cynthia')).toBe(
+      'cynthia está offline no momento. Só é possível desafiar treinadores online.'
+    );
   });
 });

@@ -741,4 +741,58 @@ describe('regulation synchronization', () => {
       []
     );
   });
+
+  it('permite criar campeonato com o mesmo nome da liga/regulação mesmo com torneio legado sem inviteCode', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body)) as { tournament: Tournament };
+        return new Response(JSON.stringify({ ok: true, tournament: body.tournament }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true, tournaments: [] }), { status: 200 });
+    }));
+
+    const leagueReg: Regulation = {
+      ...regulation,
+      id: 'league-reg-1',
+      name: 'Liga Lixão',
+      ownerUserId: 'organizer',
+    };
+    const legacyTournamentWithoutInvite = {
+      ...tournament,
+      id: 'legacy-no-invite',
+      inviteCode: undefined as unknown as string,
+    };
+
+    useAuthStore.setState({
+      session: {
+        userId: 'organizer',
+        username: 'Organizador',
+        token: 'tok-org',
+        loggedInAt: '2026-01-01T00:00:00.000Z',
+      },
+    });
+    useRegulationsStore.setState({ regulations: [leagueReg], activeRegulationId: leagueReg.id });
+    useTournamentsStore.setState({ tournaments: [legacyTournamentWithoutInvite] });
+
+    const created = useTournamentsStore.getState().createTournament({
+      name: 'Liga Lixão',
+      description: 'Campeonato com o mesmo nome da liga',
+      maxParticipants: 8,
+      regulation: leagueReg,
+      seriesFormat: 'MD3',
+      topCutSize: 4,
+      totalSwissRounds: 3,
+    });
+
+    expect(created.id).toBeTruthy();
+    expect(created.name).toBe('Liga Lixão');
+    expect(created.regulationSnapshot.name).toBe('Liga Lixão');
+    expect(created.inviteCode).toMatch(/^PK-[A-Z0-9]{6}$/);
+
+    useRegulationsStore.getState().syncTournamentRegulation(created, 'organizer', true);
+    expect(useRegulationsStore.getState().regulations[0].id).toBe(leagueReg.id);
+    await vi.waitFor(() =>
+      expect(useTournamentsStore.getState().pendingTournamentIds).toEqual([])
+    );
+  });
 });

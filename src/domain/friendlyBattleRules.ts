@@ -272,3 +272,40 @@ export function validateTeamForFriendlyCustomRules(
 
   return errors;
 }
+
+export interface FriendListEntry {
+  userId: string;
+  username: string;
+}
+
+export function isTrainerOnline(
+  userId: string,
+  onlineUserIds: readonly string[],
+  users?: readonly { id: string; isOnline?: boolean }[],
+  currentUserId?: string | null
+): boolean {
+  if (!userId) return false;
+  if (currentUserId && userId === currentUserId) return true;
+  if (onlineUserIds.includes(userId)) return true;
+  if (users) {
+    const matched = users.find((u) => u.id === userId);
+    if (matched?.isOnline === true) return true;
+  }
+  return false;
+}
+
+export function sortFriendsByOnlineAndName<T extends FriendListEntry>(
+  friends: readonly T[],
+  isOnlineFn: (userId: string) => boolean
+): T[] {
+  return [...friends].sort((a, b) => {
+    const aOnline = isOnlineFn(a.userId) ? 0 : 1;
+    const bOnline = isOnlineFn(b.userId) ? 0 : 1;
+    if (aOnline !== bOnline) return aOnline - bOnline;
+    return a.username.localeCompare(b.username);
+  });
+}
+
+export function getFriendlyChallengeOfflineError(username: string): string {
+  return `${username} está offline no momento. Só é possível desafiar treinadores online.`;
+}

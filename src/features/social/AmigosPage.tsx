@@ -39,6 +39,7 @@ import {
   FriendContactView,
 } from '../../domain/models/social';
 import { getVersionLabel } from '../../domain/constants/versionGroups';
+import { isTrainerOnline } from '../../domain/friendlyBattleRules';
 
 function formatMessageTime(iso: string): string {
   try {
@@ -79,6 +80,7 @@ function getInitials(username: string): string {
 export const AmigosPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
   const users = useAuthStore((s) => s.users);
+  const onlineUserIds = useAuthStore((s) => s.onlineUserIds);
 
   const {
     friendships,
@@ -228,6 +230,9 @@ export const AmigosPage: React.FC = () => {
     () => friendsList.find((f) => f.friendUserId === selectedFriendId) ?? null,
     [friendsList, selectedFriendId]
   );
+  const activeFriendOnline = activeFriend
+    ? isTrainerOnline(activeFriend.friendUserId, onlineUserIds, users, currentUserId)
+    : false;
 
   const activeConversationMessages = useMemo(() => {
     if (!currentUserId || !activeFriend) return [];
@@ -680,6 +685,12 @@ export const AmigosPage: React.FC = () => {
                 ) : (
                   filteredFriends.map((friend) => {
                     const isSelected = activeFriend?.friendUserId === friend.friendUserId;
+                    const friendIsOnline = isTrainerOnline(
+                      friend.friendUserId,
+                      onlineUserIds,
+                      users,
+                      currentUserId
+                    );
                     const lastPreview = friend.lastMessage
                       ? friend.lastMessage.text ||
                         (friend.lastMessage.attachment?.type === 'regulation'
@@ -702,7 +713,17 @@ export const AmigosPage: React.FC = () => {
                           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center font-bold text-xs text-white shadow">
                             {getInitials(friend.friendUsername)}
                           </div>
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-900 absolute bottom-0 right-0" />
+                          <span
+                            title={friendIsOnline ? 'Online' : 'Offline'}
+                            aria-label={
+                              friendIsOnline
+                                ? `${friend.friendUsername} online`
+                                : `${friend.friendUsername} offline`
+                            }
+                            className={`w-2.5 h-2.5 rounded-full ring-2 ring-slate-900 absolute bottom-0 right-0 ${
+                              friendIsOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                            }`}
+                          />
                         </div>
 
                         <div className="flex-1 min-w-0">
@@ -880,9 +901,17 @@ export const AmigosPage: React.FC = () => {
                     <h3 className="font-bold text-sm text-white truncate">
                       {activeFriend.friendUsername}
                     </h3>
-                    <p className="text-[11px] text-emerald-400 flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      <span>Treinador conectado</span>
+                    <p
+                      className={`text-[11px] flex items-center gap-1.5 ${
+                        activeFriendOnline ? 'text-emerald-400' : 'text-slate-400'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          activeFriendOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                        }`}
+                      />
+                      <span>{activeFriendOnline ? 'Online agora' : 'Offline'}</span>
                     </p>
                   </div>
                 </div>
@@ -890,17 +919,22 @@ export const AmigosPage: React.FC = () => {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
+                    disabled={!activeFriendOnline}
                     onClick={() =>
                       openFriendlyInviteModal({
                         username: activeFriend.friendUsername,
                         userId: activeFriend.friendUserId,
                       })
                     }
-                    title={`Convidar ${activeFriend.friendUsername} para uma batalha amistosa`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors shadow"
+                    title={
+                      activeFriendOnline
+                        ? `Convidar ${activeFriend.friendUsername} para uma batalha amistosa`
+                        : `${activeFriend.friendUsername} está offline — só é possível desafiar treinadores online`
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none text-xs font-bold text-white transition-colors shadow"
                   >
                     <Swords className="w-3.5 h-3.5" />
-                    <span>Batalhar</span>
+                    <span>{activeFriendOnline ? 'Batalhar' : 'Offline'}</span>
                   </button>
 
                   {activeConversationMessages.length > 0 && (

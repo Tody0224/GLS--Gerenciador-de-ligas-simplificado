@@ -22,8 +22,11 @@ import {
   FRIENDLY_CUSTOM_RULE_OPTIONS,
   FriendlyBattleFormat,
   getDefaultRulesForFormat,
+  getFriendlyChallengeOfflineError,
   isDefaultDoublesRules,
+  isTrainerOnline,
   mergePresetAndExtraRules,
+  sortFriendsByOnlineAndName,
   validateTeamForFriendlyCustomRules,
   validateTeamForFriendlyRegulation,
 } from '../../../domain/friendlyBattleRules';
@@ -33,6 +36,7 @@ import { useEscapeKey } from '../../../hooks/useEscapeKey';
 export const FriendlyBattleInviteModal: React.FC = () => {
   const session = useAuthStore((s) => s.session);
   const users = useAuthStore((s) => s.users);
+  const onlineUserIds = useAuthStore((s) => s.onlineUserIds);
   const teams = useTeamsStore((s) => s.teams);
   const friendships = useSocialStore((s) => s.friendships);
   const regulations = useRegulationsStore((s) => s.regulations);
@@ -89,13 +93,16 @@ export const FriendlyBattleInviteModal: React.FC = () => {
     return users
       .filter((u) => u.id !== currentUserId && u.normalizedUsername.includes(q))
       .sort((a, b) => {
+        const aOnline = isTrainerOnline(a.id, onlineUserIds, users, currentUserId) ? 0 : 1;
+        const bOnline = isTrainerOnline(b.id, onlineUserIds, users, currentUserId) ? 0 : 1;
+        if (aOnline !== bOnline) return aOnline - bOnline;
         const aFriend = friendIds.has(a.id) ? 0 : 1;
         const bFriend = friendIds.has(b.id) ? 0 : 1;
         if (aFriend !== bFriend) return aFriend - bFriend;
         return a.username.localeCompare(b.username);
       })
       .slice(0, 20);
-  }, [targetNick, selectedUserId, users, currentUserId, friendIds]);
+  }, [targetNick, selectedUserId, users, currentUserId, friendIds, onlineUserIds]);
 
   const quickFriends = useMemo(() => {
     if (!currentUserId) return [];
@@ -114,10 +121,35 @@ export const FriendlyBattleInviteModal: React.FC = () => {
         byUserId.set(friendId, { userId: friendId, username: friendUsername });
       }
     }
-    return Array.from(byUserId.values()).sort((a, b) =>
-      a.username.localeCompare(b.username)
+    return sortFriendsByOnlineAndName(Array.from(byUserId.values()), (userId) =>
+      isTrainerOnline(userId, onlineUserIds, users, currentUserId)
     );
-  }, [friendships, currentUserId]);
+  }, [friendships, currentUserId, onlineUserIds, users]);
+
+  const matchedTargetUser = useMemo(() => {
+    if (selectedUserId) {
+      return users.find((u) => u.id === selectedUserId) ?? null;
+    }
+    const normalizedNick = targetNick.trim().toLowerCase();
+    if (!normalizedNick) return null;
+    return (
+      users.find(
+        (u) =>
+          u.id !== currentUserId &&
+          (u.normalizedUsername || u.username.toLowerCase()) === normalizedNick
+      ) ?? null
+    );
+  }, [selectedUserId, targetNick, users, currentUserId]);
+
+  const isTargetOffline = Boolean(
+    matchedTargetUser &&
+      matchedTargetUser.id !== currentUserId &&
+      !isTrainerOnline(matchedTargetUser.id, onlineUserIds, users, currentUserId)
+  );
+  const offlineTargetMessage =
+    isTargetOffline && matchedTargetUser
+      ? getFriendlyChallengeOfflineError(matchedTargetUser.username)
+      : null;
 
   // Inicializa o modal mantendo Doubles + regras padrão selecionadas por default
   useEffect(() => {
@@ -200,6 +232,11 @@ export const FriendlyBattleInviteModal: React.FC = () => {
     const cleanedNick = targetNick.trim();
     if (!cleanedNick && !selectedUserId) {
       setErrorMessage('Informe o nick do treinador ou selecione um amigo.');
+      return;
+    }
+
+    if (offlineTargetMessage) {
+      setErrorMessage(offlineTargetMessage);
       return;
     }
 
@@ -303,24 +340,50 @@ export const FriendlyBattleInviteModal: React.FC = () => {
 
               {trainerSuggestions.length > 0 && (
                 <div className="absolute left-0 right-0 top-full mt-1 z-20 max-h-48 overflow-y-auto rounded-xl bg-slate-950 border border-slate-700 shadow-2xl">
-                  {trainerSuggestions.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        setTargetNick(u.username);
-                        setSelectedUserId(u.id);
-                      }}
-                      className="w-full px-3.5 py-2 text-left text-xs text-slate-200 hover:bg-indigo-600/20 flex items-center justify-between"
-                    >
-                      <span className="font-semibold">{u.username}</span>
-                      {friendIds.has(u.id) ? (
-                        <span className="text-[10px] font-semibold text-emerald-400">Amigo</span>
-                      ) : (
-                        <span className="text-[10px] text-slate-400">Treinador</span>
-                      )}
-                    </button>
-                  ))}
+                  {trainerSuggestions.map((u) => {
+                    const userOnline = isTrainerOnline(u.id, onlineUserIds, users, currentUserId);
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        disabled={!userOnline}
+                        title={
+                          userOnline
+                            ? `Selecionar ${u.username}`
+                            : `${u.username} está offline — só é possível desafiar treinadores online`
+                        }
+                        onClick={() => {
+                          setTargetNick(u.username);
+                          setSelectedUserId(u.id);
+                          if (errorMessage) setErrorMessage(null);
+                        }}
+                        className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between transition-colors ${
+                          userOnline
+                            ? 'text-slate-200 hover:bg-indigo-600/20'
+                            : 'text-slate-500 opacity-60 cursor-not-allowed'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              userOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                            }`}
+                          />
+                          <span className="font-semibold truncate">{u.username}</span>
+                        </span>
+                        <span className="flex items-center gap-2 shrink-0">
+                          {friendIds.has(u.id) ? (
+                            <span className="text-[10px] font-semibold text-emerald-400">Amigo</span>
+                          ) : (
+                            <span className="text-[10px] text-slate-400">Treinador</span>
+                          )}
+                          {!userOnline && (
+                            <span className="text-[10px] font-semibold text-slate-500">Offline</span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -336,6 +399,12 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                   className="max-h-32 overflow-y-auto pr-1 flex flex-wrap items-center gap-1.5"
                 >
                   {quickFriends.map((f) => {
+                    const friendOnline = isTrainerOnline(
+                      f.userId,
+                      onlineUserIds,
+                      users,
+                      currentUserId
+                    );
                     const isChosen =
                       selectedUserId === f.userId ||
                       targetNick.trim().toLowerCase() === f.username.toLowerCase();
@@ -343,19 +412,33 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                       <button
                         key={f.userId}
                         type="button"
+                        disabled={!friendOnline}
                         data-testid="friendly-modal-quick-friend"
+                        data-online={friendOnline ? 'true' : 'false'}
+                        title={
+                          friendOnline
+                            ? `Desafiar ${f.username}`
+                            : `${f.username} está offline — só é possível desafiar treinadores online`
+                        }
                         onClick={() => {
                           setTargetNick(f.username);
                           setSelectedUserId(f.userId);
                           if (errorMessage) setErrorMessage(null);
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                          isChosen
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                          !friendOnline
+                            ? 'bg-slate-950/60 border-slate-800/80 text-slate-500 opacity-60 cursor-not-allowed'
+                            : isChosen
                             ? 'bg-indigo-600 border-indigo-500 text-white'
                             : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
                         }`}
                       >
-                        {f.username}
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            friendOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                          }`}
+                        />
+                        <span>{f.username}</span>
                       </button>
                     );
                   })}
@@ -598,10 +681,10 @@ export const FriendlyBattleInviteModal: React.FC = () => {
             )}
           </div>
 
-          {(errorMessage || liveCompatibilityIssues.length > 0) && (
+          {(errorMessage || offlineTargetMessage || liveCompatibilityIssues.length > 0) && (
             <div className="rounded-xl bg-rose-950/60 border border-rose-800/70 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
-              <span>{errorMessage || liveCompatibilityIssues[0]}</span>
+              <span>{errorMessage || offlineTargetMessage || liveCompatibilityIssues[0]}</span>
             </div>
           )}
           </div>
@@ -616,7 +699,12 @@ export const FriendlyBattleInviteModal: React.FC = () => {
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || availableTeams.length === 0 || liveCompatibilityIssues.length > 0}
+              disabled={
+                isSubmitting ||
+                availableTeams.length === 0 ||
+                liveCompatibilityIssues.length > 0 ||
+                isTargetOffline
+              }
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-white shadow transition-colors"
             >
               {isSubmitting ? (

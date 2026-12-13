@@ -27,8 +27,12 @@ export function cloneRegulationSnapshot(regulation: Regulation): Regulation {
   const { sourceTournamentId: _sourceTournamentId, appliedTournamentVotes: _appliedTournamentVotes, ...snapshot } = regulation;
   return {
     ...snapshot,
-    allowedPokemonIds: [...regulation.allowedPokemonIds],
-    bannedPokemonIds: [...regulation.bannedPokemonIds],
+    allowedPokemonIds: Array.isArray(regulation.allowedPokemonIds)
+      ? [...regulation.allowedPokemonIds]
+      : [],
+    bannedPokemonIds: Array.isArray(regulation.bannedPokemonIds)
+      ? [...regulation.bannedPokemonIds]
+      : [],
   };
 }
 
