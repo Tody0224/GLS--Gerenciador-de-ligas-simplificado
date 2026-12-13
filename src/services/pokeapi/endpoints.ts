@@ -23,6 +23,7 @@ import {
   PokemonIndexItem,
   PokemonMoveLearnDetail,
 } from '../../domain/models/pokemon';
+import { shouldCheckCandidatesDirectly } from '../../domain/calculators/pokemonFilterFusion';
 
 interface RawNamedListResponse {
   results: { name: string; url: string }[];
@@ -291,25 +292,47 @@ export async function fetchPokemonIdsByMove(
     )
   );
 
-  const expandedCandidateIds = new Set(candidateIds);
-  const batchSize = 10;
+  const useDirectCandidates = shouldCheckCandidatesDirectly(
+    allowedCandidateIds?.size,
+    candidateIds.length
+  );
 
-  for (let i = 0; i < candidateIds.length; i += batchSize) {
-    const batch = candidateIds.slice(i, i + batchSize);
-    const families = await Promise.all(batch.map((id) => fetchEvolutionFamilyPokemonIds(id)));
-    families.forEach((family) => {
-      family.forEach((id) => expandedCandidateIds.add(id));
-    });
+  const batchSize = 32;
+  let targetIds: number[];
+
+  if (useDirectCandidates && allowedCandidateIds) {
+    targetIds = Array.from(allowedCandidateIds);
+  } else {
+    const expandedCandidateIds = new Set(candidateIds);
+    const visitedFamilyIds = new Set<number>();
+
+    for (let i = 0; i < candidateIds.length; i += batchSize) {
+      const batch = candidateIds
+        .slice(i, i + batchSize)
+        .filter((id) => !visitedFamilyIds.has(id));
+      if (batch.length === 0) continue;
+
+      const families = await Promise.all(
+        batch.map((id) => fetchEvolutionFamilyPokemonIds(id))
+      );
+      families.forEach((family) => {
+        family.forEach((id) => {
+          expandedCandidateIds.add(id);
+          visitedFamilyIds.add(id);
+        });
+      });
+    }
+
+    const expandedIds = allowedCandidateIds
+      ? Array.from(allowedCandidateIds)
+      : Array.from(expandedCandidateIds);
+
+    targetIds = allowedCandidateIds
+      ? expandedIds.filter((id) => expandedCandidateIds.has(id) || id >= 10000)
+      : expandedIds;
   }
 
   const validIds = new Set<number>();
-  const expandedIds = allowedCandidateIds
-    ? Array.from(allowedCandidateIds)
-    : Array.from(expandedCandidateIds);
-
-  const targetIds = allowedCandidateIds
-    ? expandedIds.filter((id) => expandedCandidateIds.has(id) || id >= 10000)
-    : expandedIds;
 
   for (let i = 0; i < targetIds.length; i += batchSize) {
     const batch = targetIds.slice(i, i + batchSize);

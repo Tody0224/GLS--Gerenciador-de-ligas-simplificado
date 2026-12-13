@@ -7,6 +7,7 @@ import {
 } from '../models/pokemon';
 import { CompetitiveTeam, StatSpread, TeamMember } from '../models/team';
 import { getAvailablePokemonGenders } from '../validators/pokemonGender';
+import { getRequiredMegaStoneForSpecies } from '../constants/megaStones';
 
 export interface ExportPokePasteOptions {
   /**
@@ -578,6 +579,16 @@ export async function resolvePokePasteToTeamMembers(params: {
           `${formatPokeApiSlugToShowdown(speciesItem.name)}: item "${set.heldItemRaw}" não reconhecido no catálogo.`
         );
       }
+    }
+
+    const requiredMegaStone = getRequiredMegaStoneForSpecies(speciesItem.name);
+    if (requiredMegaStone) {
+      if (heldItem && heldItem !== requiredMegaStone) {
+        warnings.push(
+          `${formatPokeApiSlugToShowdown(speciesItem.name)}: item ajustado automaticamente para ${formatPokeApiSlugToShowdown(requiredMegaStone)}.`
+        );
+      }
+      heldItem = requiredMegaStone;
     }
 
     let ability = '';

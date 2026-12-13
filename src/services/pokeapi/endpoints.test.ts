@@ -465,4 +465,53 @@ describe('PokéAPI learnset and filters', () => {
       new Set([424])
     );
   });
+
+  it('skips scanning unrelated learned_by_pokemon entries when candidates are narrowed by type', async () => {
+    mockApi({
+      '/move/protect': {
+        learned_by_pokemon: [
+          { name: 'bulbasaur', url: 'https://pokeapi.co/api/v2/pokemon/1/' },
+          { name: 'squirtle', url: 'https://pokeapi.co/api/v2/pokemon/7/' },
+          { name: 'pikachu', url: 'https://pokeapi.co/api/v2/pokemon/25/' },
+        ],
+      },
+      '/pokemon/6': pokemonResponse(6, 'charizard', [
+        { name: 'flamethrower', versionGroups: ['scarlet-violet'], method: 'level-up' },
+      ]),
+      '/pokemon-species/charizard': speciesResponse('charmeleon', 2),
+      '/evolution-chain/2': {
+        chain: {
+          species: { name: 'charmander', url: 'https://pokeapi.co/api/v2/pokemon-species/4/' },
+          evolves_to: [
+            {
+              species: { name: 'charmeleon', url: 'https://pokeapi.co/api/v2/pokemon-species/5/' },
+              evolves_to: [
+                {
+                  species: { name: 'charizard', url: 'https://pokeapi.co/api/v2/pokemon-species/6/' },
+                  evolves_to: [],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      '/pokemon/charmeleon': pokemonResponse(5, 'charmeleon', [
+        { name: 'protect', versionGroups: ['scarlet-violet'], method: 'machine' },
+      ]),
+      '/pokemon-species/charmeleon': speciesResponse('charmander', 2),
+      '/pokemon/charmander': pokemonResponse(4, 'charmander', []),
+      '/pokemon-species/charmander': speciesResponse(null, 2),
+      '/pokemon/37': pokemonResponse(37, 'vulpix', [
+        { name: 'ember', versionGroups: ['scarlet-violet'], method: 'level-up' },
+      ]),
+      '/pokemon-species/vulpix': speciesResponse(null, 15),
+    });
+
+    const result = await fetchPokemonIdsByMove('protect', 'scarlet-violet', new Set([6, 37]));
+
+    expect(result).toEqual(new Set([6]));
+    expect(fetchPokeApiMock).not.toHaveBeenCalledWith('/pokemon/1');
+    expect(fetchPokeApiMock).not.toHaveBeenCalledWith('/pokemon/7');
+    expect(fetchPokeApiMock).not.toHaveBeenCalledWith('/pokemon/25');
+  });
 });

@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
+  applyOrganizerRegulationUpdate,
   cancelOpenPokemonVotes,
   cancelPokemonVote,
   castPokemonVote,
@@ -142,7 +143,7 @@ function createInitialSeedData() {
     },
   ];
 
-  return { users, friendships, messages, tournaments: [], accountSessions: [], accountData: {} };
+  return { users, friendships, messages, tournaments: [], deletedTournamentIds: [], accountSessions: [], accountData: {} };
 }
 
 function toPublicUser(u) {
@@ -181,6 +182,7 @@ function loadLocalDatabase() {
       friendships: Array.isArray(parsed.friendships) ? parsed.friendships : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       tournaments: Array.isArray(parsed.tournaments) ? parsed.tournaments : [],
+      deletedTournamentIds: Array.isArray(parsed.deletedTournamentIds) ? parsed.deletedTournamentIds : [],
       accountSessions: Array.isArray(parsed.accountSessions) ? parsed.accountSessions : [],
       accountData: parsed.accountData && typeof parsed.accountData === 'object' ? parsed.accountData : {},
     };
@@ -246,6 +248,10 @@ async function initPostgresDatabase() {
       id TEXT PRIMARY KEY,
       data JSONB NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS gls_deleted_tournaments (
+      id TEXT PRIMARY KEY,
+      deleted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
 
@@ -2233,6 +2239,38 @@ app.post('/api/tournaments/:id/kick', async (req, res) => {
   }
 });
 
+app.post('/api/tournaments/:id/regulation', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({
+        ok: false,
+        error: 'Entre na sua conta para editar a regulação do campeonato.',
+      });
+    }
+    const { regulation } = req.body ?? {};
+    const result = await updateTournamentAtomically(req.params.id, (tournament) =>
+      applyOrganizerRegulationUpdate(tournament, callerId, regulation)
+    );
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({
+        ok: false,
+        error: result.error ?? 'Não foi possível atualizar a regulação do campeonato.',
+      });
+    }
+    return res.json({
+      ok: true,
+      tournament: toPublicTournament(result.tournament, callerId),
+    });
+  } catch (err) {
+    console.error('Erro em POST /api/tournaments/:id/regulation:', err);
+    return res.status(500).json({
+      ok: false,
+      error: 'Erro ao atualizar a regulação do campeonato.',
+    });
+  }
+});
+
 app.put('/api/tournaments/:id', async (req, res) => {
   tournamentReadCache.delete(req.params.id);
   try {
@@ -2249,6 +2287,19 @@ app.put('/api/tournaments/:id', async (req, res) => {
       try {
         await client.query('BEGIN');
         transactionStarted = true;
+        const deletedCheck = await client.query(
+          'SELECT id FROM gls_deleted_tournaments WHERE id = $1',
+          [id]
+        );
+        if (deletedCheck.rows.length > 0) {
+          await client.query('ROLLBACK');
+          transactionStarted = false;
+          return res.status(410).json({
+            ok: false,
+            deleted: true,
+            error: 'Este campeonato foi excluído permanentemente.',
+          });
+        }
         const { rows } = await client.query(
           'SELECT data FROM gls_tournaments WHERE id = $1 FOR UPDATE',
           [id]
@@ -2295,6 +2346,13 @@ app.put('/api/tournaments/:id', async (req, res) => {
     }
 
     const db = loadLocalDatabase();
+    if (Array.isArray(db.deletedTournamentIds) && db.deletedTournamentIds.includes(id)) {
+      return res.status(410).json({
+        ok: false,
+        deleted: true,
+        error: 'Este campeonato foi excluído permanentemente.',
+      });
+    }
     const idx = db.tournaments.findIndex((t) => t.id === id);
     if (
       idx !== -1 &&
@@ -2560,14 +2618,59 @@ app.get('/api/tournaments/:id/matches/:matchId/battle/status', async (req, res) 
 app.delete('/api/tournaments/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Entre novamente para excluir o campeonato.' });
+    }
+    tournamentReadCache.delete(id);
 
     if (pool) {
-      await pool.query('DELETE FROM gls_tournaments WHERE id = $1', [id]);
+      const client = await pool.connect();
+      let transactionStarted = false;
+      try {
+        await client.query('BEGIN');
+        transactionStarted = true;
+        const { rows } = await client.query(
+          'SELECT data FROM gls_tournaments WHERE id = $1 FOR UPDATE',
+          [id]
+        );
+        const existing = rows[0]?.data;
+        if (existing && existing.organizerUserId && existing.organizerUserId !== callerId) {
+          await client.query('ROLLBACK');
+          transactionStarted = false;
+          return res.status(403).json({
+            ok: false,
+            error: 'Apenas o criador do campeonato pode excluí-lo.',
+          });
+        }
+        await client.query('DELETE FROM gls_tournaments WHERE id = $1', [id]);
+        await client.query(
+          `INSERT INTO gls_deleted_tournaments (id, deleted_at)
+           VALUES ($1, NOW())
+           ON CONFLICT (id) DO UPDATE SET deleted_at = NOW()`,
+          [id]
+        );
+        await client.query('COMMIT');
+        transactionStarted = false;
+      } catch (err) {
+        if (transactionStarted) await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
       return res.json({ ok: true });
     }
 
     const db = loadLocalDatabase();
+    const existing = db.tournaments.find((t) => t.id === id);
+    if (existing && existing.organizerUserId && existing.organizerUserId !== callerId) {
+      return res.status(403).json({
+        ok: false,
+        error: 'Apenas o criador do campeonato pode excluí-lo.',
+      });
+    }
     db.tournaments = db.tournaments.filter((t) => t.id !== id);
+    db.deletedTournamentIds = Array.from(new Set([...(db.deletedTournamentIds || []), id]));
     saveLocalDatabase(db);
     return res.json({ ok: true });
   } catch (err) {

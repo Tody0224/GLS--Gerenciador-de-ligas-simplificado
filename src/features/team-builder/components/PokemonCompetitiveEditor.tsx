@@ -1,7 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   Sparkles,
   Swords,
   Backpack,
@@ -12,6 +11,7 @@ import {
   BarChart3,
   RefreshCw,
   Gauge,
+  Lock,
 } from 'lucide-react';
 import { TeamMember } from '../../../domain/models/team';
 import { Regulation } from '../../../domain/models/regulation';
@@ -21,6 +21,7 @@ import {
   STAT_SHORT_LABELS,
 } from '../../../domain/constants/natures';
 import { getVersionLabel } from '../../../domain/constants/versionGroups';
+import { getRequiredMegaStoneForSpecies } from '../../../domain/constants/megaStones';
 import {
   calculateFinalStats,
   getNatureMultiplier,
@@ -167,6 +168,21 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
   const generation = regulation?.generation ?? 9;
   const versionGroup = regulation?.versionGroup ?? 'scarlet-violet';
   const maxIv = generation <= 2 ? 15 : 31;
+
+  const requiredMegaStone = getRequiredMegaStoneForSpecies(
+    detail?.name ?? member.speciesName
+  );
+  const isItemLocked = Boolean(requiredMegaStone);
+  const effectiveHeldItem = requiredMegaStone ?? member.heldItem;
+
+  useEffect(() => {
+    if (requiredMegaStone) {
+      setIsItemPickerOpen(false);
+      if (member.heldItem !== requiredMegaStone) {
+        onUpdate({ heldItem: requiredMegaStone });
+      }
+    }
+  }, [requiredMegaStone, member.heldItem, onUpdate]);
 
   const totalEvs = useMemo(() => getTotalEvs(member.evs), [member.evs]);
   const remainingEvs = Math.max(0, MAX_TOTAL_EVS - totalEvs);
@@ -510,34 +526,69 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
           </div>
 
           <div className="showdown-item-panel p-4 lg:p-2 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3 lg:space-y-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
                 <Backpack className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Item Competitivo</span>
               </span>
-              <button
-                type="button"
-                onClick={() => setIsItemPickerOpen(true)}
-                className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
-              >
-                {member.heldItem ? 'Alterar' : '+ Escolher'}
-              </button>
+              {isItemLocked ? (
+                <span
+                  data-testid="mega-stone-lock-badge"
+                  title="Slot travado na Mega Stone obrigatória enquanto esta forma Mega estiver selecionada"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-950/70 border border-amber-700/60 text-[10px] font-bold text-amber-200"
+                >
+                  <Lock className="w-3 h-3 shrink-0" />
+                  <span>Bloqueado (Mega)</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsItemPickerOpen(true)}
+                  className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+                >
+                  {effectiveHeldItem ? 'Alterar' : '+ Escolher'}
+                </button>
+              )}
             </div>
 
-            {member.heldItem ? (
-              <div
-                onClick={() => setIsItemPickerOpen(true)}
-                className="h-12 cursor-pointer p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/60 flex items-center gap-2.5"
-              >
-                <ItemSprite
-                  name={member.heldItem}
-                  spriteUrl={itemDetail?.spriteUrl}
-                  className="w-8 h-8 object-contain bg-slate-950 rounded-md p-0.5 border border-slate-800 shrink-0"
-                />
-                <p className="min-w-0 flex-1 text-xs font-bold text-white capitalize truncate">
-                  {member.heldItem.replace(/-/g, ' ')}
-                </p>
-              </div>
+            {effectiveHeldItem ? (
+              isItemLocked ? (
+                <div
+                  data-testid="locked-mega-item-slot"
+                  aria-disabled="true"
+                  title="Item travado na Mega Stone desta forma Mega"
+                  className="h-12 cursor-not-allowed p-2 rounded-lg bg-slate-900/90 border border-amber-700/50 flex items-center gap-2.5 select-none"
+                >
+                  <ItemSprite
+                    name={effectiveHeldItem}
+                    spriteUrl={itemDetail?.spriteUrl}
+                    className="w-8 h-8 object-contain bg-slate-950 rounded-md p-0.5 border border-slate-800 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-white capitalize truncate">
+                      {effectiveHeldItem.replace(/-/g, ' ')}
+                    </p>
+                    <p className="text-[10px] text-amber-300/90 truncate">
+                      Mega Stone fixa para esta forma Mega
+                    </p>
+                  </div>
+                  <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                </div>
+              ) : (
+                <div
+                  onClick={() => setIsItemPickerOpen(true)}
+                  className="h-12 cursor-pointer p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/60 flex items-center gap-2.5"
+                >
+                  <ItemSprite
+                    name={effectiveHeldItem}
+                    spriteUrl={itemDetail?.spriteUrl}
+                    className="w-8 h-8 object-contain bg-slate-950 rounded-md p-0.5 border border-slate-800 shrink-0"
+                  />
+                  <p className="min-w-0 flex-1 text-xs font-bold text-white capitalize truncate">
+                    {effectiveHeldItem.replace(/-/g, ' ')}
+                  </p>
+                </div>
+              )
             ) : (
               <button
                 type="button"
@@ -800,10 +851,12 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
       />
 
       <ItemSelectorModal
-        isOpen={isItemPickerOpen}
-        currentItem={member.heldItem}
+        isOpen={isItemPickerOpen && !isItemLocked}
+        currentItem={effectiveHeldItem}
         onClose={() => setIsItemPickerOpen(false)}
-        onSelectItem={(chosenItem) => onUpdate({ heldItem: chosenItem })}
+        onSelectItem={(chosenItem) => {
+          if (!isItemLocked) onUpdate({ heldItem: chosenItem });
+        }}
       />
     </div>
   );

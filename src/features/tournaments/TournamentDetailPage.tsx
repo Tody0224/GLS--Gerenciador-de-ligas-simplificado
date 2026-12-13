@@ -26,6 +26,7 @@ import {
   UserRoundPlus,
   Vote,
   UserX,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useToastStore } from '../../store/useToastStore';
@@ -55,6 +56,7 @@ import { TournamentPhaseTimeline } from './components/TournamentPhaseTimeline';
 import { InviteFriendsPanel } from './components/InviteFriendsPanel';
 import { PokemonBanVotingPanel } from './components/PokemonBanVotingPanel';
 import { ShowdownBattleModal } from './components/ShowdownBattleModal';
+import { TournamentRegulationEditorModal } from './components/TournamentRegulationEditorModal';
 
 type DetailTab = 'draft' | 'auction' | 'swiss' | 'top_cut' | 'participants' | 'friends' | 'votes';
 
@@ -71,6 +73,7 @@ export const TournamentDetailPage: React.FC = () => {
     syncTournamentsFromServer,
     resetTournament,
     updateTournamentConfig,
+    updateTournamentRegulationSnapshot,
     refreshTournamentRegulationSnapshot,
     joinTournament,
     submitParticipantTeam,
@@ -120,6 +123,7 @@ export const TournamentDetailPage: React.FC = () => {
   const [isChangingTeam, setIsChangingTeam] = useState(false);
   const [regImportedNotice, setRegImportedNotice] = useState(false);
   const [regRefreshedNotice, setRegRefreshedNotice] = useState(false);
+  const [isRegulationEditorOpen, setIsRegulationEditorOpen] = useState(false);
   const [launchingMatchId, setLaunchingMatchId] = useState<string | null>(null);
   const [confirmKickUserId, setConfirmKickUserId] = useState<string | null>(null);
   const [kickingUserId, setKickingUserId] = useState<string | null>(null);
@@ -202,7 +206,9 @@ export const TournamentDetailPage: React.FC = () => {
   const inviteUrl = `${window.location.origin}${window.location.pathname}#/campeonatos/convite/${tournament.inviteCode}`;
 
   const liveOrganizerRegulation = userRegulations.find(
-    (r) => r.id === tournament.regulationSnapshot.id
+    (r) =>
+      r.id === tournament.regulationSnapshot.id ||
+      r.sourceTournamentId === tournament.id
   );
 
   const existingImportedReg = userRegulations.find((r) => r.sourceTournamentId === tournament.id) ??
@@ -617,6 +623,17 @@ export const TournamentDetailPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+            {isOrganizer && canEditTournamentConfig && (
+              <button
+                type="button"
+                onClick={() => setIsRegulationEditorOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors shadow"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Editar Regulação / Banir Pokémon</span>
+              </button>
+            )}
+
             {isOrganizer && canEditTournamentConfig && liveOrganizerRegulation && (
               <button
                 type="button"
@@ -1425,6 +1442,43 @@ export const TournamentDetailPage: React.FC = () => {
           />
         );
       })()}
+
+      {isOrganizer && canEditTournamentConfig && (
+        <TournamentRegulationEditorModal
+          isOpen={isRegulationEditorOpen}
+          tournament={tournament}
+          onClose={() => setIsRegulationEditorOpen(false)}
+          onSaveRegulation={async (nextRegulation) => {
+            const res = await updateTournamentRegulationSnapshot(
+              tournament.id,
+              nextRegulation
+            );
+            if (res.ok && res.tournament && session?.userId) {
+              const savedSnap = res.tournament.regulationSnapshot;
+              useRegulationsStore.setState((state) => ({
+                regulations: state.regulations.map((reg) =>
+                  (!reg.ownerUserId || reg.ownerUserId === session.userId) &&
+                  (reg.id === savedSnap.id || reg.sourceTournamentId === tournament.id)
+                    ? {
+                        ...reg,
+                        name: savedSnap.name,
+                        description: savedSnap.description,
+                        generation: savedSnap.generation,
+                        versionGroup: savedSnap.versionGroup,
+                        battleFormat: savedSnap.battleFormat,
+                        ruleType: savedSnap.ruleType,
+                        allowedPokemonIds: [...savedSnap.allowedPokemonIds],
+                        bannedPokemonIds: [...savedSnap.bannedPokemonIds],
+                        updatedAt: savedSnap.updatedAt,
+                      }
+                    : reg
+                ),
+              }));
+            }
+            return res;
+          }}
+        />
+      )}
     </div>
   );
 };

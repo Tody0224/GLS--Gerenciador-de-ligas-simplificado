@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { CompetitiveTeam, TeamMember } from '../domain/models/team';
+import { enforceMegaStoneOnMember } from '../domain/constants/megaStones';
 import { useAuthStore } from './useAuthStore';
 
 interface TeamsState {
@@ -108,7 +109,9 @@ export const useTeamsStore = create<TeamsState>()(
           teams: state.teams.map((team) => {
             if (team.id !== teamId) return team;
             const nextMembers = [...team.members];
-            nextMembers[slotIndex] = member ? { ...member, slot: slotIndex + 1 } : null;
+            nextMembers[slotIndex] = member
+              ? enforceMegaStoneOnMember({ ...member, slot: slotIndex + 1 })
+              : null;
             return {
               ...team,
               members: nextMembers,
@@ -126,7 +129,9 @@ export const useTeamsStore = create<TeamsState>()(
               { length: 6 },
               (_, idx) => {
                 const candidate = members[idx] ?? null;
-                return candidate ? { ...candidate, slot: idx + 1 } : null;
+                return candidate
+                  ? enforceMegaStoneOnMember({ ...candidate, slot: idx + 1 })
+                  : null;
               }
             );
             return {
@@ -145,7 +150,7 @@ export const useTeamsStore = create<TeamsState>()(
             const current = team.members[slotIndex];
             if (!current) return team;
             const nextMembers = [...team.members];
-            nextMembers[slotIndex] = { ...current, ...patch };
+            nextMembers[slotIndex] = enforceMegaStoneOnMember({ ...current, ...patch });
             return {
               ...team,
               members: nextMembers,

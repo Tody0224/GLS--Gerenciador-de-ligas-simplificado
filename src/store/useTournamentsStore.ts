@@ -63,13 +63,26 @@ export function extractInviteCode(rawInput: string): string {
   return trimmed.toUpperCase();
 }
 
+class TournamentDeletedOnServerError extends Error {
+  constructor() {
+    super('Este campeonato foi excluído permanentemente no servidor.');
+  }
+}
+
 async function pushTournamentToServer(tournament: Tournament): Promise<Tournament | undefined> {
+  const token = useAuthStore.getState().session?.token;
   const response = await fetch(`/api/tournaments/${tournament.id}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify({ tournament }),
   });
   if (!response.ok) {
+    if (response.status === 410) {
+      throw new TournamentDeletedOnServerError();
+    }
     if (response.status === 409) {
       const data = (await response.json()) as { error?: string };
       throw new Error(data.error ?? 'O servidor recusou a atualização do campeonato.');
@@ -81,7 +94,14 @@ async function pushTournamentToServer(tournament: Tournament): Promise<Tournamen
 }
 
 async function deleteTournamentFromServer(tournamentId: string): Promise<void> {
-  const response = await fetch(`/api/tournaments/${tournamentId}`, { method: 'DELETE' });
+  const token = useAuthStore.getState().session?.token;
+  const response = await fetch(`/api/tournaments/${tournamentId}`, {
+    method: 'DELETE',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  if (response.status === 404 || response.status === 410) {
+    return;
+  }
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`);
   }
@@ -181,6 +201,10 @@ interface TournamentsState {
   deletePokemonBanProposal: (tournamentId: string, proposalId: string) => Promise<ActionResult>;
   cancelPokemonBanProposal: (tournamentId: string, proposalId: string) => Promise<ActionResult>;
   updateTournamentRegulation: (regulation: Regulation) => void;
+  updateTournamentRegulationSnapshot: (
+    tournamentId: string,
+    regulation: Regulation
+  ) => Promise<ActionResult & { tournament?: Tournament }>;
   refreshTournamentRegulationSnapshot: (tournamentId: string, regulation: Regulation) => Promise<ActionResult>;
   createTournament: (params: CreateTournamentParams) => Tournament;
   updateTournamentConfig: (
@@ -273,7 +297,10 @@ export const useTournamentsStore = create<TournamentsState>()(
           const pendingIds = new Set(current.pendingTournamentIds);
           const pendingDeleteIds = new Set(current.pendingTournamentDeleteIds);
           const localOnly = current.tournaments.filter(
-            (tournament) => !serverIds.has(tournament.id) && !pendingDeleteIds.has(tournament.id)
+            (tournament) =>
+              !serverIds.has(tournament.id) &&
+              pendingIds.has(tournament.id) &&
+              !pendingDeleteIds.has(tournament.id)
           );
           const mergedTournaments = [
             ...serverTournaments
@@ -289,16 +316,8 @@ export const useTournamentsStore = create<TournamentsState>()(
           const hasChanged =
             JSON.stringify(current.tournaments) !== JSON.stringify(mergedTournaments);
 
-          if (hasChanged || localOnly.length > 0) {
-            set((state) => ({
-              tournaments: hasChanged ? mergedTournaments : state.tournaments,
-              pendingTournamentIds: Array.from(
-                new Set([
-                  ...state.pendingTournamentIds,
-                  ...localOnly.map((tournament) => tournament.id),
-                ])
-              ),
-            }));
+          if (hasChanged) {
+            set({ tournaments: mergedTournaments });
           }
 
           const latest = get();
@@ -326,19 +345,31 @@ export const useTournamentsStore = create<TournamentsState>()(
       },
 
       updateTournamentRegulation: (regulation) => {
+        const session = useAuthStore.getState().session;
+        const currentUserId = session?.userId;
         const canRefresh = (tournament: Tournament) =>
-          tournament.regulationSnapshot.id === regulation.id &&
+          (tournament.regulationSnapshot.id === regulation.id ||
+            (Boolean(currentUserId) &&
+              regulation.sourceTournamentId === tournament.id &&
+              tournament.organizerUserId === currentUserId)) &&
+          tournament.status === 'inscricoes_abertas' &&
           (tournament.format !== 'snake_draft' ||
             tournament.draft?.status === 'not_started') &&
           (tournament.format !== 'pokemon_auction' ||
             tournament.pokemonAuction?.status === 'not_started');
+
+        const matchingTournaments = get().tournaments.filter(canRefresh);
+        if (matchingTournaments.length === 0) return;
 
         set((state) => ({
           tournaments: state.tournaments.map((tournament) =>
             canRefresh(tournament)
               ? {
                   ...tournament,
-                  regulationSnapshot: cloneRegulationSnapshot(regulation),
+                  regulationSnapshot: {
+                    ...cloneRegulationSnapshot(regulation),
+                    id: tournament.regulationSnapshot.id,
+                  },
                   updatedAt: new Date().toISOString(),
                 }
               : tournament
@@ -347,20 +378,66 @@ export const useTournamentsStore = create<TournamentsState>()(
 
         get()
           .tournaments.filter(canRefresh)
-          .forEach((tournament) => queueTournamentUpsert(tournament));
+          .forEach((tournament) => {
+            if (session?.token && tournament.organizerUserId === session.userId) {
+              void get().updateTournamentRegulationSnapshot(
+                tournament.id,
+                tournament.regulationSnapshot
+              );
+            } else {
+              queueTournamentUpsert(tournament);
+            }
+          });
       },
 
-      refreshTournamentRegulationSnapshot: async (tournamentId, regulation) => {
+      updateTournamentRegulationSnapshot: async (tournamentId, regulation) => {
         const existing = get().tournaments.find((t) => t.id === tournamentId);
-        if (!existing || existing.regulationSnapshot.id !== regulation.id) {
-          return { ok: false, error: 'Regulação do campeonato não encontrada.' };
+        if (!existing) {
+          return { ok: false, error: 'Campeonato não encontrado.' };
         }
+        const session = useAuthStore.getState().session;
+        const nextSnapshot: Regulation = {
+          ...cloneRegulationSnapshot(regulation),
+          id: existing.regulationSnapshot.id,
+        };
+
+        if (session?.token) {
+          if (get().pendingTournamentIds.includes(tournamentId)) {
+            await syncQueuedTournament(tournamentId);
+          }
+          const requestVersion = tournamentSyncVersions.get(tournamentId) ?? 0;
+          try {
+            const result = await postTournamentAction(
+              `/api/tournaments/${encodeURIComponent(tournamentId)}/regulation`,
+              { regulation: nextSnapshot }
+            );
+            if (!result.ok || !result.tournament) {
+              return { ok: false, error: result.error };
+            }
+            const serverTournament = result.tournament;
+            if ((tournamentSyncVersions.get(tournamentId) ?? 0) === requestVersion) {
+              set((state) => ({
+                tournaments: state.tournaments.map((tournament) =>
+                  tournament.id === tournamentId ? serverTournament : tournament
+                ),
+              }));
+            }
+            return { ok: true, tournamentId, tournament: serverTournament };
+          } catch {
+            return {
+              ok: false,
+              error:
+                'Não foi possível salvar a regulação no servidor. Verifique a conexão e tente novamente.',
+            };
+          }
+        }
+
         set((state) => ({
           tournaments: state.tournaments.map((tournament) =>
             tournament.id === tournamentId
               ? {
                   ...tournament,
-                  regulationSnapshot: cloneRegulationSnapshot(regulation),
+                  regulationSnapshot: nextSnapshot,
                   updatedAt: new Date().toISOString(),
                 }
               : tournament
@@ -372,11 +449,29 @@ export const useTournamentsStore = create<TournamentsState>()(
           queueTournamentUpsert(updated);
           await syncQueuedTournament(tournamentId);
           if (get().pendingTournamentIds.includes(tournamentId)) {
-            return { ok: false, error: get().syncError ?? 'Não foi possível sincronizar o campeonato.' };
+            return {
+              ok: false,
+              error: get().syncError ?? 'Não foi possível sincronizar o campeonato.',
+            };
           }
-          return { ok: true };
+          return { ok: true, tournamentId, tournament: updated };
         }
         return { ok: false, error: 'Campeonato não encontrado.' };
+      },
+
+      refreshTournamentRegulationSnapshot: async (tournamentId, regulation) => {
+        const currentUserId = useAuthStore.getState().session?.userId;
+        const existing = get().tournaments.find((t) => t.id === tournamentId);
+        const matchesSnapshot =
+          existing &&
+          (existing.regulationSnapshot.id === regulation.id ||
+            (Boolean(currentUserId) &&
+              regulation.sourceTournamentId === tournamentId &&
+              existing.organizerUserId === currentUserId));
+        if (!existing || !matchesSnapshot) {
+          return { ok: false, error: 'Regulação do campeonato não encontrada.' };
+        }
+        return get().updateTournamentRegulationSnapshot(tournamentId, regulation);
       },
 
       createTournament: ({
@@ -1606,6 +1701,26 @@ async function processQueuedTournamentChanges(tournamentId: string): Promise<voi
         savedTournament = await pushTournamentToServer(tournament);
       }
     } catch (error) {
+      if (error instanceof TournamentDeletedOnServerError) {
+        useTournamentsStore.setState((current) => {
+          const pendingTournamentIds = current.pendingTournamentIds.filter(
+            (id) => id !== tournamentId
+          );
+          const pendingTournamentDeleteIds = current.pendingTournamentDeleteIds.filter(
+            (id) => id !== tournamentId
+          );
+          return {
+            tournaments: current.tournaments.filter((t) => t.id !== tournamentId),
+            pendingTournamentIds,
+            pendingTournamentDeleteIds,
+            syncError:
+              pendingTournamentIds.length || pendingTournamentDeleteIds.length
+                ? current.syncError
+                : null,
+          };
+        });
+        return;
+      }
       useTournamentsStore.setState({
         syncError: isDeletePending
           ? 'Não foi possível excluir o campeonato no servidor. A exclusão será reenviada quando a conexão voltar.'

@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useRegulationsStore } from '../../store/useRegulationsStore';
+import { useTournamentsStore } from '../../store/useTournamentsStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Regulation } from '../../domain/models/regulation';
 import { getVersionLabel } from '../../domain/constants/versionGroups';
@@ -42,6 +43,7 @@ export const RegulationsPage: React.FC = () => {
     duplicateRegulation,
     setActiveRegulationId,
   } = useRegulationsStore();
+  const tournaments = useTournamentsStore((s) => s.tournaments);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRegulation, setEditingRegulation] = useState<Regulation | null>(null);
@@ -190,6 +192,24 @@ export const RegulationsPage: React.FC = () => {
             {userRegulations.map((reg) => {
               const isSelected = selectedRegulation?.id === reg.id;
               const isOnlySelected = reg.ruleType === 'only_selected';
+              const linkedTournament = reg.sourceTournamentId
+                ? tournaments.find((t) => t.id === reg.sourceTournamentId) ?? null
+                : null;
+              const isLinkedOrganizer = Boolean(
+                linkedTournament &&
+                  session?.userId &&
+                  linkedTournament.organizerUserId === session.userId
+              );
+              const isLinkedEditablePhase =
+                !linkedTournament ||
+                (linkedTournament.status === 'inscricoes_abertas' &&
+                  (linkedTournament.format !== 'snake_draft' ||
+                    linkedTournament.draft?.status === 'not_started') &&
+                  (linkedTournament.format !== 'pokemon_auction' ||
+                    linkedTournament.pokemonAuction?.status === 'not_started'));
+              const canEditReg =
+                !reg.sourceTournamentId ||
+                (isLinkedOrganizer && isLinkedEditablePhase);
 
               return (
                 <div
@@ -220,7 +240,9 @@ export const RegulationsPage: React.FC = () => {
                     )}
                     {reg.sourceTournamentId && (
                       <p className="text-xs text-indigo-300">
-                        Vinculada ao campeonato. Duplique para editar uma cópia independente.
+                        {canEditReg
+                          ? 'Vinculada ao seu campeonato. Edições aqui atualizam o torneio automaticamente.'
+                          : 'Vinculada ao campeonato. Duplique para editar uma cópia independente.'}
                       </p>
                     )}
 
@@ -257,7 +279,7 @@ export const RegulationsPage: React.FC = () => {
                         className="flex items-center gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {!reg.sourceTournamentId && <button
+                        {canEditReg && <button
                           type="button"
                           onClick={() => handleOpenEdit(reg)}
                           title="Editar detalhes"

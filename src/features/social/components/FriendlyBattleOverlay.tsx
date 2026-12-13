@@ -45,6 +45,7 @@ export const FriendlyBattleOverlay: React.FC = () => {
 
   const [isDockOpen, setIsDockOpen] = useState(false);
   const [quickNick, setQuickNick] = useState('');
+  const [friendFilter, setFriendFilter] = useState('');
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [busyInviteId, setBusyInviteId] = useState<string | null>(null);
   const [errorByInviteId, setErrorByInviteId] = useState<Record<string, string>>({});
@@ -71,6 +72,11 @@ export const FriendlyBattleOverlay: React.FC = () => {
 
     return () => window.clearInterval(interval);
   }, [currentUserId, authToken, syncFriendlyBattles, resetForLogout]);
+
+  useEffect(() => {
+    if (!isDockOpen || !currentUserId) return;
+    void useSocialStore.getState().initSocialForUser(currentUserId);
+  }, [isDockOpen, currentUserId]);
 
   const availableTeams = useMemo(() => {
     return teams
@@ -108,18 +114,33 @@ export const FriendlyBattleOverlay: React.FC = () => {
 
   const friendsList = useMemo(() => {
     if (!currentUserId) return [];
-    return friendships
-      .filter(
-        (f) =>
-          f.status === 'accepted' &&
-          (f.requesterId === currentUserId || f.addresseeId === currentUserId)
-      )
-      .map((f) => ({
-        userId: f.requesterId === currentUserId ? f.addresseeId : f.requesterId,
-        username: f.requesterId === currentUserId ? f.addresseeUsername : f.requesterUsername,
-      }))
-      .sort((a, b) => a.username.localeCompare(b.username));
+    const byUserId = new Map<string, { userId: string; username: string }>();
+    for (const f of friendships) {
+      if (
+        f.status !== 'accepted' ||
+        (f.requesterId !== currentUserId && f.addresseeId !== currentUserId)
+      ) {
+        continue;
+      }
+      const friendId = f.requesterId === currentUserId ? f.addresseeId : f.requesterId;
+      const friendUsername =
+        f.requesterId === currentUserId ? f.addresseeUsername : f.requesterUsername;
+      if (!byUserId.has(friendId)) {
+        byUserId.set(friendId, { userId: friendId, username: friendUsername });
+      }
+    }
+    return Array.from(byUserId.values()).sort((a, b) =>
+      a.username.localeCompare(b.username)
+    );
   }, [friendships, currentUserId]);
+
+  const filteredFriendsList = useMemo(() => {
+    const query = friendFilter.trim().toLowerCase();
+    if (!query) return friendsList;
+    return friendsList.filter((friend) =>
+      friend.username.toLowerCase().includes(query)
+    );
+  }, [friendsList, friendFilter]);
 
   // Abre a aba automaticamente apenas quando chega um novo convite recebido
   useEffect(() => {
@@ -501,33 +522,55 @@ export const FriendlyBattleOverlay: React.FC = () => {
                       Use o botão acima para desafiar qualquer treinador pelo nick.
                     </p>
                   ) : (
-                    <div className="space-y-1">
-                      {friendsList.slice(0, 6).map((friend) => (
+                    <div className="space-y-2">
+                      {friendsList.length > 6 && (
+                        <input
+                          type="text"
+                          value={friendFilter}
+                          onChange={(e) => setFriendFilter(e.target.value)}
+                          placeholder="Filtrar amigo na lista..."
+                          aria-label="Filtrar amigos na batalha amistosa"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:outline-none text-xs text-white placeholder:text-slate-500"
+                        />
+                      )}
+                      {filteredFriendsList.length === 0 ? (
+                        <p className="text-[11px] text-slate-500">
+                          Nenhum amigo encontrado com esse nome.
+                        </p>
+                      ) : (
                         <div
-                          key={friend.userId}
-                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
+                          data-testid="friendly-dock-friends-list"
+                          className="max-h-60 overflow-y-auto pr-1 space-y-1"
                         >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-                            <span className="text-xs font-medium text-slate-200 truncate">
-                              {friend.username}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openInviteModal({
-                                username: friend.username,
-                                userId: friend.userId,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-indigo-600 text-[11px] font-semibold text-slate-200 hover:text-white transition-colors shrink-0"
-                          >
-                            <Swords className="w-3 h-3" />
-                            <span>Batalhar</span>
-                          </button>
+                          {filteredFriendsList.map((friend) => (
+                            <div
+                              key={friend.userId}
+                              data-testid="friendly-dock-friend-row"
+                              className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                                <span className="text-xs font-medium text-slate-200 truncate">
+                                  {friend.username}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openInviteModal({
+                                    username: friend.username,
+                                    userId: friend.userId,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-indigo-600 text-[11px] font-semibold text-slate-200 hover:text-white transition-colors shrink-0"
+                              >
+                                <Swords className="w-3 h-3" />
+                                <span>Batalhar</span>
+                              </button>
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      )}
                     </div>
                   )}
                 </div>

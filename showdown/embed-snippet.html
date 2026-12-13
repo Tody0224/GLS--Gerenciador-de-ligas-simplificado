@@ -804,13 +804,16 @@
               const roomKey = activeBattleRoomId || `game-${gameNumber}`;
               if (!finishedRooms.has(roomKey)) {
                 finishedRooms.add(roomKey);
-                window.parent.postMessage(
-                  {
-                    type: 'SHOWDOWN_BATTLE_END',
-                    payload: { winner: winnerName },
-                  },
-                  '*'
-                );
+                const notifyEndTimer = setTimeout(() => {
+                  window.parent.postMessage(
+                    {
+                      type: 'SHOWDOWN_BATTLE_END',
+                      payload: { winner: winnerName },
+                    },
+                    '*'
+                  );
+                }, 2200);
+                window.addEventListener('beforeunload', () => clearTimeout(notifyEndTimer), { once: true });
               }
             }
           }

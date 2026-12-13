@@ -95,21 +95,42 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const lastKnownTotalGamesRef = useRef(initialScoreA + initialScoreB);
   const completedNotifiedRef = useRef(false);
+  const hasEnteredBattleRef = useRef(false);
+  const endGraceTimerRef = useRef<number | null>(null);
+  const initialScoresRef = useRef({ scoreA: initialScoreA, scoreB: initialScoreB });
+  const onSyncRequiredRef = useRef(onSyncRequired);
+
+  initialScoresRef.current = { scoreA: initialScoreA, scoreB: initialScoreB };
+  onSyncRequiredRef.current = onSyncRequired;
 
   useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
+    if (endGraceTimerRef.current !== null) {
+      window.clearTimeout(endGraceTimerRef.current);
+      endGraceTimerRef.current = null;
+    }
+    const { scoreA: startA, scoreB: startB } = initialScoresRef.current;
     setIsLoadingFrame(true);
-    setScoreA(initialScoreA);
-    setScoreB(initialScoreB);
+    setScoreA(startA);
+    setScoreB(startB);
     setSeriesFinished(false);
     setInviteCancelled(false);
     setGameEndedBanner(null);
     setLiveBattleRoomId(null);
-    setGameNumber(initialScoreA + initialScoreB + 1);
-    lastKnownTotalGamesRef.current = initialScoreA + initialScoreB;
+    setBothPlayersReady(false);
+    setGameNumber(startA + startB + 1);
+    lastKnownTotalGamesRef.current = startA + startB;
     completedNotifiedRef.current = false;
-  }, [battleUrl, initialScoreA, initialScoreB]);
+    hasEnteredBattleRef.current = false;
+
+    return () => {
+      if (endGraceTimerRef.current !== null) {
+        window.clearTimeout(endGraceTimerRef.current);
+        endGraceTimerRef.current = null;
+      }
+    };
+  }, [battleUrl]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -188,6 +209,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
         }
 
         if (data.battleRoomId) {
+          hasEnteredBattleRef.current = true;
           setLiveBattleRoomId(data.battleRoomId);
           if (mode === 'spectator' && iframeRef.current?.contentWindow) {
             iframeRef.current.contentWindow.postMessage(
@@ -198,20 +220,37 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
               '*'
             );
           }
-        } else {
+        } else if (!hasEnteredBattleRef.current && !completedNotifiedRef.current) {
           setLiveBattleRoomId(null);
         }
+
+        const scheduleEndBannerAndSync = (applyFn: () => Promise<void> | void) => {
+          if (endGraceTimerRef.current !== null) return;
+          const delayMs = hasEnteredBattleRef.current ? 2200 : 0;
+          if (delayMs === 0) {
+            void applyFn();
+            return;
+          }
+          endGraceTimerRef.current = window.setTimeout(() => {
+            endGraceTimerRef.current = null;
+            if (!cancelled) {
+              void applyFn();
+            }
+          }, delayMs);
+        };
 
         if (isFriendly) {
           if (data.isCompleted && !completedNotifiedRef.current) {
             completedNotifiedRef.current = true;
-            setSeriesFinished(true);
-            setGameEndedBanner(
-              data.winnerName
-                ? `Batalha amistosa encerrada! Vitória de ${data.winnerName}!`
-                : 'Batalha amistosa encerrada!'
-            );
-            await onSyncRequired();
+            scheduleEndBannerAndSync(async () => {
+              setSeriesFinished(true);
+              setGameEndedBanner(
+                data.winnerName
+                  ? `Batalha amistosa encerrada! Vitória de ${data.winnerName}!`
+                  : 'Batalha amistosa encerrada!'
+              );
+              await onSyncRequiredRef.current();
+            });
           }
           return;
         }
@@ -219,18 +258,25 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
         const totalGames = data.scoreA + data.scoreB;
         if (totalGames > lastKnownTotalGamesRef.current) {
           lastKnownTotalGamesRef.current = totalGames;
-          await onSyncRequired();
-
-          if (data.isCompleted) {
-            setSeriesFinished(true);
-            setGameEndedBanner('Série concluída! Placar atualizado automaticamente.');
-          } else {
-            setGameEndedBanner(
-              mode === 'player'
-                ? `Game ${totalGames} concluído (${data.scoreA} × ${data.scoreB}). Clique em "Próximo Game (${seriesFormat})" para continuar!`
-                : `Game ${totalGames} concluído (${data.scoreA} × ${data.scoreB}). Aguardando os jogadores iniciarem o próximo game...`
-            );
+          const nextScoreA = data.scoreA;
+          const nextScoreB = data.scoreB;
+          const nextCompleted = Boolean(data.isCompleted);
+          if (nextCompleted) {
+            completedNotifiedRef.current = true;
           }
+          scheduleEndBannerAndSync(async () => {
+            await onSyncRequiredRef.current();
+            if (nextCompleted) {
+              setSeriesFinished(true);
+              setGameEndedBanner('Série concluída! Placar atualizado automaticamente.');
+            } else {
+              setGameEndedBanner(
+                mode === 'player'
+                  ? `Game ${totalGames} concluído (${nextScoreA} × ${nextScoreB}). Clique em "Próximo Game (${seriesFormat})" para continuar!`
+                  : `Game ${totalGames} concluído (${nextScoreA} × ${nextScoreB}). Aguardando os jogadores iniciarem o próximo game...`
+              );
+            }
+          });
         }
       } catch {
         // Ignora falhas momentâneas de rede durante polling
@@ -239,6 +285,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
 
     const handlePostMessage = (event: MessageEvent) => {
       if (event.data?.type === 'SHOWDOWN_BATTLE_END') {
+        hasEnteredBattleRef.current = true;
         void checkMatchStatus();
       }
     };
@@ -265,7 +312,6 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
     mode,
     currentUserId,
     seriesFormat,
-    onSyncRequired,
   ]);
 
   const handleCloseModal = () => {
@@ -295,6 +341,8 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
   const showWaitingLobby =
     !seriesFinished &&
     !inviteCancelled &&
+    !gameEndedBanner &&
+    !hasEnteredBattleRef.current &&
     !liveBattleRoomId &&
     (mode === 'spectator' || !bothPlayersReady);
 

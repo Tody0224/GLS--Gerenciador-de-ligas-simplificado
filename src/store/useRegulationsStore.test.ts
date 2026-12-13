@@ -454,6 +454,51 @@ describe('regulation synchronization', () => {
     expect(useTournamentsStore.getState().tournaments).toEqual([]);
   });
 
+  it('drops non-pending tournaments missing from the server instead of re-uploading them', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        throw new Error('Should not re-upload a deleted tournament');
+      }
+      return new Response(JSON.stringify({ ok: true, tournaments: [] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    useTournamentsStore.setState({
+      tournaments: [tournament],
+      pendingTournamentIds: [],
+      pendingTournamentDeleteIds: [],
+    });
+
+    await useTournamentsStore.getState().syncTournamentsFromServer();
+
+    expect(useTournamentsStore.getState().tournaments).toEqual([]);
+    expect(useTournamentsStore.getState().pendingTournamentIds).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes a locally pending tournament when the server returns 410 tombstoned', async () => {
+    useAuthStore.setState({
+      session: { userId: 'organizer', username: 'Organizador', token: 'tok', loggedInAt: '2026-01-01T00:00:00Z' },
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/tournaments/tournament-1' && init?.method === 'PUT') {
+        return new Response(JSON.stringify({ ok: false, deleted: true }), { status: 410 });
+      }
+      return new Response(JSON.stringify({ ok: true, tournaments: [] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    useTournamentsStore.setState({
+      tournaments: [tournament],
+      pendingTournamentIds: ['tournament-1'],
+      pendingTournamentDeleteIds: [],
+    });
+
+    await useTournamentsStore.getState().syncTournamentsFromServer();
+
+    expect(useTournamentsStore.getState().tournaments).toEqual([]);
+    expect(useTournamentsStore.getState().pendingTournamentIds).toEqual([]);
+    expect(useTournamentsStore.getState().syncError).toBeNull();
+  });
+
   it('starts a snake draft through the server and adopts its randomized order', async () => {
     const participants = [
       makeParticipant('player-a', 'Jogador A'),
@@ -609,5 +654,91 @@ describe('regulation synchronization', () => {
       ok: false,
       error: 'Use somente Pokémon que você conquistou no draft.',
     });
+  });
+
+  it('permite ao organizador editar e banir Pokémon em regulação importada vinculada via sourceTournamentId', async () => {
+    const importedReg: Regulation = {
+      ...regulation,
+      id: 'imported-reg-1',
+      name: 'Regulação Importada',
+      sourceTournamentId: tournament.id,
+    };
+    const serverTournament: Tournament = {
+      ...tournament,
+      regulationSnapshot: {
+        ...tournament.regulationSnapshot,
+        bannedPokemonIds: [25],
+      },
+      participants: [{ ...makeParticipant('player-a', 'Jogador A'), teamStatus: 'pending' }],
+    };
+
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response(JSON.stringify({ ok: true, tournament: serverTournament }), { status: 200 })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    useAuthStore.setState({
+      session: {
+        userId: 'organizer',
+        username: 'Organizador',
+        token: 'jwt-organizer',
+        loggedInAt: '2026-01-01T00:00:00.000Z',
+      },
+    });
+    useRegulationsStore.setState({ regulations: [importedReg], activeRegulationId: importedReg.id });
+    useTournamentsStore.setState({
+      tournaments: [
+        {
+          ...tournament,
+          participants: [{ ...makeParticipant('player-a', 'Jogador A'), teamStatus: 'submitted' }],
+        },
+      ],
+    });
+
+    useRegulationsStore.getState().togglePokemonInRegulation(importedReg.id, 25);
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(useTournamentsStore.getState().tournaments[0].participants[0].teamStatus).toBe(
+        'pending'
+      );
+    });
+    expect(String(fetchMock.mock.calls[0][0])).toBe('/api/tournaments/tournament-1/regulation');
+    const requestInit = fetchMock.mock.calls[0][1];
+    expect(requestInit?.method).toBe('POST');
+    expect((requestInit?.headers as Record<string, string>)?.Authorization).toBe(
+      'Bearer jwt-organizer'
+    );
+    expect(
+      useTournamentsStore.getState().tournaments[0].regulationSnapshot.bannedPokemonIds
+    ).toEqual([25]);
+  });
+
+  it('impede que participante não organizador sincronize regulação importada de volta para o campeonato', () => {
+    const importedReg: Regulation = {
+      ...regulation,
+      id: 'imported-reg-2',
+      sourceTournamentId: tournament.id,
+    };
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    useAuthStore.setState({
+      session: {
+        userId: 'player-a',
+        username: 'Jogador A',
+        token: 'jwt-player',
+        loggedInAt: '2026-01-01T00:00:00.000Z',
+      },
+    });
+    useRegulationsStore.setState({ regulations: [importedReg], activeRegulationId: importedReg.id });
+    useTournamentsStore.setState({ tournaments: [tournament] });
+
+    useRegulationsStore.getState().togglePokemonInRegulation(importedReg.id, 25);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(useTournamentsStore.getState().tournaments[0].regulationSnapshot.bannedPokemonIds).toEqual(
+      []
+    );
   });
 });

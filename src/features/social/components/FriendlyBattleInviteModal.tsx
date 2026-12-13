@@ -94,28 +94,38 @@ export const FriendlyBattleInviteModal: React.FC = () => {
         if (aFriend !== bFriend) return aFriend - bFriend;
         return a.username.localeCompare(b.username);
       })
-      .slice(0, 6);
+      .slice(0, 20);
   }, [targetNick, selectedUserId, users, currentUserId, friendIds]);
 
   const quickFriends = useMemo(() => {
     if (!currentUserId) return [];
-    return friendships
-      .filter(
-        (f) =>
-          f.status === 'accepted' &&
-          (f.requesterId === currentUserId || f.addresseeId === currentUserId)
-      )
-      .map((f) => ({
-        userId: f.requesterId === currentUserId ? f.addresseeId : f.requesterId,
-        username: f.requesterId === currentUserId ? f.addresseeUsername : f.requesterUsername,
-      }))
-      .slice(0, 6);
+    const byUserId = new Map<string, { userId: string; username: string }>();
+    for (const f of friendships) {
+      if (
+        f.status !== 'accepted' ||
+        (f.requesterId !== currentUserId && f.addresseeId !== currentUserId)
+      ) {
+        continue;
+      }
+      const friendId = f.requesterId === currentUserId ? f.addresseeId : f.requesterId;
+      const friendUsername =
+        f.requesterId === currentUserId ? f.addresseeUsername : f.requesterUsername;
+      if (!byUserId.has(friendId)) {
+        byUserId.set(friendId, { userId: friendId, username: friendUsername });
+      }
+    }
+    return Array.from(byUserId.values()).sort((a, b) =>
+      a.username.localeCompare(b.username)
+    );
   }, [friendships, currentUserId]);
 
   // Inicializa o modal mantendo Doubles + regras padrão selecionadas por default
   useEffect(() => {
     if (!inviteModal.isOpen) return;
     void useAuthStore.getState().syncUsersFromStorage();
+    if (currentUserId) {
+      void useSocialStore.getState().initSocialForUser(currentUserId);
+    }
     setTargetNick(inviteModal.prefilledUsername);
     setSelectedUserId(inviteModal.prefilledUserId);
     setSelectedRegulationId('');
@@ -125,7 +135,12 @@ export const FriendlyBattleInviteModal: React.FC = () => {
     setShowCustomRulesPanel(false);
     setErrorMessage(null);
     setIsSubmitting(false);
-  }, [inviteModal.isOpen, inviteModal.prefilledUsername, inviteModal.prefilledUserId]);
+  }, [
+    inviteModal.isOpen,
+    inviteModal.prefilledUsername,
+    inviteModal.prefilledUserId,
+    currentUserId,
+  ]);
 
   useEffect(() => {
     if (!inviteModal.isOpen) return;
@@ -287,7 +302,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
               />
 
               {trainerSuggestions.length > 0 && (
-                <div className="absolute left-0 right-0 top-full mt-1 z-20 rounded-xl bg-slate-950 border border-slate-700 shadow-2xl overflow-hidden">
+                <div className="absolute left-0 right-0 top-full mt-1 z-20 max-h-48 overflow-y-auto rounded-xl bg-slate-950 border border-slate-700 shadow-2xl">
                   {trainerSuggestions.map((u) => (
                     <button
                       key={u.id}
@@ -311,34 +326,40 @@ export const FriendlyBattleInviteModal: React.FC = () => {
             </div>
 
             {quickFriends.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span className="text-[11px] text-slate-400 flex items-center gap-1 mr-1">
+              <div className="space-y-1.5 pt-0.5">
+                <span className="text-[11px] text-slate-400 flex items-center gap-1">
                   <Users className="w-3 h-3" />
-                  Amigos:
+                  Amigos ({quickFriends.length}):
                 </span>
-                {quickFriends.map((f) => {
-                  const isChosen =
-                    selectedUserId === f.userId ||
-                    targetNick.trim().toLowerCase() === f.username.toLowerCase();
-                  return (
-                    <button
-                      key={f.userId}
-                      type="button"
-                      onClick={() => {
-                        setTargetNick(f.username);
-                        setSelectedUserId(f.userId);
-                        if (errorMessage) setErrorMessage(null);
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                        isChosen
-                          ? 'bg-indigo-600 border-indigo-500 text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
-                      }`}
-                    >
-                      {f.username}
-                    </button>
-                  );
-                })}
+                <div
+                  data-testid="friendly-modal-quick-friends"
+                  className="max-h-32 overflow-y-auto pr-1 flex flex-wrap items-center gap-1.5"
+                >
+                  {quickFriends.map((f) => {
+                    const isChosen =
+                      selectedUserId === f.userId ||
+                      targetNick.trim().toLowerCase() === f.username.toLowerCase();
+                    return (
+                      <button
+                        key={f.userId}
+                        type="button"
+                        data-testid="friendly-modal-quick-friend"
+                        onClick={() => {
+                          setTargetNick(f.username);
+                          setSelectedUserId(f.userId);
+                          if (errorMessage) setErrorMessage(null);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                          isChosen
+                            ? 'bg-indigo-600 border-indigo-500 text-white'
+                            : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+                        }`}
+                      >
+                        {f.username}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

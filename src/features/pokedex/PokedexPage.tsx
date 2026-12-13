@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Search,
   Filter,
@@ -16,6 +16,10 @@ import {
   fetchPokemonIdsByMove,
   fetchPokemonIdsByType,
 } from '../../services/pokeapi/endpoints';
+import {
+  buildFilterNarrowingKey,
+  intersectCandidateIdSets,
+} from '../../domain/calculators/pokemonFilterFusion';
 import { getPokemonTypeLabel, POKEMON_TYPES } from '../../domain/constants/types';
 import {
   GAME_VERSION_OPTIONS,
@@ -32,6 +36,7 @@ import { PokemonStatSort, sortPokemonByStats } from '../../domain/calculators/po
 import { usePokemonBaseStats } from '../../hooks/usePokemonBaseStats';
 
 export const PokedexPage: React.FC = () => {
+  const queryClient = useQueryClient();
   const session = useAuthStore((s) => s.session);
   const { regulations, activeRegulationId } = useRegulationsStore();
 
@@ -148,11 +153,47 @@ export const PokedexPage: React.FC = () => {
     enabled: isAbilityValid,
   });
 
+  const isPendingFastFilters = Boolean(
+    (primaryType && isLoadingType1) ||
+      (secondaryType && isLoadingType2) ||
+      (isAbilityValid && isLoadingAbility)
+  );
+
+  const fastFilterCandidateIds = useMemo(
+    () => intersectCandidateIdSets([primaryTypeIds, secondaryTypeIds, abilityIds]),
+    [primaryTypeIds, secondaryTypeIds, abilityIds]
+  );
+
+  const narrowingKey = useMemo(
+    () =>
+      buildFilterNarrowingKey({
+        primaryType,
+        secondaryType,
+        ability: isAbilityValid ? normalizedAbility : '',
+      }),
+    [primaryType, secondaryType, isAbilityValid, normalizedAbility]
+  );
+
   const moveQueries = useQueries({
-    queries: selectedMoveFilters.map((moveName) => ({
-      queryKey: ['pokemon-move-ids', moveName, referenceVersionGroup || 'all'],
-      queryFn: () => fetchPokemonIdsByMove(moveName, referenceVersionGroup || undefined),
-    })),
+    queries: selectedMoveFilters.map((moveName) => {
+      const vgKey = referenceVersionGroup || 'all';
+      const hasUnfilteredCache = Boolean(
+        queryClient.getQueryData(['pokemon-move-ids', moveName, vgKey, ''])
+      );
+      const effectiveNarrowingKey = hasUnfilteredCache ? '' : narrowingKey;
+      const effectiveCandidates = hasUnfilteredCache ? undefined : fastFilterCandidateIds;
+
+      return {
+        queryKey: ['pokemon-move-ids', moveName, vgKey, effectiveNarrowingKey],
+        queryFn: () =>
+          fetchPokemonIdsByMove(
+            moveName,
+            referenceVersionGroup || undefined,
+            effectiveCandidates
+          ),
+        enabled: hasUnfilteredCache || !isPendingFastFilters,
+      };
+    }),
   });
   const isMoveFilterError = moveQueries.some((query) => query.isError);
   const hasSearchError =
@@ -222,11 +263,17 @@ export const PokedexPage: React.FC = () => {
     sortBy,
   ]);
 
+  const moveDataSignature = moveQueries
+    .map((q) => `${q.dataUpdatedAt}:${q.data?.size ?? -1}`)
+    .join('|');
+  const activeMoveSets = useMemo(
+    () => moveQueries.map((q) => q.data).filter((set): set is Set<number> => set instanceof Set),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [moveDataSignature]
+  );
+
   const filteredPokemon = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    const activeMoveSets = moveQueries
-      .map((q) => q.data)
-      .filter((set): set is Set<number> => set instanceof Set);
 
     return allPokemon.filter((p) => {
       if (primaryTypeIds && !primaryTypeIds.has(p.id)) return false;
@@ -245,7 +292,7 @@ export const PokedexPage: React.FC = () => {
     primaryTypeIds,
     secondaryTypeIds,
     abilityIds,
-    moveQueries,
+    activeMoveSets,
     searchTerm,
   ]);
 

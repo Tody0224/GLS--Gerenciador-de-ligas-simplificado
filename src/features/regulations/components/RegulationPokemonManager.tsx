@@ -17,6 +17,8 @@ import {
 } from '../../../services/pokeapi/endpoints';
 import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
 import { useRegulationsStore } from '../../../store/useRegulationsStore';
+import { useTournamentsStore } from '../../../store/useTournamentsStore';
+import { useAuthStore } from '../../../store/useAuthStore';
 import { PokemonDetailModal } from '../../../components/pokemon/PokemonDetailModal';
 import { PokemonStatSortSelect } from '../../../components/pokemon/PokemonStatSortSelect';
 import { AsyncStateNotice } from '../../../components/feedback/AsyncStateNotice';
@@ -25,14 +27,55 @@ import { usePokemonBaseStats } from '../../../hooks/usePokemonBaseStats';
 
 interface RegulationPokemonManagerProps {
   regulation: Regulation;
+  canEditOverride?: boolean;
+  onTogglePokemon?: (pokemonId: number) => void;
 }
 
 type CatalogFilter = 'all' | 'allowed' | 'banned';
 
 export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> = ({
   regulation,
+  canEditOverride,
+  onTogglePokemon,
 }) => {
   const { togglePokemonInRegulation } = useRegulationsStore();
+  const tournaments = useTournamentsStore((s) => s.tournaments);
+  const session = useAuthStore((s) => s.session);
+
+  const linkedTournament = useMemo(
+    () =>
+      regulation.sourceTournamentId
+        ? tournaments.find((t) => t.id === regulation.sourceTournamentId) ?? null
+        : null,
+    [tournaments, regulation.sourceTournamentId]
+  );
+
+  const isLinkedTournamentOrganizer = Boolean(
+    linkedTournament &&
+      session?.userId &&
+      linkedTournament.organizerUserId === session.userId
+  );
+  const isLinkedTournamentEditablePhase =
+    !linkedTournament ||
+    (linkedTournament.status === 'inscricoes_abertas' &&
+      (linkedTournament.format !== 'snake_draft' ||
+        linkedTournament.draft?.status === 'not_started') &&
+      (linkedTournament.format !== 'pokemon_auction' ||
+        linkedTournament.pokemonAuction?.status === 'not_started'));
+
+  const canEdit =
+    canEditOverride ??
+    (!regulation.sourceTournamentId ||
+      (isLinkedTournamentOrganizer && isLinkedTournamentEditablePhase));
+
+  const handleToggle = (pokemonId: number) => {
+    if (!canEdit) return;
+    if (onTogglePokemon) {
+      onTogglePokemon(pokemonId);
+    } else {
+      togglePokemonInRegulation(regulation.id, pokemonId);
+    }
+  };
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState('');
@@ -190,17 +233,19 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                     <p className="text-[10px] font-mono text-slate-400">#{poke.id}</p>
                   </div>
                 </div>
-                {!regulation.sourceTournamentId && <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    togglePokemonInRegulation(regulation.id, poke.id);
-                  }}
-                  title="Remover da lista"
-                  className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>}
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggle(poke.id);
+                    }}
+                    title="Remover da lista"
+                    className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -212,8 +257,10 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
           <div>
             <h4 className="font-bold text-base text-white">Catálogo de Pokémon</h4>
             <p className="text-xs text-slate-400">
-              {regulation.sourceTournamentId
-                ? 'Esta lista é sincronizada com o campeonato. Duplique a regulação para editar.'
+              {!canEdit
+                ? isLinkedTournamentOrganizer
+                  ? 'O campeonato já iniciou; duplique a regulação para editar uma cópia independente.'
+                  : 'Esta lista é sincronizada com o campeonato. Duplique a regulação para editar.'
                 : isOnlySelectedMode
                 ? 'Clique em "Permitir" para liberar um Pokémon nesta regulação.'
                 : 'Clique em "Banir" para impedir que um Pokémon seja usado nesta regulação.'}
@@ -337,10 +384,10 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                       </div>
                     </div>
 
-                    {!regulation.sourceTournamentId && (isOnlySelectedMode ? (
+                    {canEdit && (isOnlySelectedMode ? (
                       <button
                         type="button"
-                        onClick={() => togglePokemonInRegulation(regulation.id, pokemon.id)}
+                        onClick={() => handleToggle(pokemon.id)}
                         className={`w-full py-1.5 px-2.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
                           allowed
                             ? 'bg-emerald-600 text-white hover:bg-emerald-500'
@@ -353,7 +400,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                     ) : (
                       <button
                         type="button"
-                        onClick={() => togglePokemonInRegulation(regulation.id, pokemon.id)}
+                        onClick={() => handleToggle(pokemon.id)}
                         className={`w-full py-1.5 px-2.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
                           !allowed
                             ? 'bg-rose-600 text-white hover:bg-rose-500'

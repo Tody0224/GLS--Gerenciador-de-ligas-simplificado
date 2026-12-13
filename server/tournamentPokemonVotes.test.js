@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyOrganizerRegulationUpdate,
   cancelOpenPokemonVotes,
   cancelPokemonVote,
   castPokemonVote,
@@ -168,5 +169,56 @@ describe('votação de Pokémon no campeonato', () => {
     expect(castPokemonVote(t, 'a', proposal.id, 'yes').status).toBe(409);
     t.status = 'suico_em_andamento';
     expect(proposePokemonVote(t, 'a', 6, 'ban').status).toBe(409);
+  });
+
+  it('permite apenas ao organizador editar e banir Pokémon na regulação antes do início', () => {
+    const t = tournament();
+    t.pokemonVoteOverrides = { 25: 'unban', 6: 'ban' };
+    t.pokemonVoteOverrideVersions = { 25: 1, 6: 1 };
+    proposePokemonVote(t, 'a', 25, 'ban');
+    proposePokemonVote(t, 'a', 150, 'ban');
+
+    expect(
+      applyOrganizerRegulationUpdate(t, 'a', {
+        ...t.regulationSnapshot,
+        bannedPokemonIds: [25],
+      }).status
+    ).toBe(403);
+
+    expect(
+      applyOrganizerRegulationUpdate(t, 'owner', {
+        ...t.regulationSnapshot,
+        name: '   ',
+      }).status
+    ).toBe(400);
+
+    const updated = applyOrganizerRegulationUpdate(t, 'owner', {
+      ...t.regulationSnapshot,
+      name: 'Regulação Editada',
+      battleFormat: 'singles',
+      bannedPokemonIds: [25, 25, 6],
+    });
+    expect(updated.ok).toBe(true);
+    expect(t.regulationSnapshot.name).toBe('Regulação Editada');
+    expect(t.regulationSnapshot.battleFormat).toBe('singles');
+    expect(t.regulationSnapshot.bannedPokemonIds).toEqual([25, 6]);
+    expect(t.participants[0].teamStatus).toBe('pending');
+    expect(t.participants[1].teamStatus).toBe('pending');
+    expect(t.pokemonVoteOverrides).toEqual({ 6: 'ban' });
+    expect(t.pokemonVoteOverrideVersions).toEqual({ 6: 1 });
+
+    const pikachuProposal = t.pokemonBanProposals.find((p) => p.pokemonId === 25);
+    const mewtwoProposal = t.pokemonBanProposals.find((p) => p.pokemonId === 150);
+    expect(pikachuProposal.status).toBe('cancelled');
+    expect(pikachuProposal.cancellationReason).toBe('regulation_changed');
+    expect(mewtwoProposal.status).toBe('open');
+
+    t.status = 'suico_em_andamento';
+    expect(
+      applyOrganizerRegulationUpdate(t, 'owner', {
+        ...t.regulationSnapshot,
+        bannedPokemonIds: [],
+      }).status
+    ).toBe(409);
   });
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Users,
@@ -69,8 +69,14 @@ import { PokemonStatSortSelect } from '../../components/pokemon/PokemonStatSortS
 import { usePokemonBaseStats } from '../../hooks/usePokemonBaseStats';
 import { nextSelectedSlot } from './nextSelectedSlot';
 import { PokemonTypeFilter } from './components/PokemonTypeFilter';
+import {
+  buildFilterNarrowingKey,
+  intersectCandidateIdSets,
+} from '../../domain/calculators/pokemonFilterFusion';
+import { getRequiredMegaStoneForSpecies } from '../../domain/constants/megaStones';
 
 export const TeamBuilderPage: React.FC = () => {
+  const queryClient = useQueryClient();
   const session = useAuthStore((s) => s.session);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -239,20 +245,77 @@ export const TeamBuilderPage: React.FC = () => {
     return new Set(allowed);
   }, [allPokemon, currentRegulation]);
 
+  const isPendingFastFilters = Boolean(
+    (primaryType && isLoadingType1) ||
+      (secondaryType && isLoadingType2) ||
+      (isAbilityValid && isLoadingAbility)
+  );
+
+  const fastFilterCandidateIds = useMemo(
+    () =>
+      intersectCandidateIdSets([
+        allowedRegulationIdSet,
+        primaryTypeIds,
+        secondaryTypeIds,
+        abilityIds,
+      ]),
+    [allowedRegulationIdSet, primaryTypeIds, secondaryTypeIds, abilityIds]
+  );
+
+  const narrowingKey = useMemo(
+    () =>
+      buildFilterNarrowingKey({
+        primaryType,
+        secondaryType,
+        ability: isAbilityValid ? normalizedAbility : '',
+      }),
+    [primaryType, secondaryType, isAbilityValid, normalizedAbility]
+  );
+
   const moveQueries = useQueries({
-    queries: selectedMoveFilters.map((moveName) => ({
-      queryKey: [
-        'pokemon-move-ids',
-        moveName,
-        activeVersionGroup ?? 'all',
-        currentRegulation?.id ?? 'all',
-        currentRegulation?.updatedAt ?? '',
-        currentRegulation?.bannedPokemonIds.join(',') ?? '',
-        currentRegulation?.allowedPokemonIds.join(',') ?? '',
-      ],
-      queryFn: () =>
-        fetchPokemonIdsByMove(moveName, activeVersionGroup, allowedRegulationIdSet),
-    })),
+    queries: selectedMoveFilters.map((moveName) => {
+      const vgKey = activeVersionGroup ?? 'all';
+      const regIdKey = currentRegulation?.id ?? 'all';
+      const regUpdatedKey = currentRegulation?.updatedAt ?? '';
+      const regBannedKey = currentRegulation?.bannedPokemonIds.join(',') ?? '';
+      const regAllowedKey = currentRegulation?.allowedPokemonIds.join(',') ?? '';
+      const hasRegulationWideCache = Boolean(
+        queryClient.getQueryData([
+          'pokemon-move-ids',
+          moveName,
+          vgKey,
+          regIdKey,
+          regUpdatedKey,
+          regBannedKey,
+          regAllowedKey,
+          '',
+        ])
+      );
+      const effectiveNarrowingKey = hasRegulationWideCache ? '' : narrowingKey;
+      const effectiveCandidates = hasRegulationWideCache
+        ? allowedRegulationIdSet
+        : fastFilterCandidateIds;
+
+      return {
+        queryKey: [
+          'pokemon-move-ids',
+          moveName,
+          vgKey,
+          regIdKey,
+          regUpdatedKey,
+          regBannedKey,
+          regAllowedKey,
+          effectiveNarrowingKey,
+        ],
+        queryFn: () =>
+          fetchPokemonIdsByMove(
+            moveName,
+            activeVersionGroup,
+            effectiveCandidates
+          ),
+        enabled: hasRegulationWideCache || (!isLoadingPokemon && !isPendingFastFilters),
+      };
+    }),
   });
   const isMoveFilterError = moveQueries.some((query) => query.isError);
 
@@ -376,11 +439,17 @@ export const TeamBuilderPage: React.FC = () => {
     return allPokemon.filter((p) => isPokemonAllowedInRegulation(p.id, currentRegulation));
   }, [allPokemon, currentRegulation]);
 
+  const moveDataSignature = moveQueries
+    .map((q) => `${q.dataUpdatedAt}:${q.data?.size ?? -1}`)
+    .join('|');
+  const activeMoveSets = useMemo(
+    () => moveQueries.map((q) => q.data).filter((set): set is Set<number> => set instanceof Set),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [moveDataSignature]
+  );
+
   const baseFilteredPokemon = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    const activeMoveSets = moveQueries
-      .map((q) => q.data)
-      .filter((set): set is Set<number> => set instanceof Set);
 
     return allowedInRegulation.filter((p) => {
       if (primaryTypeIds && !primaryTypeIds.has(p.id)) return false;
@@ -399,7 +468,7 @@ export const TeamBuilderPage: React.FC = () => {
     primaryTypeIds,
     secondaryTypeIds,
     abilityIds,
-    moveQueries,
+    activeMoveSets,
     searchTerm,
   ]);
 
@@ -1432,7 +1501,7 @@ export const TeamBuilderPage: React.FC = () => {
                         pokemonId: detail.id,
                         speciesName: detail.name,
                         level: 50,
-                        heldItem: null,
+                        heldItem: getRequiredMegaStoneForSpecies(detail.name),
                         ability: defaultAbility?.name ?? '',
                         isHiddenAbility: Boolean(defaultAbility?.isHidden),
                         nature: 'Hardy',

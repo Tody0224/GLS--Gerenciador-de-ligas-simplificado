@@ -130,4 +130,64 @@ describe('account data API', () => {
     const deleted = await action(`/${proposal.id}/delete`, owner);
     expect((await deleted.json()).tournament.pokemonBanProposals).toEqual([]);
   });
+
+  it('requires organizer auth to delete a tournament and prevents stale PUT resurrection across restarts', async () => {
+    async function login(username) {
+      const response = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password: '1234' }),
+      });
+      return (await response.json()).session;
+    }
+    const owner = await login('treinador');
+    const other = await login('cynthia');
+    const tournament = {
+      id: 'delete-tombstone-test',
+      name: 'Copa Efêmera',
+      status: 'inscricoes_abertas',
+      format: 'standard',
+      organizerUserId: owner.userId,
+      regulationSnapshot: { ruleType: 'allow_all_except_banned', allowedPokemonIds: [], bannedPokemonIds: [] },
+      participants: [{ userId: owner.userId }, { userId: other.userId }],
+      matches: [],
+    };
+    const url = `${baseUrl}/api/tournaments/${tournament.id}`;
+    expect((await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tournament }),
+    })).status).toBe(200);
+
+    expect((await fetch(url, { method: 'DELETE' })).status).toBe(401);
+    expect((await fetch(url, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${other.token}` },
+    })).status).toBe(403);
+    expect((await fetch(url, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${owner.token}` },
+    })).status).toBe(200);
+
+    const listAfterDelete = await (await fetch(`${baseUrl}/api/tournaments`)).json();
+    expect(listAfterDelete.tournaments.some((t) => t.id === tournament.id)).toBe(false);
+
+    expect((await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tournament }),
+    })).status).toBe(410);
+
+    await stopServer();
+    await startServer();
+    const restartedUrl = `${baseUrl}/api/tournaments/${tournament.id}`;
+
+    expect((await fetch(restartedUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tournament }),
+    })).status).toBe(410);
+
+    const listAfterRestart = await (await fetch(`${baseUrl}/api/tournaments`)).json();
+    expect(listAfterRestart.tournaments.some((t) => t.id === tournament.id)).toBe(false);
+  });
 });

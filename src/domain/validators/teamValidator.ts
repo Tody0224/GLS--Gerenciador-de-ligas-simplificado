@@ -11,6 +11,8 @@ import {
   normalizeVersionGroup,
   resolveLatestMainlineVersionGroup,
 } from '../constants/versionGroups';
+import { normalizeItemSlug } from '../constants/competitiveItems';
+import { getRequiredMegaStoneForSpecies } from '../constants/megaStones';
 
 export interface TeamValidationIssue {
   slot?: number;
@@ -81,6 +83,15 @@ export function validateTeamAgainstRegulation(
           seenItems.set(normalizedItem, slotNumber);
         }
       }
+    }
+
+    const requiredMegaStone = getRequiredMegaStoneForSpecies(member.speciesName);
+    if (requiredMegaStone && normalizeItemSlug(member.heldItem ?? '') !== requiredMegaStone) {
+      issues.push({
+        slot: slotNumber,
+        severity: 'error',
+        message: `Aba ${slotNumber} (${displayName}): forma Mega exige a Mega Stone "${requiredMegaStone.replace(/-/g, ' ')}" equipada.`,
+      });
     }
 
     if (!isPokemonAllowedInRegulation(member.pokemonId, regulation)) {

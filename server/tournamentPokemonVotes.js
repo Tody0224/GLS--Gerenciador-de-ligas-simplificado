@@ -209,3 +209,125 @@ export function cancelPokemonVote(tournament, userId, proposalId) {
   tournament.updatedAt = now;
   return { ok: true, tournament };
 }
+
+function sanitizePokemonIdArray(rawIds) {
+  if (!Array.isArray(rawIds)) return [];
+  const unique = new Set();
+  for (const val of rawIds) {
+    const id = Number(val);
+    if (Number.isSafeInteger(id) && id > 0) {
+      unique.add(id);
+    }
+  }
+  return Array.from(unique);
+}
+
+export function applyOrganizerRegulationUpdate(tournament, organizerUserId, nextRegulation) {
+  if (tournament.organizerUserId !== organizerUserId) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Somente o organizador pode editar a regulação do campeonato.',
+    };
+  }
+  if (!canVote(tournament)) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'A regulação só pode ser editada antes do início do campeonato, draft ou leilão.',
+    };
+  }
+  if (!nextRegulation || typeof nextRegulation !== 'object') {
+    return { ok: false, status: 400, error: 'Dados da regulação inválidos.' };
+  }
+
+  const base = tournament.regulationSnapshot ?? {};
+  const trimmedName =
+    typeof nextRegulation.name === 'string' ? nextRegulation.name.trim() : base.name;
+  if (!trimmedName || trimmedName.length > 120) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Informe um nome válido para a regulação (1 a 120 caracteres).',
+    };
+  }
+
+  const battleFormat =
+    nextRegulation.battleFormat === 'singles' || nextRegulation.battleFormat === 'doubles'
+      ? nextRegulation.battleFormat
+      : base.battleFormat ?? 'doubles';
+
+  const ruleType =
+    nextRegulation.ruleType === 'only_selected' ||
+    nextRegulation.ruleType === 'allow_all_except_banned'
+      ? nextRegulation.ruleType
+      : base.ruleType ?? 'allow_all_except_banned';
+
+  const generation =
+    Number.isInteger(nextRegulation.generation) &&
+    nextRegulation.generation >= 1 &&
+    nextRegulation.generation <= 9
+      ? nextRegulation.generation
+      : base.generation ?? 9;
+
+  const versionGroup =
+    typeof nextRegulation.versionGroup === 'string' && nextRegulation.versionGroup.trim()
+      ? nextRegulation.versionGroup.trim()
+      : base.versionGroup ?? 'scarlet-violet';
+
+  const description =
+    typeof nextRegulation.description === 'string'
+      ? nextRegulation.description.trim()
+      : base.description ?? '';
+
+  const now = new Date().toISOString();
+  const updatedSnapshot = {
+    ...base,
+    id: base.id || nextRegulation.id || crypto.randomUUID(),
+    name: trimmedName,
+    description,
+    generation,
+    versionGroup,
+    battleFormat,
+    ruleType,
+    allowedPokemonIds: sanitizePokemonIdArray(
+      nextRegulation.allowedPokemonIds ?? base.allowedPokemonIds
+    ),
+    bannedPokemonIds: sanitizePokemonIdArray(
+      nextRegulation.bannedPokemonIds ?? base.bannedPokemonIds
+    ),
+    updatedAt: now,
+  };
+
+  tournament.regulationSnapshot = updatedSnapshot;
+
+  if (tournament.pokemonVoteOverrides) {
+    for (const [idStr, action] of Object.entries(tournament.pokemonVoteOverrides)) {
+      const pid = Number(idStr);
+      const allowedNow = isAllowed(updatedSnapshot, pid);
+      const stillMatchesOverride = action === 'ban' ? !allowedNow : allowedNow;
+      if (!stillMatchesOverride) {
+        delete tournament.pokemonVoteOverrides[idStr];
+        if (tournament.pokemonVoteOverrideVersions) {
+          delete tournament.pokemonVoteOverrideVersions[idStr];
+        }
+      }
+    }
+  }
+
+  for (const proposal of tournament.pokemonBanProposals ?? []) {
+    if (proposal.status !== 'open') continue;
+    const regulationChanged =
+      isAllowed(updatedSnapshot, proposal.pokemonId) !== (proposal.action === 'ban');
+    if (regulationChanged) {
+      proposal.status = 'cancelled';
+      proposal.cancellationReason = 'regulation_changed';
+      proposal.closedAt = now;
+    }
+  }
+
+  invalidateTeams(tournament);
+  tournament.updatedAt = now;
+  return { ok: true, tournament };
+}
+

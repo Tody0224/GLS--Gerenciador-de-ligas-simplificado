@@ -63,6 +63,7 @@ export const TournamentsPage: React.FC = () => {
   const [inviteInput, setInviteInput] = useState('');
   const [inviteError, setInviteError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const userRegulations = useMemo(
     () => regulations.filter((r) => !r.ownerUserId || r.ownerUserId === session?.userId),
@@ -297,18 +298,36 @@ export const TournamentsPage: React.FC = () => {
             </Link>
 
             {isOwner && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm(`Excluir o campeonato "${tournament.name}"?`)) {
-                    deleteTournament(tournament.id);
-                  }
-                }}
-                title="Excluir campeonato"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              confirmDeleteId === tournament.id ? (
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDeleteId(null);
+                      deleteTournament(tournament.id);
+                    }}
+                    className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-[11px] font-bold text-white transition-colors"
+                  >
+                    Excluir
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(null)}
+                    className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300 transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(tournament.id)}
+                  title="Excluir campeonato"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )
             )}
           </div>
         </div>
