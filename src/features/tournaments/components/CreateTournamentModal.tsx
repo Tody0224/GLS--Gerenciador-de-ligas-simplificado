@@ -10,6 +10,7 @@ import {
   Trash2,
   Users,
   GitBranch,
+  AlertCircle,
 } from 'lucide-react';
 import { useRegulationsStore } from '../../../store/useRegulationsStore';
 import { Regulation } from '../../../domain/models/regulation';
@@ -196,26 +197,30 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
       return;
     }
 
-    onSubmit({
-      name: name.trim(),
-      description: description.trim(),
-      logoUrl,
-      maxParticipants,
-      regulation: selectedRegulation,
-      format,
-      pokemonAuctionSettings:
-        format === 'pokemon_auction'
-          ? {
-              initialBudget,
-              minBidIncrement,
-              durationSeconds: auctionDurationSeconds,
-            }
-          : undefined,
-      seriesFormat,
-      topCutSize,
-      totalSwissRounds,
-    });
-    onClose();
+    try {
+      onSubmit({
+        name: name.trim(),
+        description: description.trim(),
+        logoUrl,
+        maxParticipants,
+        regulation: selectedRegulation,
+        format,
+        pokemonAuctionSettings:
+          format === 'pokemon_auction'
+            ? {
+                initialBudget,
+                minBidIncrement,
+                durationSeconds: auctionDurationSeconds,
+              }
+            : undefined,
+        seriesFormat,
+        topCutSize,
+        totalSwissRounds,
+      });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao criar o campeonato.');
+    }
   };
 
   const availableTopCuts: TopCutSize[] = ([2, 4, 8, 16] as TopCutSize[]).filter(
@@ -557,6 +562,13 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
             </div>
           </div>
 
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2.5">
             <button
               type="button"
@@ -567,7 +579,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={regulations.length === 0}
+              disabled={effectiveRegulations.length === 0}
               className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20"
             >
               Criar Campeonato e Gerar Convite

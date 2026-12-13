@@ -53,7 +53,27 @@ function generateInviteCode(existingCodes: Set<string>): string {
   return code;
 }
 
+export function sanitizeTournament(tournament: Tournament): Tournament {
+  if (!tournament) return tournament;
+  const safeId = tournament.id || crypto.randomUUID();
+  const safeInvite =
+    tournament.inviteCode && typeof tournament.inviteCode === 'string'
+      ? tournament.inviteCode.trim().toUpperCase()
+      : `PK-${safeId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'ABCDEF'}`;
+
+  return {
+    ...tournament,
+    id: safeId,
+    inviteCode: safeInvite,
+    topCutSize: tournament.topCutSize ?? 4,
+    totalSwissRounds: tournament.totalSwissRounds ?? 3,
+    participants: Array.isArray(tournament.participants) ? tournament.participants : [],
+    matches: Array.isArray(tournament.matches) ? tournament.matches : [],
+  };
+}
+
 export function extractInviteCode(rawInput: string): string {
+  if (!rawInput || typeof rawInput !== 'string') return '';
   const trimmed = rawInput.trim();
   if (!trimmed) return '';
   const match = trimmed.match(/\/campeonatos\/convite\/([^/?#\s]+)/i);
@@ -311,7 +331,7 @@ export const useTournamentsStore = create<TournamentsState>()(
                   : tournament
               ),
             ...localOnly,
-          ];
+          ].map(sanitizeTournament);
 
           const hasChanged =
             JSON.stringify(current.tournaments) !== JSON.stringify(mergedTournaments);
@@ -487,13 +507,32 @@ export const useTournamentsStore = create<TournamentsState>()(
         pokemonAuctionSettings,
       }) => {
         const session = useAuthStore.getState().session;
-        const existingCodes = new Set(get().tournaments.map((t) => t.inviteCode.toUpperCase()));
+        const existingCodes = new Set(
+          get().tournaments
+            .map((t) => (t && t.inviteCode ? t.inviteCode.toUpperCase() : ''))
+            .filter(Boolean)
+        );
         const inviteCode = generateInviteCode(existingCodes);
         const now = new Date().toISOString();
 
         const safeMaxPlayers = Math.max(2, Math.min(128, Math.floor(maxParticipants || 8)));
         const resolvedTopCut = topCutSize ?? suggestTopCutSize(safeMaxPlayers);
         const resolvedSwissRounds = totalSwissRounds ?? suggestSwissRounds(safeMaxPlayers);
+
+        const safeRegulation =
+          regulation ??
+          get().tournaments[0]?.regulationSnapshot ?? {
+            id: crypto.randomUUID(),
+            name: 'Regulação Padrão',
+            description: 'Regulação padrão',
+            generation: 9,
+            versionGroup: 'scarlet-violet',
+            battleFormat: 'doubles',
+            ruleType: 'allow_all_except_banned',
+            allowedPokemonIds: [],
+            bannedPokemonIds: [],
+            updatedAt: now,
+          };
 
         const newTournament: Tournament = {
           id: crypto.randomUUID(),
@@ -532,7 +571,7 @@ export const useTournamentsStore = create<TournamentsState>()(
           topCutSize: resolvedTopCut,
           totalSwissRounds: resolvedSwissRounds,
           currentSwissRound: 0,
-          regulationSnapshot: cloneRegulationSnapshot(regulation),
+          regulationSnapshot: cloneRegulationSnapshot(safeRegulation),
           participants: [],
           matches: [],
           championUserId: null,
@@ -676,7 +715,7 @@ export const useTournamentsStore = create<TournamentsState>()(
 
         const normalizedCode = extractInviteCode(rawInviteCode);
         const tournament = get().tournaments.find(
-          (t) => t.inviteCode.toUpperCase() === normalizedCode
+          (t) => (t.inviteCode || '').toUpperCase() === normalizedCode
         );
 
         if (!tournament) {
@@ -1600,6 +1639,11 @@ export const useTournamentsStore = create<TournamentsState>()(
         pendingTournamentIds: state.pendingTournamentIds,
         pendingTournamentDeleteIds: state.pendingTournamentDeleteIds,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (state && Array.isArray(state.tournaments)) {
+          state.tournaments = state.tournaments.map(sanitizeTournament);
+        }
+      },
     }
   )
 );

@@ -87,7 +87,9 @@ export const TournamentsPage: React.FC = () => {
 
   const handleCreateTournament = (values: CreateTournamentFormValues) => {
     const created = createTournament(values);
-    navigate(`/campeonatos/${created.id}`);
+    if (created && created.id) {
+      navigate(`/campeonatos/${created.id}`);
+    }
   };
 
   const handleJoinByCode = (e: React.FormEvent) => {
@@ -102,7 +104,10 @@ export const TournamentsPage: React.FC = () => {
   };
 
   const handleCopyInviteLink = async (tournament: Tournament) => {
-    const inviteUrl = `${window.location.origin}${window.location.pathname}#/campeonatos/convite/${tournament.inviteCode}`;
+    const code = tournament.inviteCode || '';
+    const inviteUrl = code
+      ? `${window.location.origin}${window.location.pathname}#/campeonatos/convite/${code}`
+      : `${window.location.origin}${window.location.pathname}#/campeonatos/${tournament.id}`;
     try {
       await navigator.clipboard.writeText(inviteUrl);
       setCopiedId(tournament.id);

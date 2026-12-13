@@ -44,7 +44,7 @@ export const TournamentInvitePage: React.FC = () => {
 
   const normalizedCode = extractInviteCode(inviteCode);
   const tournament = useMemo(
-    () => tournaments.find((t) => t.inviteCode.toUpperCase() === normalizedCode),
+    () => tournaments.find((t) => (t.inviteCode || '').toUpperCase() === normalizedCode),
     [tournaments, normalizedCode]
   );
 
