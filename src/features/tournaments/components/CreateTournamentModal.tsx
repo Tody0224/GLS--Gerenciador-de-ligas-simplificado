@@ -83,8 +83,10 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   useEscapeKey(isOpen, onClose);
 
+  const prevIsOpenRef = useRef(false);
+
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !prevIsOpenRef.current) {
       setName('');
       setDescription('');
       setLogoUrl(null);
@@ -102,8 +104,17 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
       setTopCutSize(suggestTopCutSize(8));
       setTotalSwissRounds(suggestSwissRounds(8));
       setError('');
+    } else if (isOpen && !regulationId && regulations.length > 0) {
+      const initialReg =
+        regulations.find((r) => r.id === defaultRegulationId)?.id ??
+        regulations[0]?.id ??
+        '';
+      if (initialReg) {
+        setRegulationId(initialReg);
+      }
     }
-  }, [isOpen, regulations, defaultRegulationId]);
+    prevIsOpenRef.current = isOpen;
+  }, [isOpen, regulations, defaultRegulationId, regulationId]);
 
   if (!isOpen) return null;
 
