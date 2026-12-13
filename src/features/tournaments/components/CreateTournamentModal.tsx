@@ -11,6 +11,7 @@ import {
   Users,
   GitBranch,
 } from 'lucide-react';
+import { useRegulationsStore } from '../../../store/useRegulationsStore';
 import { Regulation } from '../../../domain/models/regulation';
 import {
   SeriesFormat,
@@ -83,6 +84,9 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   useEscapeKey(isOpen, onClose);
 
+  const storeRegulations = useRegulationsStore((s) => s.regulations);
+  const effectiveRegulations = regulations.length > 0 ? regulations : storeRegulations;
+
   const prevIsOpenRef = useRef(false);
 
   useEffect(() => {
@@ -91,9 +95,25 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
       setDescription('');
       setLogoUrl(null);
       setMaxParticipants(8);
+
+      let currentRegs = regulations.length > 0 ? regulations : useRegulationsStore.getState().regulations;
+      if (currentRegs.length === 0) {
+        const newReg = useRegulationsStore.getState().addRegulation({
+          name: 'Regulamentação Padrão VGC (Doubles)',
+          description: 'Formato padrão para campeonatos competitivos.',
+          generation: 9,
+          versionGroup: 'scarlet-violet',
+          battleFormat: 'doubles',
+          ruleType: 'allow_all_except_banned',
+          allowedPokemonIds: [],
+          bannedPokemonIds: [],
+        });
+        currentRegs = [newReg];
+      }
+
       const initialReg =
-        regulations.find((r) => r.id === defaultRegulationId)?.id ??
-        regulations[0]?.id ??
+        currentRegs.find((r) => r.id === defaultRegulationId)?.id ??
+        currentRegs[0]?.id ??
         '';
       setRegulationId(initialReg);
       setFormat('standard');
@@ -104,10 +124,11 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
       setTopCutSize(suggestTopCutSize(8));
       setTotalSwissRounds(suggestSwissRounds(8));
       setError('');
-    } else if (isOpen && !regulationId && regulations.length > 0) {
+    } else if (isOpen && !regulationId) {
+      const currentRegs = regulations.length > 0 ? regulations : useRegulationsStore.getState().regulations;
       const initialReg =
-        regulations.find((r) => r.id === defaultRegulationId)?.id ??
-        regulations[0]?.id ??
+        currentRegs.find((r) => r.id === defaultRegulationId)?.id ??
+        currentRegs[0]?.id ??
         '';
       if (initialReg) {
         setRegulationId(initialReg);
@@ -118,7 +139,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
 
   if (!isOpen) return null;
 
-  const selectedRegulation = regulations.find((r) => r.id === regulationId) ?? null;
+  const selectedRegulation = effectiveRegulations.find((r) => r.id === regulationId) ?? effectiveRegulations[0] ?? null;
 
   const handleParticipantsCountChange = (rawCount: number) => {
     const clamped = Math.max(2, Math.min(128, Math.floor(rawCount || 2)));
@@ -390,7 +411,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               Regulação Vinculada (Obrigatória) *
             </label>
-            {regulations.length === 0 ? (
+            {effectiveRegulations.length === 0 ? (
               <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-700/70 text-xs text-amber-200 space-y-2">
                 <p>Você ainda não possui regulações cadastradas para vincular ao campeonato.</p>
                 <Link
@@ -409,7 +430,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                   onChange={(e) => setRegulationId(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
                 >
-                  {regulations.map((reg) => (
+                  {effectiveRegulations.map((reg) => (
                     <option key={reg.id} value={reg.id}>
                       {reg.name} ({reg.battleFormat.toUpperCase()} • {getVersionLabel(reg.versionGroup)})
                     </option>
