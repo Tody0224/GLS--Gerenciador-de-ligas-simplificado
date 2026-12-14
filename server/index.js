@@ -1972,13 +1972,19 @@ async function updateTournamentAtomically(tournamentId, update) {
 
 app.get('/api/tournaments', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'no-store');
     const viewerUserId =
       typeof req.query?.viewerUserId === 'string' && req.query.viewerUserId
         ? req.query.viewerUserId
         : null;
     if (pool) {
       const { rows } = await pool.query(
-        'SELECT data FROM gls_tournaments ORDER BY updated_at DESC'
+        `SELECT t.data
+         FROM gls_tournaments t
+         WHERE NOT EXISTS (
+           SELECT 1 FROM gls_deleted_tournaments d WHERE d.id = t.id
+         )
+         ORDER BY t.updated_at DESC`
       );
       return res.json({
         ok: true,
@@ -1987,11 +1993,14 @@ app.get('/api/tournaments', async (req, res) => {
     }
 
     const db = loadLocalDatabase();
+    const deletedSet = new Set(
+      Array.isArray(db.deletedTournamentIds) ? db.deletedTournamentIds : []
+    );
     return res.json({
       ok: true,
-      tournaments: db.tournaments.map((tournament) =>
-        toPublicTournament(tournament, viewerUserId)
-      ),
+      tournaments: db.tournaments
+        .filter((tournament) => tournament && !deletedSet.has(tournament.id))
+        .map((tournament) => toPublicTournament(tournament, viewerUserId)),
     });
   } catch (err) {
     console.error('Erro em GET /api/tournaments:', err);
@@ -2689,7 +2698,12 @@ app.delete('/api/tournaments/:id', async (req, res) => {
           [id]
         );
         const existing = rows[0]?.data;
-        if (existing && existing.organizerUserId && existing.organizerUserId !== callerId) {
+        if (
+          existing &&
+          existing.organizerUserId &&
+          existing.organizerUserId !== 'unknown' &&
+          existing.organizerUserId !== callerId
+        ) {
           await client.query('ROLLBACK');
           transactionStarted = false;
           return res.status(403).json({
@@ -2717,7 +2731,12 @@ app.delete('/api/tournaments/:id', async (req, res) => {
 
     const db = loadLocalDatabase();
     const existing = db.tournaments.find((t) => t.id === id);
-    if (existing && existing.organizerUserId && existing.organizerUserId !== callerId) {
+    if (
+      existing &&
+      existing.organizerUserId &&
+      existing.organizerUserId !== 'unknown' &&
+      existing.organizerUserId !== callerId
+    ) {
       return res.status(403).json({
         ok: false,
         error: 'Apenas o criador do campeonato pode excluí-lo.',

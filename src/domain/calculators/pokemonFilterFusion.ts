@@ -26,7 +26,10 @@ export function shouldCheckCandidatesDirectly(
   if (candidatePoolSize === undefined) return false;
   if (candidatePoolSize === 0) return true;
   if (candidatePoolSize <= moveLearnerCount) return true;
-  return moveLearnerCount > 180 && candidatePoolSize <= 240;
+  return (
+    candidatePoolSize <= 260 &&
+    candidatePoolSize <= Math.max(Math.round(moveLearnerCount * 2.5), 150)
+  );
 }
 
 export function buildFilterNarrowingKey(params: {
@@ -39,4 +42,25 @@ export function buildFilterNarrowingKey(params: {
   if (params.secondaryType) parts.push(`t2:${params.secondaryType.toLowerCase()}`);
   if (params.ability) parts.push(`ab:${params.ability.toLowerCase()}`);
   return parts.join('|');
+}
+
+export function buildNarrowingSupersetKeys(params: {
+  primaryType?: string;
+  secondaryType?: string;
+  ability?: string;
+}): string[] {
+  const t1 = params.primaryType ? `t1:${params.primaryType.toLowerCase()}` : '';
+  const t2 = params.secondaryType ? `t2:${params.secondaryType.toLowerCase()}` : '';
+  const ab = params.ability ? `ab:${params.ability.toLowerCase()}` : '';
+  const candidates = [
+    '',
+    t1,
+    t2,
+    ab,
+    t1 && t2 ? `${t1}|${t2}` : '',
+    t1 && ab ? `${t1}|${ab}` : '',
+    t2 && ab ? `${t2}|${ab}` : '',
+    [t1, t2, ab].filter(Boolean).join('|'),
+  ];
+  return Array.from(new Set(candidates.filter((key, idx) => idx === 0 || Boolean(key))));
 }

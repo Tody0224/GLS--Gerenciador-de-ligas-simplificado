@@ -15,6 +15,10 @@ import {
 } from 'lucide-react';
 import { useEscapeKey } from '../../../hooks/useEscapeKey';
 import { SeriesFormat } from '../../../domain/models/tournament';
+import {
+  getBattleEndSyncDelayMs,
+  shouldShowBattleWaitingLobby,
+} from './battleEndTiming';
 
 interface BattleStatusSnapshot {
   isCompleted: boolean;
@@ -96,6 +100,9 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
   const lastKnownTotalGamesRef = useRef(initialScoreA + initialScoreB);
   const completedNotifiedRef = useRef(false);
   const hasEnteredBattleRef = useRef(false);
+  const winSeenInFrameRef = useRef(false);
+  const frameAnimationDoneRef = useRef(false);
+  const pendingEndApplyRef = useRef<(() => Promise<void> | void) | null>(null);
   const endGraceTimerRef = useRef<number | null>(null);
   const initialScoresRef = useRef({ scoreA: initialScoreA, scoreB: initialScoreB });
   const onSyncRequiredRef = useRef(onSyncRequired);
@@ -123,12 +130,16 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
     lastKnownTotalGamesRef.current = startA + startB;
     completedNotifiedRef.current = false;
     hasEnteredBattleRef.current = false;
+    winSeenInFrameRef.current = false;
+    frameAnimationDoneRef.current = false;
+    pendingEndApplyRef.current = null;
 
     return () => {
       if (endGraceTimerRef.current !== null) {
         window.clearTimeout(endGraceTimerRef.current);
         endGraceTimerRef.current = null;
       }
+      pendingEndApplyRef.current = null;
     };
   }, [battleUrl]);
 
@@ -225,17 +236,20 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
         }
 
         const scheduleEndBannerAndSync = (applyFn: () => Promise<void> | void) => {
+          pendingEndApplyRef.current = applyFn;
           if (endGraceTimerRef.current !== null) return;
-          const delayMs = hasEnteredBattleRef.current ? 2200 : 0;
-          if (delayMs === 0) {
-            void applyFn();
-            return;
-          }
+          const delayMs = getBattleEndSyncDelayMs({
+            hasEnteredBattle: hasEnteredBattleRef.current,
+            winSeenInFrame: winSeenInFrameRef.current,
+            frameAnimationDone: frameAnimationDoneRef.current,
+            hasLiveRoom: Boolean(data.battleRoomId || liveBattleRoomId),
+          });
           endGraceTimerRef.current = window.setTimeout(() => {
             endGraceTimerRef.current = null;
-            if (!cancelled) {
-              void applyFn();
-            }
+            if (cancelled) return;
+            const queued = pendingEndApplyRef.current;
+            pendingEndApplyRef.current = null;
+            if (queued) void queued();
           }, delayMs);
         };
 
@@ -284,9 +298,34 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
     };
 
     const handlePostMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'SHOWDOWN_BATTLE_END') {
+      if (event.data?.type === 'SHOWDOWN_BATTLE_STARTED') {
         hasEnteredBattleRef.current = true;
-        void checkMatchStatus();
+        const roomId = event.data?.payload?.roomId;
+        if (typeof roomId === 'string' && roomId.startsWith('battle-')) {
+          setLiveBattleRoomId(roomId);
+        }
+      } else if (event.data?.type === 'SHOWDOWN_BATTLE_WIN_SEEN') {
+        hasEnteredBattleRef.current = true;
+        winSeenInFrameRef.current = true;
+      } else if (event.data?.type === 'SHOWDOWN_BATTLE_END') {
+        hasEnteredBattleRef.current = true;
+        winSeenInFrameRef.current = true;
+        frameAnimationDoneRef.current = true;
+        if (pendingEndApplyRef.current) {
+          if (endGraceTimerRef.current !== null) {
+            window.clearTimeout(endGraceTimerRef.current);
+            endGraceTimerRef.current = null;
+          }
+          endGraceTimerRef.current = window.setTimeout(() => {
+            endGraceTimerRef.current = null;
+            if (cancelled) return;
+            const queued = pendingEndApplyRef.current;
+            pendingEndApplyRef.current = null;
+            if (queued) void queued();
+          }, 350);
+        } else {
+          void checkMatchStatus();
+        }
       }
     };
 
@@ -338,13 +377,19 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
 
   if (!isOpen) return null;
 
-  const showWaitingLobby =
-    !seriesFinished &&
-    !inviteCancelled &&
-    !gameEndedBanner &&
-    !hasEnteredBattleRef.current &&
-    !liveBattleRoomId &&
-    (mode === 'spectator' || !bothPlayersReady);
+  const showWaitingLobby = shouldShowBattleWaitingLobby({
+    seriesFinished,
+    inviteCancelled,
+    gameEndedBanner,
+    hasEnteredBattle: hasEnteredBattleRef.current,
+    winSeenInFrame: winSeenInFrameRef.current,
+    frameAnimationDone: frameAnimationDoneRef.current,
+    liveBattleRoomId,
+    currentTotalGames: scoreA + scoreB,
+    initialTotalGames: initialScoresRef.current.scoreA + initialScoresRef.current.scoreB,
+    mode,
+    bothPlayersReady,
+  });
 
   return (
     <div

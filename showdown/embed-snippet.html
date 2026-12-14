@@ -477,6 +477,21 @@
     const registeredRooms = new Set();
     const joinedSpectatorRooms = new Set();
     const finishedRooms = new Set();
+    const startedNotifiedRooms = new Set();
+
+    function isBattleAnimationBusy(roomId) {
+      try {
+        const room = window.app?.rooms?.[roomId];
+        const battle = room?.battle;
+        if (!battle) return false;
+        if (battle.animating || battle.paused) return true;
+        if (Array.isArray(battle.activityQueue) && battle.activityQueue.length > 0) return true;
+        if (Array.isArray(battle.stepQueue) && battle.stepQueue.length > 0) return true;
+        return false;
+      } catch (_) {
+        return false;
+      }
+    }
 
     let activeNick = String(session.nick || '').trim();
     let nickConfirmed = false;
@@ -731,6 +746,16 @@
                 battleStarted = true;
                 hideStatusBanner();
                 scheduleLayoutUpdate();
+                if (!startedNotifiedRooms.has(roomId)) {
+                  startedNotifiedRooms.add(roomId);
+                  window.parent.postMessage(
+                    {
+                      type: 'SHOWDOWN_BATTLE_STARTED',
+                      payload: { roomId },
+                    },
+                    '*'
+                  );
+                }
 
                 if (!isSpectator && !registeredRooms.has(roomId)) {
                   registeredRooms.add(roomId);
@@ -804,16 +829,41 @@
               const roomKey = activeBattleRoomId || `game-${gameNumber}`;
               if (!finishedRooms.has(roomKey)) {
                 finishedRooms.add(roomKey);
-                const notifyEndTimer = setTimeout(() => {
-                  window.parent.postMessage(
-                    {
-                      type: 'SHOWDOWN_BATTLE_END',
-                      payload: { winner: winnerName },
-                    },
-                    '*'
-                  );
-                }, 2200);
-                window.addEventListener('beforeunload', () => clearTimeout(notifyEndTimer), { once: true });
+                window.parent.postMessage(
+                  {
+                    type: 'SHOWDOWN_BATTLE_WIN_SEEN',
+                    payload: { winner: winnerName, roomId: roomKey },
+                  },
+                  '*'
+                );
+                const startedAt = Date.now();
+                const minDelayMs = 2400;
+                const maxDelayMs = 6500;
+                let notifyEndTimer = null;
+                const checkAnimationAndNotify = () => {
+                  const elapsed = Date.now() - startedAt;
+                  const animBusy = isBattleAnimationBusy(roomKey);
+                  if ((elapsed >= minDelayMs && !animBusy) || elapsed >= maxDelayMs) {
+                    window.parent.postMessage(
+                      {
+                        type: 'SHOWDOWN_BATTLE_END',
+                        payload: { winner: winnerName, roomId: roomKey },
+                      },
+                      '*'
+                    );
+                    return;
+                  }
+                  const nextTick = elapsed < minDelayMs ? Math.max(200, minDelayMs - elapsed) : 250;
+                  notifyEndTimer = setTimeout(checkAnimationAndNotify, nextTick);
+                };
+                notifyEndTimer = setTimeout(checkAnimationAndNotify, minDelayMs);
+                window.addEventListener(
+                  'beforeunload',
+                  () => {
+                    if (notifyEndTimer !== null) clearTimeout(notifyEndTimer);
+                  },
+                  { once: true }
+                );
               }
             }
           }
@@ -844,9 +894,10 @@
             return;
           }
           try {
-            const res = await fetch(
-              `${apiBase}/api/tournaments/${session.tournamentId}/matches/${session.matchId}/battle/status`
-            );
+            const statusUrl = session.statusEndpoint
+              ? `${apiBase}${session.statusEndpoint}?token=${encodeURIComponent(token)}`
+              : `${apiBase}/api/tournaments/${session.tournamentId}/matches/${session.matchId}/battle/status`;
+            const res = await fetch(statusUrl);
             if (!res.ok) return;
             const data = await res.json();
             if (data && data.battleRoomId) {

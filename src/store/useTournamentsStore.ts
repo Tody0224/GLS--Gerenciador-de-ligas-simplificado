@@ -153,6 +153,7 @@ async function postTournamentAction(
 
 const tournamentSyncVersions = new Map<string, number>();
 const tournamentSyncWorkers = new Map<string, Promise<void>>();
+let syncMutationEpoch = 0;
 
 interface ActionResult {
   ok: boolean;
@@ -185,6 +186,7 @@ interface TournamentsState {
   syncError: string | null;
   pendingTournamentIds: string[];
   pendingTournamentDeleteIds: string[];
+  deletedTournamentIds: string[];
   syncTournamentsFromServer: () => Promise<void>;
   startSnakeDraft: (
     tournamentId: string,
@@ -273,6 +275,7 @@ export const useTournamentsStore = create<TournamentsState>()(
       syncError: null,
       pendingTournamentIds: [],
       pendingTournamentDeleteIds: [],
+      deletedTournamentIds: [],
 
       proposePokemonBan: async (tournamentId, pokemonId, action) =>
         sendPokemonVoteAction(tournamentId, 'pokemon-proposals', { pokemonId, action }),
@@ -291,6 +294,7 @@ export const useTournamentsStore = create<TournamentsState>()(
 
       syncTournamentsFromServer: async () => {
         if (get().isSyncing) return;
+        const fetchStartEpoch = syncMutationEpoch;
         set({ isSyncing: true });
         try {
           const viewerUserId = useAuthStore.getState().session?.userId;
@@ -316,15 +320,19 @@ export const useTournamentsStore = create<TournamentsState>()(
           const localById = new Map(current.tournaments.map((tournament) => [tournament.id, tournament]));
           const pendingIds = new Set(current.pendingTournamentIds);
           const pendingDeleteIds = new Set(current.pendingTournamentDeleteIds);
+          const blockedDeleteIds = new Set([
+            ...current.pendingTournamentDeleteIds,
+            ...current.deletedTournamentIds,
+          ]);
           const localOnly = current.tournaments.filter(
             (tournament) =>
               !serverIds.has(tournament.id) &&
               pendingIds.has(tournament.id) &&
-              !pendingDeleteIds.has(tournament.id)
+              !blockedDeleteIds.has(tournament.id)
           );
           const mergedTournaments = [
             ...serverTournaments
-              .filter((tournament) => !pendingDeleteIds.has(tournament.id))
+              .filter((tournament) => !blockedDeleteIds.has(tournament.id))
               .map((tournament) =>
                 pendingIds.has(tournament.id)
                   ? localById.get(tournament.id) ?? tournament
@@ -348,8 +356,16 @@ export const useTournamentsStore = create<TournamentsState>()(
           await Promise.all(Array.from(pendingSyncIds, syncQueuedTournament));
 
           const settled = get();
+          const canGarbageCollectDeleted = fetchStartEpoch === syncMutationEpoch;
+          const nextDeletedTournamentIds = canGarbageCollectDeleted
+            ? settled.deletedTournamentIds.filter(
+                (id) => pendingDeleteIds.has(id) || settled.pendingTournamentDeleteIds.includes(id) || serverIds.has(id)
+              )
+            : settled.deletedTournamentIds;
+
           set({
             isSyncing: false,
+            deletedTournamentIds: nextDeletedTournamentIds,
             syncError:
               settled.pendingTournamentIds.length || settled.pendingTournamentDeleteIds.length
                 ? settled.syncError
@@ -701,8 +717,12 @@ export const useTournamentsStore = create<TournamentsState>()(
       },
 
       deleteTournament: (tournamentId) => {
+        syncMutationEpoch += 1;
         set((state) => ({
           tournaments: state.tournaments.filter((t) => t.id !== tournamentId),
+          deletedTournamentIds: Array.from(
+            new Set([...state.deletedTournamentIds, tournamentId])
+          ),
         }));
         queueTournamentDelete(tournamentId);
       },
@@ -1638,10 +1658,21 @@ export const useTournamentsStore = create<TournamentsState>()(
         tournaments: state.tournaments,
         pendingTournamentIds: state.pendingTournamentIds,
         pendingTournamentDeleteIds: state.pendingTournamentDeleteIds,
+        deletedTournamentIds: state.deletedTournamentIds,
       }),
       onRehydrateStorage: () => (state) => {
         if (state && Array.isArray(state.tournaments)) {
-          state.tournaments = state.tournaments.map(sanitizeTournament);
+          const deletedSet = new Set([
+            ...(Array.isArray(state.pendingTournamentDeleteIds)
+              ? state.pendingTournamentDeleteIds
+              : []),
+            ...(Array.isArray(state.deletedTournamentIds)
+              ? state.deletedTournamentIds
+              : []),
+          ]);
+          state.tournaments = state.tournaments
+            .filter((tournament) => tournament && !deletedSet.has(tournament.id))
+            .map(sanitizeTournament);
         }
       },
     }
@@ -1649,9 +1680,13 @@ export const useTournamentsStore = create<TournamentsState>()(
 );
 
 function queueTournamentUpsert(tournament: Tournament): void {
+  syncMutationEpoch += 1;
   incrementTournamentSyncVersion(tournament.id);
   useTournamentsStore.setState((state) => ({
     pendingTournamentDeleteIds: state.pendingTournamentDeleteIds.filter(
+      (id) => id !== tournament.id
+    ),
+    deletedTournamentIds: state.deletedTournamentIds.filter(
       (id) => id !== tournament.id
     ),
     pendingTournamentIds: Array.from(new Set([...state.pendingTournamentIds, tournament.id])),
@@ -1660,11 +1695,15 @@ function queueTournamentUpsert(tournament: Tournament): void {
 }
 
 function queueTournamentDelete(tournamentId: string): void {
+  syncMutationEpoch += 1;
   incrementTournamentSyncVersion(tournamentId);
   useTournamentsStore.setState((state) => ({
     pendingTournamentIds: state.pendingTournamentIds.filter((id) => id !== tournamentId),
     pendingTournamentDeleteIds: Array.from(
       new Set([...state.pendingTournamentDeleteIds, tournamentId])
+    ),
+    deletedTournamentIds: Array.from(
+      new Set([...state.deletedTournamentIds, tournamentId])
     ),
   }));
   void syncQueuedTournament(tournamentId);
@@ -1757,6 +1796,9 @@ async function processQueuedTournamentChanges(tournamentId: string): Promise<voi
             tournaments: current.tournaments.filter((t) => t.id !== tournamentId),
             pendingTournamentIds,
             pendingTournamentDeleteIds,
+            deletedTournamentIds: Array.from(
+              new Set([...current.deletedTournamentIds, tournamentId])
+            ),
             syncError:
               pendingTournamentIds.length || pendingTournamentDeleteIds.length
                 ? current.syncError
