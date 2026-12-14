@@ -24,6 +24,12 @@ import { PokemonStatSortSelect } from '../../../components/pokemon/PokemonStatSo
 import { AsyncStateNotice } from '../../../components/feedback/AsyncStateNotice';
 import { PokemonStatSort, sortPokemonByStats } from '../../../domain/calculators/pokemonStatSort';
 import { usePokemonBaseStats } from '../../../hooks/usePokemonBaseStats';
+import { UnifiedPokemonFilterBar } from '../../../components/pokemon/UnifiedPokemonFilterBar';
+import {
+  EMPTY_UNIFIED_FILTER_STATE,
+  UnifiedPokemonFilterState,
+  matchesPokemonNameTerms,
+} from '../../../domain/calculators/unifiedPokemonFilter';
 
 interface RegulationPokemonManagerProps {
   regulation: Regulation;
@@ -77,13 +83,16 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
     }
   };
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedType, setSelectedType] = useState('');
-  const [statusFilter, setStatusFilter] = useState<CatalogFilter>('all');
+  const [unifiedFilter, setUnifiedFilter] =
+    useState<UnifiedPokemonFilterState>(EMPTY_UNIFIED_FILTER_STATE);
+  const [liveSearchText, setLiveSearchText] = useState('');
   const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [visibleLimit, setVisibleLimit] = useState(36);
   const [detailPokemonId, setDetailPokemonId] = useState<number | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedType = unifiedFilter.types[0] ?? '';
+  const statusFilter = unifiedFilter.statusFilter ?? 'all';
 
   const isOnlySelectedMode = regulation.ruleType === 'only_selected';
   const activeIdList = isOnlySelectedMode
@@ -110,7 +119,6 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
   }, [allPokemon]);
 
   const filteredCatalog = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
     return allPokemon.filter((p) => {
       if (typeIdSet && !typeIdSet.has(p.id)) return false;
 
@@ -118,10 +126,9 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
       if (statusFilter === 'allowed' && !allowed) return false;
       if (statusFilter === 'banned' && allowed) return false;
 
-      if (!query) return true;
-      return p.name.toLowerCase().includes(query) || String(p.id) === query;
+      return matchesPokemonNameTerms(p, unifiedFilter.nameTerms, liveSearchText);
     });
-  }, [allPokemon, searchTerm, typeIdSet, statusFilter, regulation]);
+  }, [allPokemon, unifiedFilter.nameTerms, liveSearchText, typeIdSet, statusFilter, regulation]);
 
   const { statsById, isLoading: isLoadingStats, isError: isStatsError, refetch: refetchStats } =
     usePokemonBaseStats(filteredCatalog, sortBy !== 'default' && !isLoadingIndex && !isLoadingType);
@@ -267,61 +274,39 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 sm:flex-initial">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setVisibleLimit(36);
-                }}
-                placeholder="Nome ou nº Pokédex..."
-                className="w-full sm:w-56 pl-9 pr-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div className="relative flex items-center">
-              <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-              <select
-                value={selectedType}
-                onChange={(e) => {
-                  setSelectedType(e.target.value);
-                  setVisibleLimit(36);
-                }}
-                className="pl-8 pr-7 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
-              >
-                <option value="">Todos os Tipos</option>
-                {POKEMON_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {getPokemonTypeLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="relative flex items-center">
-              <Layers className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value as CatalogFilter);
-                  setVisibleLimit(36);
-                }}
-                className="pl-8 pr-7 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
-              >
-                <option value="all">Todos</option>
-                <option value="allowed">Apenas Permitidos</option>
-                <option value="banned">Apenas Banidos</option>
-              </select>
-            </div>
-            <div className="w-full sm:w-56">
-              <PokemonStatSortSelect
-                value={sortBy}
-                onChange={(value) => { setSortBy(value); setVisibleLimit(36); }}
-                defaultLabel="Pokédex (#)"
-              />
+          <div className="w-full space-y-3">
+            <UnifiedPokemonFilterBar
+              value={unifiedFilter}
+              onChange={setUnifiedFilter}
+              liveText={liveSearchText}
+              onLiveTextChange={setLiveSearchText}
+              enableStatusFilter
+              enableMoves={false}
+              enableAbilities={false}
+              enableSpeedFilters={false}
+              onClearAll={() => {
+                setUnifiedFilter(EMPTY_UNIFIED_FILTER_STATE);
+                setLiveSearchText('');
+                setSortBy('default');
+              }}
+              hasExternalFilters={sortBy !== 'default'}
+              placeholder="Buscar por nome, nº, tipo (fogo) ou status (permitidos/banidos)..."
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-800/80">
+              <div className="w-full sm:w-64">
+                <PokemonStatSortSelect
+                  value={sortBy}
+                  onChange={(val) => {
+                    setSortBy(val);
+                    setVisibleLimit(36);
+                  }}
+                  defaultLabel="Pokédex (#)"
+                />
+              </div>
+              <div className="text-xs text-slate-400">
+                Mostrando <strong className="text-slate-200">{displayedCatalog.length}</strong> de{' '}
+                <strong className="text-slate-200">{filteredCatalog.length}</strong> Pokémon
+              </div>
             </div>
           </div>
         </div>
@@ -334,10 +319,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
           </div>
         ) : (
           <>
-            <div className="text-xs text-slate-400">
-              Mostrando <strong className="text-slate-200">{displayedCatalog.length}</strong> de{' '}
-              <strong className="text-slate-200">{filteredCatalog.length}</strong> Pokémon
-            </div>
+
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
               {displayedCatalog.map((pokemon) => {

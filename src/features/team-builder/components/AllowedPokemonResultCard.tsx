@@ -11,6 +11,7 @@ interface AllowedPokemonResultCardProps {
   isAlreadyInTeam: boolean;
   targetSlotLabel: string;
   onAddToTeam: (detail: PokemonDetail) => void;
+  onOpenDetail?: (pokemonId: number) => void;
 }
 
 export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> = ({
@@ -18,6 +19,7 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
   isAlreadyInTeam,
   targetSlotLabel,
   onAddToTeam,
+  onOpenDetail,
 }) => {
   const { data: detail, isLoading } = useQuery({
     queryKey: ['pokemon-detail', pokemon.id],
@@ -53,16 +55,29 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
           </div>
         </div>
 
-        <img
-          src={detail?.spriteUrl ?? pokemon.spriteUrl}
-          alt={pokemon.name}
-          loading="lazy"
-          className="w-16 h-16 object-contain bg-slate-900 rounded-lg p-1 border border-slate-800"
-        />
+        <button
+          type="button"
+          onClick={() => onOpenDetail?.(pokemon.id)}
+          title={`Ver detalhes de ${pokemon.name.replace(/-/g, ' ')}`}
+          className="group/sprite relative cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg transition-transform hover:scale-110"
+          aria-label={`Ver detalhes de ${pokemon.name.replace(/-/g, ' ')}`}
+        >
+          <img
+            src={detail?.spriteUrl ?? pokemon.spriteUrl}
+            alt={pokemon.name}
+            loading="lazy"
+            className="w-16 h-16 object-contain bg-slate-900 rounded-lg p-1 border border-slate-800 group-hover/sprite:border-indigo-500/80 transition-all shadow-sm"
+          />
+        </button>
 
-        <h4 className="text-sm font-bold text-white capitalize truncate max-w-full">
+        <button
+          type="button"
+          onClick={() => onOpenDetail?.(pokemon.id)}
+          title={`Ver detalhes de ${pokemon.name.replace(/-/g, ' ')}`}
+          className="text-sm font-bold text-white hover:text-indigo-400 capitalize truncate max-w-full cursor-pointer transition-colors focus:outline-none focus:underline"
+        >
           {pokemon.name.replace(/-/g, ' ')}
-        </h4>
+        </button>
 
         <div className="flex flex-wrap items-center justify-center gap-1 pt-0.5">
           {isLoading ? (

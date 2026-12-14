@@ -34,6 +34,13 @@ import { PokemonDetailModal } from '../../components/pokemon/PokemonDetailModal'
 import { PokemonStatSortSelect } from '../../components/pokemon/PokemonStatSortSelect';
 import { PokemonStatSort, sortPokemonByStats } from '../../domain/calculators/pokemonStatSort';
 import { usePokemonBaseStats } from '../../hooks/usePokemonBaseStats';
+import { UnifiedPokemonFilterBar } from '../../components/pokemon/UnifiedPokemonFilterBar';
+import {
+  EMPTY_UNIFIED_FILTER_STATE,
+  UnifiedPokemonFilterState,
+  countActiveUnifiedFilters,
+  matchesPokemonNameTerms,
+} from '../../domain/calculators/unifiedPokemonFilter';
 
 export const PokedexPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -48,13 +55,10 @@ export const PokedexPage: React.FC = () => {
   const activeRegulation =
     userRegulations.find((r) => r.id === activeRegulationId) ?? userRegulations[0] ?? null;
 
-  const [searchTerm, setSearchTerm] = useState('');
+  const [unifiedFilter, setUnifiedFilter] =
+    useState<UnifiedPokemonFilterState>(EMPTY_UNIFIED_FILTER_STATE);
+  const [liveSearchText, setLiveSearchText] = useState('');
   const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
-  const [primaryType, setPrimaryType] = useState('');
-  const [secondaryType, setSecondaryType] = useState('');
-  const [abilityFilter, setAbilityFilter] = useState('');
-  const [moveInput, setMoveInput] = useState('');
-  const [selectedMoveFilters, setSelectedMoveFilters] = useState<string[]>([]);
   const [referenceVersionGroup, setReferenceVersionGroup] = useState<string>(
     activeRegulation?.versionGroup ?? NATIONAL_DEX_VERSION_GROUP
   );
@@ -62,6 +66,11 @@ export const PokedexPage: React.FC = () => {
   const [visibleLimit, setVisibleLimit] = useState(48);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+
+  const primaryType = unifiedFilter.types[0] ?? '';
+  const secondaryType = unifiedFilter.types[1] ?? '';
+  const abilityFilter = unifiedFilter.abilities[0] ?? '';
+  const selectedMoveFilters = unifiedFilter.moves;
 
   useEffect(() => {
     const handleSearchShortcut = (event: KeyboardEvent) => {
@@ -222,43 +231,17 @@ export const PokedexPage: React.FC = () => {
 
   const isLoadingMoves = moveQueries.some((q) => q.isLoading);
 
-  const handleAddMoveFilter = (rawMoveValue: string) => {
-    const normalized = rawMoveValue.trim().toLowerCase().replace(/\s+/g, '-');
-    if (!normalized) return;
-
-    if (allMoves.length > 0) {
-      const existsInApi = allMoves.some((m) => m.name === normalized);
-      if (!existsInApi) return;
-    }
-
-    if (!selectedMoveFilters.includes(normalized)) {
-      setSelectedMoveFilters((prev) => [...prev, normalized]);
-    }
-    setMoveInput('');
-  };
-
-  const handleRemoveMoveFilter = (moveName: string) => {
-    setSelectedMoveFilters((prev) => prev.filter((m) => m !== moveName));
-  };
-
   const clearAllFilters = () => {
-    setSearchTerm('');
-    setPrimaryType('');
-    setSecondaryType('');
-    setAbilityFilter('');
-    setMoveInput('');
-    setSelectedMoveFilters([]);
+    setUnifiedFilter(EMPTY_UNIFIED_FILTER_STATE);
+    setLiveSearchText('');
     setSortBy('default');
   };
 
   useEffect(() => {
     setVisibleLimit(48);
   }, [
-    searchTerm,
-    primaryType,
-    secondaryType,
-    normalizedAbility,
-    selectedMoveFilters,
+    unifiedFilter,
+    liveSearchText,
     referenceVersionGroup,
     sortBy,
   ]);
@@ -273,8 +256,6 @@ export const PokedexPage: React.FC = () => {
   );
 
   const filteredPokemon = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-
     return allPokemon.filter((p) => {
       if (primaryTypeIds && !primaryTypeIds.has(p.id)) return false;
       if (secondaryTypeIds && !secondaryTypeIds.has(p.id)) return false;
@@ -284,8 +265,7 @@ export const PokedexPage: React.FC = () => {
         if (!moveSet.has(p.id)) return false;
       }
 
-      if (!query) return true;
-      return p.name.toLowerCase().includes(query) || String(p.id) === query;
+      return matchesPokemonNameTerms(p, unifiedFilter.nameTerms, liveSearchText);
     });
   }, [
     allPokemon,
@@ -293,7 +273,8 @@ export const PokedexPage: React.FC = () => {
     secondaryTypeIds,
     abilityIds,
     activeMoveSets,
-    searchTerm,
+    unifiedFilter.nameTerms,
+    liveSearchText,
   ]);
 
   const { statsById, isLoading: isLoadingStats, isError: isStatsError, refetch: refetchStats } =
@@ -336,12 +317,7 @@ export const PokedexPage: React.FC = () => {
   }, [displayedPokemon.length, filteredPokemon.length, isFiltering]);
 
   const hasActiveFilters = Boolean(
-    searchTerm ||
-      primaryType ||
-      secondaryType ||
-      abilityFilter ||
-      selectedMoveFilters.length > 0 ||
-      sortBy !== 'default'
+    countActiveUnifiedFilters(unifiedFilter, liveSearchText) > 0 || sortBy !== 'default'
   );
 
   return (
@@ -351,7 +327,7 @@ export const PokedexPage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-bold text-white">Pokédex Competitiva</h2>
           <p className="text-sm text-slate-400">
-            Pesquise por nome, número, <strong>tipos</strong>, <strong>habilidade</strong> e <strong>múltiplos golpes</strong> simultaneamente.
+            Barra única com tags para <strong>nome, nº, tipos, habilidades e golpes</strong>.
           </p>
         </div>
 
@@ -387,136 +363,33 @@ export const PokedexPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Barra de filtros avançados */}
-      <div className="shrink-0 rounded-2xl bg-slate-900 border border-slate-800 p-3.5 space-y-2.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              ref={searchRef}
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Nome ou nº Pokédex..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-          </div>
+      {/* Barra de pesquisa única com tags */}
+      <div className="shrink-0 rounded-2xl bg-slate-900 border border-slate-800 p-3.5 space-y-3">
+        <UnifiedPokemonFilterBar
+          value={unifiedFilter}
+          onChange={setUnifiedFilter}
+          liveText={liveSearchText}
+          onLiveTextChange={setLiveSearchText}
+          allAbilities={allAbilities}
+          allMoves={allMoves}
+          enableAbilities
+          enableMoves
+          enableSpeedFilters={false}
+          enableStatusFilter={false}
+          inputRef={searchRef}
+          onClearAll={clearAllFilters}
+          hasExternalFilters={sortBy !== 'default'}
+          placeholder="Buscar tudo aqui: nome, nº, tipo (fogo), golpe (trick room), habilidade..."
+        />
 
-          <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-            <select
-              value={primaryType}
-              onChange={(e) => setPrimaryType(e.target.value)}
-              className="w-full pl-8 pr-6 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
-            >
-              <option value="">Tipo 1 (Todos)</option>
-              {POKEMON_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {getPokemonTypeLabel(type)}
-                </option>
-              ))}
-            </select>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+          <div className="w-full sm:w-64">
+            <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Pokédex (#)" />
           </div>
-
-          <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-            <select
-              value={secondaryType}
-              onChange={(e) => setSecondaryType(e.target.value)}
-              className="w-full pl-8 pr-6 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white capitalize focus:outline-none focus:border-indigo-500"
-            >
-              <option value="">Tipo 2 (Opcional)</option>
-              {POKEMON_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {getPokemonTypeLabel(type)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <input
-              type="text"
-              list="pokedex-abilities-datalist"
-              value={abilityFilter}
-              onChange={(e) => setAbilityFilter(e.target.value)}
-              placeholder="Filtrar por Habilidade..."
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-            <datalist id="pokedex-abilities-datalist">
-              {allAbilities.map((ab) => (
-                <option key={ab.id} value={ab.name} />
-              ))}
-            </datalist>
-          </div>
-
-          <div className="flex gap-1.5">
-            <input
-              type="text"
-              list="pokedex-moves-datalist"
-              value={moveInput}
-              onChange={(e) => {
-                setMoveInput(e.target.value);
-              }}
-              onInput={(e) => {
-                const nativeEvt = e.nativeEvent as InputEvent | undefined;
-                const val = (e.target as HTMLInputElement).value;
-                if (nativeEvt?.inputType === 'insertReplacementText') {
-                  handleAddMoveFilter(val);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddMoveFilter(moveInput);
-                }
-              }}
-              placeholder="Adicionar Golpe (ex: Trick Room, Imprison)..."
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-            <button
-              type="button"
-              onClick={() => handleAddMoveFilter(moveInput)}
-              title="Adicionar golpe ao filtro"
-              className="px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-            <datalist id="pokedex-moves-datalist">
-              {allMoves.map((mv) => (
-                <option key={mv.id} value={mv.name} />
-              ))}
-            </datalist>
+          <div className="text-xs text-slate-400">
+            Dica: digite <code className="text-slate-300">fogo</code>, <code className="text-slate-300">trick room</code> ou clique em <strong className="text-slate-300">Tags</strong> para escolher visualmente.
           </div>
         </div>
-
-        <div className="max-w-xs">
-          <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Pokédex (#)" />
-        </div>
-
-        {selectedMoveFilters.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-              <Swords className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Golpes exigidos ({selectedMoveFilters.length}):</span>
-            </span>
-            {selectedMoveFilters.map((mv) => (
-              <span
-                key={mv}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-950/80 border border-indigo-600/60 text-xs font-medium text-indigo-200 capitalize"
-              >
-                <span>{mv.replace(/-/g, ' ')}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveMoveFilter(mv)}
-                  className="text-indigo-300 hover:text-white"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">

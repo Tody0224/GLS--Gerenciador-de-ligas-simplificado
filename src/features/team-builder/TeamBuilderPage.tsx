@@ -61,6 +61,7 @@ import { PokemonCompetitiveEditor } from './components/PokemonCompetitiveEditor'
 import { AllowedPokemonResultCard } from './components/AllowedPokemonResultCard';
 import { SpeedComparisonView } from './components/SpeedComparisonView';
 import { ImportPokePasteModal } from './components/ImportPokePasteModal';
+import { PokemonDetailModal } from '../../components/pokemon/PokemonDetailModal';
 import { TeamCoverageAndSynergyView } from './components/TeamCoverageAndSynergyView';
 import { DamageCalculatorView } from './components/DamageCalculatorView';
 import { exportTeamToPokePaste } from '../../domain/serializers/pokepasteSerializer';
@@ -74,6 +75,13 @@ import {
   intersectCandidateIdSets,
 } from '../../domain/calculators/pokemonFilterFusion';
 import { getRequiredMegaStoneForSpecies } from '../../domain/constants/megaStones';
+import { UnifiedPokemonFilterBar } from '../../components/pokemon/UnifiedPokemonFilterBar';
+import {
+  EMPTY_UNIFIED_FILTER_STATE,
+  UnifiedPokemonFilterState,
+  countActiveUnifiedFilters,
+  matchesPokemonNameTerms,
+} from '../../domain/calculators/unifiedPokemonFilter';
 
 export const TeamBuilderPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -103,25 +111,27 @@ export const TeamBuilderPage: React.FC = () => {
   const [activeViewTab, setActiveViewTab] = useState<'builder' | 'speed' | 'synergy' | 'damage'>('builder');
   const [tournamentSubmitError, setTournamentSubmitError] = useState('');
   const [isImportPokePasteOpen, setIsImportPokePasteOpen] = useState(false);
-  const [isTypePickerOpen, setIsTypePickerOpen] = useState(false);
+  const [detailModalPokemonId, setDetailModalPokemonId] = useState<number | null>(null);
   const [copiedPasteMode, setCopiedPasteMode] = useState<'full' | 'ots' | null>(null);
   const catalogSectionRef = useRef<HTMLDivElement | null>(null);
   const catalogSearchRef = useRef<HTMLInputElement | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [primaryType, setPrimaryType] = useState('');
-  const [secondaryType, setSecondaryType] = useState('');
-  const [abilityFilter, setAbilityFilter] = useState('');
-  const [moveInput, setMoveInput] = useState('');
-  const [selectedMoveFilters, setSelectedMoveFilters] = useState<string[]>([]);
-
+  const [unifiedFilter, setUnifiedFilter] =
+    useState<UnifiedPokemonFilterState>(EMPTY_UNIFIED_FILTER_STATE);
+  const [liveSearchText, setLiveSearchText] = useState('');
   const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
-  const [speedTierFilter, setSpeedTierFilter] = useState<SpeedTierId | 'all'>('all');
-  const [minBaseSpeed, setMinBaseSpeed] = useState<string>('');
-  const [maxBaseSpeed, setMaxBaseSpeed] = useState<string>('');
-
   const [visibleLimit, setVisibleLimit] = useState(18);
+
+  const primaryType = unifiedFilter.types[0] ?? '';
+  const secondaryType = unifiedFilter.types[1] ?? '';
+  const abilityFilter = unifiedFilter.abilities[0] ?? '';
+  const selectedMoveFilters = unifiedFilter.moves;
+
+  const hasSpeedFilter =
+    unifiedFilter.speedTiers.length > 0 ||
+    unifiedFilter.minBaseSpeed !== null ||
+    unifiedFilter.maxBaseSpeed !== null;
 
   const userTeams = useMemo(
     () => teams.filter((t) => !t.ownerUserId || t.ownerUserId === session?.userId),
@@ -380,58 +390,21 @@ export const TeamBuilderPage: React.FC = () => {
 
   const isLoadingMoves = moveQueries.some((q) => q.isLoading);
 
-  const handleAddMoveFilter = (rawMoveValue: string) => {
-    const normalized = rawMoveValue.trim().toLowerCase().replace(/\s+/g, '-');
-    if (!normalized) return;
-
-    if (allMoves.length > 0) {
-      const existsInApi = allMoves.some((m) => m.name === normalized);
-      if (!existsInApi) return;
-    }
-
-    if (!selectedMoveFilters.includes(normalized)) {
-      setSelectedMoveFilters((prev) => [...prev, normalized]);
-    }
-    setMoveInput('');
+  const clearAllFilters = () => {
+    setUnifiedFilter(EMPTY_UNIFIED_FILTER_STATE);
+    setLiveSearchText('');
+    setSortBy('default');
   };
 
-  const handleRemoveMoveFilter = (moveName: string) => {
-    setSelectedMoveFilters((prev) => prev.filter((m) => m !== moveName));
-  };
-
-  const parsedMinSpeed = useMemo(() => {
-    const trimmed = minBaseSpeed.trim();
-    if (!trimmed) return null;
-    const val = Number(trimmed);
-    return Number.isFinite(val) ? val : null;
-  }, [minBaseSpeed]);
-
-  const parsedMaxSpeed = useMemo(() => {
-    const trimmed = maxBaseSpeed.trim();
-    if (!trimmed) return null;
-    const val = Number(trimmed);
-    return Number.isFinite(val) ? val : null;
-  }, [maxBaseSpeed]);
-
-  const needsCatalogStats =
-    sortBy !== 'default' ||
-    speedTierFilter !== 'all' ||
-    parsedMinSpeed !== null ||
-    parsedMaxSpeed !== null;
+  const needsCatalogStats = sortBy !== 'default' || hasSpeedFilter;
 
   useEffect(() => {
     setVisibleLimit(18);
   }, [
     currentRegulation?.id,
-    searchTerm,
-    primaryType,
-    secondaryType,
-    normalizedAbility,
-    selectedMoveFilters,
+    unifiedFilter,
+    liveSearchText,
     sortBy,
-    speedTierFilter,
-    parsedMinSpeed,
-    parsedMaxSpeed,
   ]);
 
   const allowedInRegulation = useMemo(() => {
@@ -449,8 +422,6 @@ export const TeamBuilderPage: React.FC = () => {
   );
 
   const baseFilteredPokemon = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-
     return allowedInRegulation.filter((p) => {
       if (primaryTypeIds && !primaryTypeIds.has(p.id)) return false;
       if (secondaryTypeIds && !secondaryTypeIds.has(p.id)) return false;
@@ -460,8 +431,7 @@ export const TeamBuilderPage: React.FC = () => {
         if (!moveSet.has(p.id)) return false;
       }
 
-      if (!query) return true;
-      return p.name.toLowerCase().includes(query) || String(p.id) === query;
+      return matchesPokemonNameTerms(p, unifiedFilter.nameTerms, liveSearchText);
     });
   }, [
     allowedInRegulation,
@@ -469,7 +439,8 @@ export const TeamBuilderPage: React.FC = () => {
     secondaryTypeIds,
     abilityIds,
     activeMoveSets,
-    searchTerm,
+    unifiedFilter.nameTerms,
+    liveSearchText,
   ]);
 
   const {
@@ -507,31 +478,35 @@ export const TeamBuilderPage: React.FC = () => {
   const filteredAllowedPokemon = useMemo(() => {
     let list = baseFilteredPokemon;
 
-    if (
-      speedTierFilter !== 'all' ||
-      parsedMinSpeed !== null ||
-      parsedMaxSpeed !== null
-    ) {
+    if (hasSpeedFilter) {
       list = list.filter((p) => {
         const stats = catalogStats?.get(p.id);
         if (!stats) return false;
         const baseSpe = stats.speed;
-        if (speedTierFilter !== 'all' && getBaseSpeedTier(baseSpe).id !== speedTierFilter) {
+        if (unifiedFilter.speedTiers.length > 0) {
+          const tier = getBaseSpeedTier(baseSpe).id;
+          if (!unifiedFilter.speedTiers.includes(tier)) return false;
+        }
+        if (unifiedFilter.minBaseSpeed !== null && baseSpe < unifiedFilter.minBaseSpeed) {
           return false;
         }
-        if (parsedMinSpeed !== null && baseSpe < parsedMinSpeed) return false;
-        if (parsedMaxSpeed !== null && baseSpe > parsedMaxSpeed) return false;
+        if (unifiedFilter.maxBaseSpeed !== null && baseSpe > unifiedFilter.maxBaseSpeed) {
+          return false;
+        }
         return true;
       });
     }
 
-    return catalogStats ? sortPokemonByStats(list, (pokemon) => pokemon.id, catalogStats, sortBy) : list;
+    return catalogStats
+      ? sortPokemonByStats(list, (pokemon) => pokemon.id, catalogStats, sortBy)
+      : list;
   }, [
     baseFilteredPokemon,
     catalogStats,
-    speedTierFilter,
-    parsedMinSpeed,
-    parsedMaxSpeed,
+    hasSpeedFilter,
+    unifiedFilter.speedTiers,
+    unifiedFilter.minBaseSpeed,
+    unifiedFilter.maxBaseSpeed,
     sortBy,
   ]);
 
@@ -605,19 +580,6 @@ export const TeamBuilderPage: React.FC = () => {
     navigate(`/campeonatos/${targetTournament.id}`);
   };
 
-  const clearAllFilters = () => {
-    setSearchTerm('');
-    setPrimaryType('');
-    setSecondaryType('');
-    setAbilityFilter('');
-    setMoveInput('');
-    setSelectedMoveFilters([]);
-    setSortBy('default');
-    setSpeedTierFilter('all');
-    setMinBaseSpeed('');
-    setMaxBaseSpeed('');
-  };
-
   const isFiltering =
     isLoadingPokemon ||
     isLoadingType1 ||
@@ -627,15 +589,7 @@ export const TeamBuilderPage: React.FC = () => {
     isLoadingCatalogStats;
 
   const hasActiveFilters = Boolean(
-    searchTerm ||
-      primaryType ||
-      secondaryType ||
-      abilityFilter ||
-      selectedMoveFilters.length > 0 ||
-      sortBy !== 'default' ||
-      speedTierFilter !== 'all' ||
-      minBaseSpeed.trim() !== '' ||
-      maxBaseSpeed.trim() !== ''
+    countActiveUnifiedFilters(unifiedFilter, liveSearchText) > 0 || sortBy !== 'default'
   );
 
   useEffect(() => {
@@ -1096,6 +1050,7 @@ export const TeamBuilderPage: React.FC = () => {
                     onRequestReplacePokemon={() =>
                       catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                     }
+                    onOpenDetail={(pokemonId) => setDetailModalPokemonId(pokemonId)}
                   />
                 </div>
               ) : (
@@ -1114,327 +1069,69 @@ export const TeamBuilderPage: React.FC = () => {
         ref={catalogSectionRef}
         className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5 min-h-[calc(100vh-5.5rem)]"
       >
-        <div className="-mx-5 px-5 pt-5 pb-4 rounded-t-2xl bg-slate-900 space-y-5 shadow-lg">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-bold text-white">
-              Pokémon Permitidos na Regulação
-            </h3>
-            <p className="text-sm text-slate-400">
-              Combine filtros de tipos, habilidade, <strong>múltiplos golpes</strong> e{' '}
-              <strong>Faixa de Velocidade</strong>, e ordene por velocidade ou total de atributos base.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 self-start">
-            <button
-              type="button"
-              onClick={() => setIsTypePickerOpen((prev) => !prev)}
-              aria-expanded={isTypePickerOpen}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-                isTypePickerOpen || primaryType || secondaryType
-                  ? 'bg-indigo-600/20 border-indigo-500/60 text-indigo-200 hover:bg-indigo-600/30'
-                  : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
-              }`}
-            >
-              <Filter className="w-3.5 h-3.5" />
-              <span>
-                Escolher Tipos
-                {primaryType || secondaryType
-                  ? ` (${[primaryType, secondaryType].filter(Boolean).length})`
-                  : ''}
-              </span>
-              {isTypePickerOpen ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
-              )}
-            </button>
+        <div className="-mx-5 px-5 pt-5 pb-4 rounded-t-2xl bg-slate-900 space-y-4 shadow-lg">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-white">
+                Pokémon Permitidos na Regulação
+              </h3>
+              <p className="text-sm text-slate-400">
+                Barra única com tags para <strong>nome, nº, tipos, habilidades, golpes e velocidade</strong>.
+              </p>
+            </div>
 
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 self-start"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Limpar Todos os Filtros</span>
+                <span>Limpar Filtros</span>
               </button>
             )}
           </div>
-        </div>
 
-        {/* Aba retrátil visual para escolher tipos sem digitar */}
-        {isTypePickerOpen && (
-          <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2 text-slate-300">
-                <span className="font-semibold text-white">Seleção rápida de tipos</span>
-                <span className="text-slate-500">·</span>
-                <span className="text-slate-400">
-                  Clique em até 2 tipos para filtrar sem digitar
+          <UnifiedPokemonFilterBar
+            value={unifiedFilter}
+            onChange={setUnifiedFilter}
+            liveText={liveSearchText}
+            onLiveTextChange={setLiveSearchText}
+            allAbilities={allAbilities}
+            allMoves={allMoves}
+            enableAbilities
+            enableMoves
+            enableSpeedFilters
+            enableStatusFilter={false}
+            inputRef={catalogSearchRef}
+            onClearAll={clearAllFilters}
+            hasExternalFilters={sortBy !== 'default'}
+            placeholder="Buscar tudo aqui: nome, nº, tipo (fogo), golpe (trick room), habilidade ou vel<=55..."
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
+            <div className="w-full sm:w-72">
+              <PokemonStatSortSelect
+                value={sortBy}
+                onChange={setSortBy}
+                defaultLabel="Pokédex (#)"
+                includeBst
+              />
+            </div>
+
+            {!hasSearchError && !isFiltering && filteredAllowedPokemon.length > 0 && (
+              <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
+                <span>
+                  Mostrando <strong className="text-slate-200">{displayedPokemon.length}</strong> de{' '}
+                  <strong className="text-slate-200">{filteredAllowedPokemon.length}</strong> permitidos
+                </span>
+                <span>
+                  Destino ao adicionar:{' '}
+                  <strong className="text-indigo-300">Aba #{targetSlotIndex + 1}</strong>
                 </span>
               </div>
-              {(primaryType || secondaryType) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPrimaryType('');
-                    setSecondaryType('');
-                  }}
-                  className="text-[11px] font-semibold text-indigo-300 hover:text-indigo-200"
-                >
-                  Limpar tipos
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-1.5">
-              {POKEMON_TYPES.map((type) => {
-                const isPrimary = primaryType === type;
-                const isSecondary = secondaryType === type;
-                const isSelected = isPrimary || isSecondary;
-                const labelPt = getPokemonTypeLabel(type);
-                const labelEn = type.charAt(0).toUpperCase() + type.slice(1);
-
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => {
-                      if (isPrimary) {
-                        setPrimaryType(secondaryType);
-                        setSecondaryType('');
-                      } else if (isSecondary) {
-                        setSecondaryType('');
-                      } else if (!primaryType) {
-                        setPrimaryType(type);
-                      } else {
-                        setSecondaryType(type);
-                      }
-                    }}
-                    className={`relative px-2 py-1.5 rounded-lg text-left transition-all border ${
-                      isSelected
-                        ? `${TYPE_COLORS[type]} border-white ring-2 ring-indigo-400/70 shadow-md`
-                        : 'bg-slate-900 border-slate-800 hover:border-slate-600 text-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      {!isSelected && (
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${TYPE_COLORS[type]}`}
-                        />
-                      )}
-                      <span className="text-[11px] font-bold truncate">{labelPt}</span>
-                    </div>
-                    <div
-                      className={`text-[10px] truncate ${
-                        isSelected ? 'opacity-90' : 'text-slate-400'
-                      }`}
-                    >
-                      {labelEn}
-                    </div>
-                    {isSelected && (
-                      <span className="absolute top-1 right-1 text-[9px] font-extrabold leading-none opacity-90">
-                        {isPrimary ? '1' : '2'}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            )}
           </div>
-        )}
-
-        {/* Linha 1 de Filtros: Nome, Tipo 1, Tipo 2, Habilidade, Golpes */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              ref={catalogSearchRef}
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Nome ou nº Pokédex..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 z-10 pointer-events-none" />
-            <PokemonTypeFilter
-              value={primaryType}
-              onChange={setPrimaryType}
-              label="Tipo 1 (Todos)"
-              className="w-full pl-8 pr-12 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 z-10 pointer-events-none" />
-            <PokemonTypeFilter
-              value={secondaryType}
-              onChange={setSecondaryType}
-              label="Tipo 2 (Opcional)"
-              className="w-full pl-8 pr-12 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          <div>
-            <input
-              type="text"
-              list="abilities-datalist"
-              value={abilityFilter}
-              onChange={(e) => setAbilityFilter(e.target.value)}
-              placeholder="Filtrar por Habilidade..."
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-            <datalist id="abilities-datalist">
-              {allAbilities.map((ab) => (
-                <option key={ab.id} value={ab.name} />
-              ))}
-            </datalist>
-          </div>
-
-          <div className="flex gap-1.5">
-            <input
-              type="text"
-              list="moves-datalist"
-              value={moveInput}
-              onChange={(e) => {
-                setMoveInput(e.target.value);
-              }}
-              onInput={(e) => {
-                const nativeEvt = e.nativeEvent as InputEvent | undefined;
-                const val = (e.target as HTMLInputElement).value;
-                if (nativeEvt?.inputType === 'insertReplacementText') {
-                  handleAddMoveFilter(val);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddMoveFilter(moveInput);
-                }
-              }}
-              placeholder="Adicionar Golpe (ex: Trick Room, Imprison)..."
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-            <button
-              type="button"
-              onClick={() => handleAddMoveFilter(moveInput)}
-              title="Adicionar golpe ao filtro"
-              className="px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-            <datalist id="moves-datalist">
-              {allMoves.map((mv) => (
-                <option key={mv.id} value={mv.name} />
-              ))}
-            </datalist>
-          </div>
-        </div>
-
-        {/* Linha 2 de filtros: ordenação por velocidade/atributos, faixa de velocidade e velocidade base */}
-        <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-          <div className="space-y-1">
-            <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              <ArrowUpDown className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Ordenar Catálogo</span>
-            </label>
-            <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Pokédex (#)" includeBst />
-          </div>
-
-          <div className="space-y-1">
-            <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              <Gauge className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Filtrar por faixa de velocidade</span>
-            </label>
-            <select
-              value={speedTierFilter}
-              onChange={(e) => setSpeedTierFilter(e.target.value as SpeedTierId | 'all')}
-              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
-            >
-              <option value="all">Todas as faixas de velocidade</option>
-              {SPEED_TIER_ORDER.map((tierId) => {
-                const info = getSpeedTierInfo(tierId);
-                return (
-                  <option key={tierId} value={tierId}>
-                    {info.label}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Velocidade Base Mínima
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={255}
-              value={minBaseSpeed}
-              onChange={(e) => setMinBaseSpeed(e.target.value)}
-              placeholder="Ex: 100"
-              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Velocidade Base Máxima
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={255}
-              value={maxBaseSpeed}
-              onChange={(e) => setMaxBaseSpeed(e.target.value)}
-              placeholder="Ex: 55 (Trick Room)"
-              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-        </div>
-
-        {selectedMoveFilters.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-              <Swords className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Golpes exigidos ({selectedMoveFilters.length}):</span>
-            </span>
-            {selectedMoveFilters.map((mv) => (
-              <span
-                key={mv}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-950/80 border border-indigo-600/60 text-xs font-medium text-indigo-200 capitalize"
-              >
-                <span>{mv.replace(/-/g, ' ')}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveMoveFilter(mv)}
-                  className="text-indigo-300 hover:text-white"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-
-        {!hasSearchError && !isFiltering && filteredAllowedPokemon.length > 0 && (
-          <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
-            <span>
-              Mostrando <strong className="text-slate-200">{displayedPokemon.length}</strong> de{' '}
-              <strong className="text-slate-200">{filteredAllowedPokemon.length}</strong> Pokémon permitidos encontrados
-            </span>
-            <span>
-              Destino ao adicionar:{' '}
-              <strong className="text-indigo-300">Aba #{targetSlotIndex + 1}</strong>
-            </span>
-          </div>
-        )}
         </div>
 
         <div className="min-h-[52vh]">
@@ -1488,6 +1185,7 @@ export const TeamBuilderPage: React.FC = () => {
                     pokemon={pokemon}
                     isAlreadyInTeam={alreadyInTeam}
                     targetSlotLabel={targetLabel}
+                    onOpenDetail={(pokemonId) => setDetailModalPokemonId(pokemonId)}
                     onAddToTeam={(detail) => {
                       const defaultAbility =
                         detail.abilities.find((a) => !a.isHidden) ?? detail.abilities[0];
@@ -1567,6 +1265,12 @@ export const TeamBuilderPage: React.FC = () => {
           replaceTeamMembers(createdTeam.id, importedMembers);
           setSelectedSlot(0);
         }}
+      />
+
+      <PokemonDetailModal
+        pokemonId={detailModalPokemonId}
+        onClose={() => setDetailModalPokemonId(null)}
+        initialVersionGroup={currentRegulation?.versionGroup}
       />
     </div>
   );

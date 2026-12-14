@@ -51,6 +51,7 @@ interface PokemonCompetitiveEditorProps {
   onUpdate: (patch: Partial<TeamMember>) => void;
   onRemove: () => void;
   onRequestReplacePokemon: () => void;
+  onOpenDetail?: (pokemonId: number) => void;
 }
 
 const STAT_KEYS: StatKey[] = [
@@ -142,6 +143,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
   onUpdate,
   onRemove,
   onRequestReplacePokemon,
+  onOpenDetail,
 }) => {
   const [movePickerSlot, setMovePickerSlot] = useState<number | null>(null);
   const [draggedMoveSlot, setDraggedMoveSlot] = useState<number | null>(null);
@@ -277,11 +279,18 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
       <div className="showdown-editor-header flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
         <div className="flex items-center gap-4 min-w-0 lg:h-full lg:min-h-0">
           <div className="flex flex-col items-center gap-1 shrink-0">
-            <img
-              src={member.shiny && detail.shinyArtworkUrl ? detail.shinyArtworkUrl : detail.artworkUrl}
-              alt={`${detail.name}${member.shiny && detail.shinyArtworkUrl ? ' shiny' : ''}`}
-              className="showdown-pokemon-artwork w-20 h-20 object-contain bg-slate-950 rounded-xl p-1 border border-slate-800"
-            />
+            <button
+              type="button"
+              onClick={() => onOpenDetail?.(member.pokemonId)}
+              title={`Ver detalhes de ${detail.name.replace(/-/g, ' ')} na Pokédex`}
+              className="group/artwork relative cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-xl"
+            >
+              <img
+                src={member.shiny && detail.shinyArtworkUrl ? detail.shinyArtworkUrl : detail.artworkUrl}
+                alt={`${detail.name}${member.shiny && detail.shinyArtworkUrl ? ' shiny' : ''}`}
+                className="showdown-pokemon-artwork w-20 h-20 object-contain bg-slate-950 rounded-xl p-1 border border-slate-800 group-hover/artwork:scale-105 group-hover/artwork:border-indigo-500 transition-all"
+              />
+            </button>
             <button
               type="button"
               onClick={() => onUpdate({ shiny: !member.shiny })}
