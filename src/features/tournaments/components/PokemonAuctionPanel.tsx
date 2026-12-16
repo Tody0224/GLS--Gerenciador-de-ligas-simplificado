@@ -65,7 +65,7 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
     () =>
       pokemonIndex
         .filter((pokemon) =>
-          isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot)
+          isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot, pokemon.name)
         )
         .map((pokemon) => pokemon.id),
     [pokemonIndex, tournament.regulationSnapshot]
@@ -82,7 +82,7 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
       (pokemon) =>
         auction.eligiblePokemonIds.includes(pokemon.id) &&
         !alreadyNominated.has(pokemon.id) &&
-        isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot)
+        isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot, pokemon.name)
     );
   }, [auction, pokemonIndex, tournament.regulationSnapshot]);
   const matchingPokemon = useMemo(() => {
@@ -92,7 +92,8 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
         (pokemon) =>
           !normalized ||
           pokemon.name.toLowerCase().includes(normalized) ||
-          String(pokemon.id) === normalized
+          String(pokemon.id) === normalized ||
+          (pokemon.dexNumber !== undefined && String(pokemon.dexNumber) === normalized)
       );
   }, [availablePokemon, search]);
   const { statsById, isLoading: isLoadingStats, isError: isStatsError, refetch: refetchStats } =

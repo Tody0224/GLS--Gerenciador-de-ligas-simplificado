@@ -125,12 +125,15 @@ describe('unifiedPokemonFilter domain logic', () => {
 
   it('matches pokemon name and id terms', () => {
     const poke = { id: 6, name: 'charizard' };
+    const altForm = { id: 10258, dexNumber: 978, name: 'tatsugiri-droopy' };
 
     expect(matchesPokemonNameTerms(poke, [], 'char')).toBe(true);
     expect(matchesPokemonNameTerms(poke, [], '6')).toBe(true);
     expect(matchesPokemonNameTerms(poke, [], '#6')).toBe(true);
     expect(matchesPokemonNameTerms(poke, ['charizard'], '')).toBe(true);
     expect(matchesPokemonNameTerms(poke, ['blastoise'], '')).toBe(false);
+    expect(matchesPokemonNameTerms(altForm, [], '978')).toBe(true);
+    expect(matchesPokemonNameTerms(altForm, [], '#978')).toBe(true);
   });
 
   it('createPokemonNameMatcher creates a reusable matcher for large arrays', () => {

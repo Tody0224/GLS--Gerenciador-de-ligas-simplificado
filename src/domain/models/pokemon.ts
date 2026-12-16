@@ -1,5 +1,6 @@
 export interface PokemonIndexItem {
   id: number;
+  dexNumber?: number;
   name: string;
   spriteUrl: string;
 }

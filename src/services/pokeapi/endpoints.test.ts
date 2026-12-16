@@ -8,6 +8,7 @@ import { fetchPokeApi } from './client';
 import { getCompetitiveItemCategory, isCompetitiveItem } from '../../domain/constants/competitiveItems';
 import { resolveLatestMainlineVersionGroup } from '../../domain/constants/versionGroups';
 import {
+  fetchAllPokemonIndex,
   fetchHoldableItemsIndex,
   fetchItemDetail,
   getItemSpriteUrl,
@@ -81,6 +82,45 @@ afterEach(() => {
 });
 
 describe('PokéAPI learnset and filters', () => {
+  it('organiza formas alternativas junto da espécie base e mantém apenas o Minior vermelho (com e sem shell)', async () => {
+    mockApi({
+      '/pokemon?limit=1500': {
+        results: [
+          { name: 'minior-red-meteor', url: 'https://pokeapi.co/api/v2/pokemon/774/' },
+          { name: 'dondozo', url: 'https://pokeapi.co/api/v2/pokemon/977/' },
+          { name: 'tatsugiri-curly', url: 'https://pokeapi.co/api/v2/pokemon/978/' },
+          { name: 'annihilape', url: 'https://pokeapi.co/api/v2/pokemon/979/' },
+          { name: 'minior-blue-meteor', url: 'https://pokeapi.co/api/v2/pokemon/10133/' },
+          { name: 'minior-red', url: 'https://pokeapi.co/api/v2/pokemon/10136/' },
+          { name: 'minior-violet', url: 'https://pokeapi.co/api/v2/pokemon/10142/' },
+          { name: 'tatsugiri-droopy', url: 'https://pokeapi.co/api/v2/pokemon/10258/' },
+          { name: 'tatsugiri-stretchy', url: 'https://pokeapi.co/api/v2/pokemon/10259/' },
+        ],
+      },
+      '/pokemon-species?limit=1500': {
+        results: [
+          { name: 'minior', url: 'https://pokeapi.co/api/v2/pokemon-species/774/' },
+          { name: 'dondozo', url: 'https://pokeapi.co/api/v2/pokemon-species/977/' },
+          { name: 'tatsugiri', url: 'https://pokeapi.co/api/v2/pokemon-species/978/' },
+          { name: 'annihilape', url: 'https://pokeapi.co/api/v2/pokemon-species/979/' },
+        ],
+      },
+    });
+
+    const catalog = await fetchAllPokemonIndex();
+    expect(catalog.map((p) => p.name)).toEqual([
+      'minior-red-meteor',
+      'minior-red',
+      'dondozo',
+      'tatsugiri-curly',
+      'tatsugiri-droopy',
+      'tatsugiri-stretchy',
+      'annihilape',
+    ]);
+    expect(catalog.find((p) => p.name === 'tatsugiri-droopy')?.dexNumber).toBe(978);
+    expect(catalog.find((p) => p.name === 'minior-red')?.dexNumber).toBe(774);
+  });
+
   it('inclui Mega Stones recentes no catálogo mesmo com o índice da API desatualizado', async () => {
     mockApi({
       '/item?limit=2500': {

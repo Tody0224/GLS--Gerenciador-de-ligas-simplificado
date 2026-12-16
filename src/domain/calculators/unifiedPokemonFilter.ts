@@ -463,7 +463,7 @@ export function shouldUseLiveTextAsNameFilter(liveInput: string): boolean {
 export function createPokemonNameMatcher(
   nameTerms: ReadonlyArray<string>,
   liveInput: string
-): (pokemon: { id: number; name: string }) => boolean {
+): (pokemon: { id: number; name: string; dexNumber?: number }) => boolean {
   const terms: string[] = [];
   for (let i = 0; i < nameTerms.length; i++) {
     const t = nameTerms[i].trim().replace(/^#/, '').toLowerCase();
@@ -480,12 +480,13 @@ export function createPokemonNameMatcher(
     return () => true;
   }
 
-  return (pokemon: { id: number; name: string }) => {
+  return (pokemon: { id: number; name: string; dexNumber?: number }) => {
     const pokeName = pokemon.name.toLowerCase();
     const pokeId = String(pokemon.id);
+    const pokeDex = pokemon.dexNumber !== undefined ? String(pokemon.dexNumber) : pokeId;
     for (let i = 0; i < terms.length; i++) {
       const term = terms[i];
-      if (!pokeName.includes(term) && pokeId !== term) {
+      if (!pokeName.includes(term) && pokeId !== term && pokeDex !== term) {
         return false;
       }
     }
@@ -494,7 +495,7 @@ export function createPokemonNameMatcher(
 }
 
 export function matchesPokemonNameTerms(
-  pokemon: { id: number; name: string },
+  pokemon: { id: number; name: string; dexNumber?: number },
   nameTerms: ReadonlyArray<string>,
   liveInput: string
 ): boolean {

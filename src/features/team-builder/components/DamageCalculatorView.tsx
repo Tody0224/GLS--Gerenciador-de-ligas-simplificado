@@ -260,7 +260,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
 
   // Filtra apenas os Pokémon permitidos na regulation selecionada
   const allowedRegulationPokemon = useMemo(() => {
-    return pokemonIndex.filter((p) => isPokemonAllowedInRegulation(p.id, currentRegulation));
+    return pokemonIndex.filter((p) => isPokemonAllowedInRegulation(p.id, currentRegulation, p.name));
   }, [pokemonIndex, currentRegulation]);
 
   // Garante que o oponente selecionado pertence à regulation ativa
@@ -365,7 +365,8 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
         (p) =>
           p.name.toLowerCase().includes(q) ||
           formatPokeApiSlugToShowdown(p.name).toLowerCase().includes(q) ||
-          String(p.id) === q
+          String(p.id) === q ||
+          (p.dexNumber !== undefined && String(p.dexNumber) === q)
       );
   }, [allowedRegulationPokemon, opponentSearch]);
   const { statsById: opponentStats, isLoading: isLoadingOpponentStats, isError: isOpponentStatsError, refetch: refetchOpponentStats } =
@@ -1234,7 +1235,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[11px] font-mono text-[#8793A1] tabular-nums">
-                        #{String(selectedOpponentListItem.id).padStart(4, '0')}
+                        #{String(selectedOpponentListItem.dexNumber ?? selectedOpponentListItem.id).padStart(4, '0')}
                       </span>
                       <span className="text-xs sm:text-sm font-bold text-[#F0F2F5] truncate">
                         {formatPokeApiSlugToShowdown(selectedOpponentListItem.name)}
@@ -1336,7 +1337,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <span className="text-[10px] font-mono text-[#8793A1] tabular-nums">
-                              #{String(item.id).padStart(4, '0')}
+                              #{String(item.dexNumber ?? item.id).padStart(4, '0')}
                             </span>
                             {isCurrent && <Check className="w-3.5 h-3.5 text-[#38C8E8]" />}
                           </div>

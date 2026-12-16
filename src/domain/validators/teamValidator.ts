@@ -94,7 +94,7 @@ export function validateTeamAgainstRegulation(
       });
     }
 
-    if (!isPokemonAllowedInRegulation(member.pokemonId, regulation)) {
+    if (!isPokemonAllowedInRegulation(member.pokemonId, regulation, member.speciesName)) {
       issues.push({
         slot: slotNumber,
         severity: 'error',

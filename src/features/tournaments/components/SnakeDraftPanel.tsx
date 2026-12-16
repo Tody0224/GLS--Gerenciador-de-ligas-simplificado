@@ -52,7 +52,7 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
   const regulationPokemon = useMemo(
     () =>
       pokemonIndex.filter((pokemon) =>
-        isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot)
+        isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot, pokemon.name)
       ),
     [pokemonIndex, tournament.regulationSnapshot]
   );
@@ -66,7 +66,7 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
       (pokemon) =>
         draft.eligiblePokemonIds.includes(pokemon.id) &&
         !takenPokemonIds.has(pokemon.id) &&
-        isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot)
+        isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot, pokemon.name)
     );
   }, [draft, pokemonIndex, regulationPokemon, tournament.regulationSnapshot]);
   const matchingPokemon = useMemo(() => {

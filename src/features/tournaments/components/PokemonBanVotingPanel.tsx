@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AsyncStateNotice } from '../../../components/feedback/AsyncStateNotice';
 import { PokemonBanProposal, Tournament } from '../../../domain/models/tournament';
-import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
+import { isPokemonAllowedInRegulation, isPokemonEligibleByMechanics } from '../../../domain/validators/regulationValidator';
 import { fetchAllPokemonIndex } from '../../../services/pokeapi/endpoints';
 
 interface PokemonBanVotingPanelProps {
@@ -33,12 +33,14 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
   const normalizedSearch = search.trim().toLowerCase().replace(/\s+/g, '-');
   const results = useMemo(() => normalizedSearch
     ? pokemonIndex.filter((pokemon) =>
-        pokemon.name.includes(normalizedSearch) || String(pokemon.id) === normalizedSearch
+        pokemon.name.includes(normalizedSearch) ||
+        String(pokemon.id) === normalizedSearch ||
+        (pokemon.dexNumber !== undefined && String(pokemon.dexNumber) === normalizedSearch)
       ).slice(0, 12)
     : [], [pokemonIndex, normalizedSearch]);
   const proposals = tournament.pokemonBanProposals ?? [];
-  const banResults = results.filter((pokemon) => isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot));
-  const unbanResults = results.filter((pokemon) => !isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot));
+  const banResults = results.filter((pokemon) => isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot, pokemon.name));
+  const unbanResults = results.filter((pokemon) => !isPokemonAllowedInRegulation(pokemon.id, tournament.regulationSnapshot, pokemon.name) && isPokemonEligibleByMechanics(pokemon.name, tournament.regulationSnapshot));
   const openProposals = proposals.filter((proposal) => proposal.status === 'open');
   const proposalHistory = proposals.filter((proposal) => proposal.status !== 'open');
   const isParticipant = tournament.participants.some((participant) => participant.userId === currentUserId);

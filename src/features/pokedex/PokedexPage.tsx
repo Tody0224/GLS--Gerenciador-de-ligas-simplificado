@@ -433,7 +433,7 @@ export const PokedexPage: React.FC = () => {
                 className="gls-pokedex-card w-36 sm:w-40 group relative flex flex-col items-center p-3.5 rounded-sm border border-[#28313C] hover:border-[#38C8E8] transition-colors text-center"
               >
                 <span className="self-start font-mono text-[11px] text-[#8793A1] group-hover:text-[#38C8E8] transition-colors tabular-nums">
-                  #{String(pokemon.id).padStart(4, '0')}
+                  #{String(pokemon.dexNumber ?? pokemon.id).padStart(4, '0')}
                 </span>
                 <img
                   src={pokemon.spriteUrl}

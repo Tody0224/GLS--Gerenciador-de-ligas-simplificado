@@ -11,7 +11,7 @@ import {
   fetchPokemonIdsByType,
   getOfficialSpriteUrl,
 } from '../../../services/pokeapi/endpoints';
-import { isPokemonAllowedInRegulation } from '../../../domain/validators/regulationValidator';
+import { isPokemonAllowedInRegulation, isPokemonEligibleByMechanics } from '../../../domain/validators/regulationValidator';
 import { useRegulationsStore } from '../../../store/useRegulationsStore';
 import { useTournamentsStore } from '../../../store/useTournamentsStore';
 import { useAuthStore } from '../../../store/useAuthStore';
@@ -107,7 +107,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
   });
 
   const pokemonById = useMemo(() => {
-    const map = new Map<number, { id: number; name: string; spriteUrl: string }>();
+    const map = new Map<number, { id: number; dexNumber?: number; name: string; spriteUrl: string }>();
     for (const p of allPokemon) {
       map.set(p.id, p);
     }
@@ -119,8 +119,9 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
 
     return allPokemon.filter((p) => {
       if (typeIdSet && !typeIdSet.has(p.id)) return false;
+      if (!isPokemonEligibleByMechanics(p.name, regulation)) return false;
 
-      const allowed = isPokemonAllowedInRegulation(p.id, regulation);
+      const allowed = isPokemonAllowedInRegulation(p.id, regulation, p.name);
       if (statusFilter === 'allowed' && !allowed) return false;
       if (statusFilter === 'banned' && allowed) return false;
 
@@ -235,7 +236,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                     <p className="text-xs font-medium text-[#F0F2F5] capitalize truncate">
                       {poke.name.replace(/-/g, ' ')}
                     </p>
-                    <p className="text-[10px] font-mono text-[#8793A1]">#{poke.id}</p>
+                    <p className="text-[10px] font-mono text-[#8793A1]">#{poke.dexNumber ?? poke.id}</p>
                   </div>
                 </div>
                 {canEdit && (
@@ -313,7 +314,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 py-2 px-1">
               {displayedCatalog.map((pokemon) => {
-                const allowed = isPokemonAllowedInRegulation(pokemon.id, regulation);
+                const allowed = isPokemonAllowedInRegulation(pokemon.id, regulation, pokemon.name);
 
                 return (
                   <div
@@ -338,7 +339,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-[11px] font-mono text-[#8793A1] tabular-nums">
-                            #{String(pokemon.id).padStart(4, '0')}
+                            #{String(pokemon.dexNumber ?? pokemon.id).padStart(4, '0')}
                           </span>
                           {allowed ? (
                             <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-sm bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">

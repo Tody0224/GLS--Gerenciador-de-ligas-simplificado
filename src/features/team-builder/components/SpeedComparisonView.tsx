@@ -136,7 +136,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
 
   const allowedRegulationPokemon = useMemo(() => {
     if (!currentRegulation) return [];
-    return pokemonIndex.filter((p) => isPokemonAllowedInRegulation(p.id, currentRegulation));
+    return pokemonIndex.filter((p) => isPokemonAllowedInRegulation(p.id, currentRegulation, p.name));
   }, [pokemonIndex, currentRegulation]);
 
   const allowedIdsKey = useMemo(

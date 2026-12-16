@@ -37,7 +37,7 @@ export const AllowedPokemonResultCard: React.FC<AllowedPokemonResultCardProps> =
       <div className="w-full flex flex-col items-center gap-1.5">
         <div className="w-full flex items-center justify-between gap-1 pb-2 border-b border-[#28313C]/70">
           <span className="text-[11px] font-mono tabular-nums text-[#8793A1]">
-            #{String(pokemon.id).padStart(4, '0')}
+            #{String(pokemon.dexNumber ?? pokemon.id).padStart(4, '0')}
           </span>
           <div className="flex items-center gap-1.5">
             {speedTier && (

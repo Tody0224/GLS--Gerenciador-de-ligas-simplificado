@@ -24,6 +24,7 @@ import {
   PokemonMoveLearnDetail,
 } from '../../domain/models/pokemon';
 import { shouldCheckCandidatesDirectly } from '../../domain/calculators/pokemonFilterFusion';
+import { organizePokemonCatalog } from '../../domain/calculators/pokemonCatalogOrder';
 
 interface RawNamedListResponse {
   results: { name: string; url: string }[];
@@ -178,33 +179,27 @@ export function getItemSpriteUrl(itemName: string): string | null {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${getPokeApiItemSlug(itemName)}.png`;
 }
 
-const EXCLUDED_POKEMON_FORM_NAMES = new Set([
-  'koraidon-limited-build',
-  'koraidon-sprinting-build',
-  'koraidon-swimming-build',
-  'koraidon-gliding-build',
-  'miraidon-low-power-mode',
-  'miraidon-drive-mode',
-  'miraidon-aquatic-mode',
-  'miraidon-glide-mode',
-]);
-
 export async function fetchAllPokemonIndex(): Promise<PokemonIndexItem[]> {
-  const raw = await fetchPokeApi<RawNamedListResponse>('/pokemon?limit=1500');
-  return raw.results
-    .map((item) => {
-      const id = extractIdFromUrl(item.url);
-      return {
-        id,
-        name: item.name,
-        spriteUrl: getOfficialSpriteUrl(id),
-      };
-    })
-    .filter(
-      (pokemon) =>
-        !pokemon.name.startsWith('pikachu-') &&
-        !EXCLUDED_POKEMON_FORM_NAMES.has(pokemon.name)
-    );
+  const [rawPokemon, rawSpecies] = await Promise.all([
+    fetchPokeApi<RawNamedListResponse>('/pokemon?limit=1500'),
+    fetchPokeApi<RawNamedListResponse>('/pokemon-species?limit=1500').catch(() => ({ results: [] })),
+  ]);
+
+  const pokemonEntries = rawPokemon.results.map((item) => {
+    const id = extractIdFromUrl(item.url);
+    return {
+      id,
+      name: item.name,
+      spriteUrl: getOfficialSpriteUrl(id),
+    };
+  });
+
+  const speciesEntries = rawSpecies.results.map((item) => ({
+    id: extractIdFromUrl(item.url),
+    name: item.name,
+  }));
+
+  return organizePokemonCatalog(pokemonEntries, speciesEntries);
 }
 
 export async function fetchAllAbilitiesIndex(): Promise<NamedResourceItem[]> {

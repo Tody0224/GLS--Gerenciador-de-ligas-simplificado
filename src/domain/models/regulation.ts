@@ -14,5 +14,6 @@ export interface Regulation {
   ruleType: RegulationRuleType;
   allowedPokemonIds: number[];
   bannedPokemonIds: number[];
+  allowedMechanics?: string[];
   updatedAt: string;
 }

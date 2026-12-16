@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, ShieldCheck, Ban, CheckCircle2 } from 'lucide-react';
 import { BattleFormat, Regulation, RegulationRuleType } from '../../../domain/models/regulation';
 import { GAME_VERSION_OPTIONS } from '../../../domain/constants/versionGroups';
+import { AVAILABLE_REGULATION_MECHANICS } from '../../../domain/validators/regulationValidator';
 import { useEscapeKey } from '../../../hooks/useEscapeKey';
 import { GlsCornerTicks } from '../../../components/gls';
 
@@ -12,6 +13,7 @@ export interface RegulationFormValues {
   versionGroup: string;
   battleFormat: BattleFormat;
   ruleType: RegulationRuleType;
+  allowedMechanics: string[];
 }
 
 interface RegulationFormModalProps {
@@ -32,6 +34,9 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
   const [versionGroup, setVersionGroup] = useState(GAME_VERSION_OPTIONS[0].versionGroup);
   const [battleFormat, setBattleFormat] = useState<BattleFormat>('doubles');
   const [ruleType, setRuleType] = useState<RegulationRuleType>('allow_all_except_banned');
+  const [allowedMechanics, setAllowedMechanics] = useState<string[]>(
+    AVAILABLE_REGULATION_MECHANICS.map((m) => m.id)
+  );
   const [error, setError] = useState('');
   useEscapeKey(isOpen, onClose);
 
@@ -43,12 +48,16 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
         setVersionGroup(initialData.versionGroup);
         setBattleFormat(initialData.battleFormat);
         setRuleType(initialData.ruleType);
+        setAllowedMechanics(
+          initialData.allowedMechanics ?? AVAILABLE_REGULATION_MECHANICS.map((m) => m.id)
+        );
       } else {
         setName('');
         setDescription('');
         setVersionGroup(GAME_VERSION_OPTIONS[0].versionGroup);
         setBattleFormat('doubles');
         setRuleType('allow_all_except_banned');
+        setAllowedMechanics(AVAILABLE_REGULATION_MECHANICS.map((m) => m.id));
       }
       setError('');
     }
@@ -58,6 +67,12 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
 
   const selectedGame =
     GAME_VERSION_OPTIONS.find((g) => g.versionGroup === versionGroup) ?? GAME_VERSION_OPTIONS[0];
+
+  const handleToggleMechanic = (mechId: string) => {
+    setAllowedMechanics((prev) =>
+      prev.includes(mechId) ? prev.filter((id) => id !== mechId) : [...prev, mechId]
+    );
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +88,7 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
       versionGroup: selectedGame.versionGroup,
       battleFormat,
       ruleType,
+      allowedMechanics,
     });
     onClose();
   };
@@ -182,6 +198,35 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
 
           <div className="space-y-2">
             <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#8793A1]">
+              Mecânicas Especiais Permitidas
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {AVAILABLE_REGULATION_MECHANICS.map((mech) => {
+                const isAllowed = allowedMechanics.includes(mech.id);
+                return (
+                  <button
+                    key={mech.id}
+                    type="button"
+                    onClick={() => handleToggleMechanic(mech.id)}
+                    className={`px-3 py-2.5 rounded-sm border text-left text-xs font-mono font-semibold flex items-center justify-between gap-2 transition-colors ${
+                      isAllowed
+                        ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#F0F2F5]'
+                        : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] line-through'
+                    }`}
+                  >
+                    <span>{mech.label}</span>
+                    <span className={`w-2 h-2 rounded-full ${isAllowed ? 'bg-[#38C8E8]' : 'bg-[#28313C]'}`} />
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-[#8793A1]">
+              Desmarcar uma mecânica oculta e impede automaticamente formas correspondentes (como Mega Evoluções ou Gigantamax) nas listas e montador de equipes.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#8793A1]">
               Como definir os Pokémon válidos?
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -199,7 +244,7 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
                   <span>Lista de banidos</span>
                 </div>
                 <p className="text-xs text-[#8793A1] mt-1">
-                  Todos os Pokémon podem jogar por padrão. Você só escolhe quem está banido.
+                  Todos os Pokémon permitidos pelas mecânicas podem jogar. Você só escolhe quem está banido.
                 </p>
               </button>
 
