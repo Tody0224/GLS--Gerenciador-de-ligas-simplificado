@@ -1124,19 +1124,6 @@ export const TeamBuilderPage: React.FC = () => {
                 includeBst
               />
             </div>
-
-            {!hasSearchError && !isFiltering && filteredAllowedPokemon.length > 0 && (
-              <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
-                <span>
-                  Mostrando <strong className="text-slate-200">{displayedPokemon.length}</strong> de{' '}
-                  <strong className="text-slate-200">{filteredAllowedPokemon.length}</strong> permitidos
-                </span>
-                <span>
-                  Destino ao adicionar:{' '}
-                  <strong className="text-indigo-300">Aba #{targetSlotIndex + 1}</strong>
-                </span>
-              </div>
-            )}
           </div>
         </div>
 

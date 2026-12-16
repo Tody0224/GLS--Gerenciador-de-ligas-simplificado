@@ -392,9 +392,6 @@ export const PokedexPage: React.FC = () => {
           <div className="w-full sm:w-64">
             <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Pokédex (#)" />
           </div>
-          <div className="text-xs text-slate-400">
-            Dica: digite <code className="text-slate-300">fogo</code>, <code className="text-slate-300">trick room</code> ou clique em <strong className="text-slate-300">Tags</strong> para escolher visualmente.
-          </div>
         </div>
       </div>
 
