@@ -57,6 +57,7 @@ import { InviteFriendsPanel } from './components/InviteFriendsPanel';
 import { PokemonBanVotingPanel } from './components/PokemonBanVotingPanel';
 import { ShowdownBattleModal } from './components/ShowdownBattleModal';
 import { TournamentRegulationEditorModal } from './components/TournamentRegulationEditorModal';
+import { GlsCornerTicks } from '../../components/gls';
 
 type DetailTab = 'draft' | 'auction' | 'swiss' | 'top_cut' | 'participants' | 'friends' | 'votes';
 
@@ -163,12 +164,12 @@ export const TournamentDetailPage: React.FC = () => {
 
   if (!tournament) {
     return (
-      <div className="w-[calc(100%-2rem)] max-w-xl mx-auto rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center space-y-4">
+      <div className="w-[calc(100%-2rem)] max-w-xl mx-auto rounded-sm bg-[#11151B] border border-[#28313C] p-8 text-center space-y-4">
         <AlertCircle className="w-12 h-12 text-rose-400 mx-auto" />
-        <h2 className="text-xl font-bold text-white">Campeonato não encontrado</h2>
+        <h2 className="font-display text-xl font-bold text-[#F0F2F5]">Campeonato não encontrado</h2>
         <Link
           to="/campeonatos"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5CD4EE] text-xs font-mono font-bold uppercase tracking-wider text-[#080A0E]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Campeonatos</span>
@@ -471,7 +472,7 @@ export const TournamentDetailPage: React.FC = () => {
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/campeonatos"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white"
+          className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#8793A1] hover:text-[#F0F2F5]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Todos os Campeonatos</span>
@@ -485,7 +486,7 @@ export const TournamentDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={handleDirectJoinTournament}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-600/20"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-xs font-mono font-bold uppercase tracking-wider text-white"
             >
               <UserPlus className="w-4 h-4" />
               <span>Entrar no Campeonato</span>
@@ -496,7 +497,9 @@ export const TournamentDetailPage: React.FC = () => {
       <div className="flex-1 min-h-0 overflow-y-auto tournament-page-scroll custom-scrollbar">
         <div className="space-y-4 pb-8">
           {/* Cabeçalho do Torneio com Logo */}
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-4">
+          <div className="relative rounded-sm bg-[#11151B] border border-[#28313C] p-5 sm:p-6 space-y-4 overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-[2px] gls-rainbow-line opacity-80" />
+            <GlsCornerTicks />
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="flex items-start gap-4">
             <div className="shrink-0">
@@ -523,10 +526,10 @@ export const TournamentDetailPage: React.FC = () => {
                       ? 'Clique para alterar o logo do campeonato'
                       : tournament.name
                   }
-                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-950 border border-slate-700 overflow-hidden ${
+                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-sm bg-[#080A0E] border border-[#28313C] overflow-hidden ${
                     isOrganizer &&
                     canEditTournamentConfig
-                      ? 'cursor-pointer hover:border-indigo-500'
+                      ? 'cursor-pointer hover:border-[#38C8E8]'
                       : ''
                   }`}
                 >
@@ -548,16 +551,16 @@ export const TournamentDetailPage: React.FC = () => {
                       ? 'Adicionar logo do campeonato'
                       : 'Logo do campeonato'
                   }
-                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-indigo-600/15 border border-dashed border-indigo-500/40 flex flex-col items-center justify-center gap-1 text-indigo-300 disabled:cursor-default hover:border-indigo-400"
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-sm bg-[#38C8E8]/10 border border-dashed border-[#38C8E8]/40 flex flex-col items-center justify-center gap-1 text-[#38C8E8] disabled:cursor-default hover:border-[#38C8E8]"
                 >
                   {isOrganizer &&
                   canEditTournamentConfig ? (
                     <>
                       <ImagePlus className="w-5 h-5" />
-                      <span className="text-[10px] font-semibold">Logo</span>
+                      <span className="font-mono text-[10px] font-semibold">Logo</span>
                     </>
                   ) : (
-                    <Trophy className="w-7 h-7 text-indigo-400" />
+                    <Trophy className="w-7 h-7 text-[#38C8E8]" />
                   )}
                 </button>
               )}
@@ -565,38 +568,38 @@ export const TournamentDetailPage: React.FC = () => {
 
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-400">
-                  <Trophy className="w-4 h-4" />
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#38C8E8]">
+                  <Trophy className="w-3.5 h-3.5" />
                   Painel do Campeonato
                 </span>
-                <span className="text-slate-600">•</span>
-                <span className="text-xs text-slate-400">
-                  Organizador: <strong className="text-slate-200">{tournament.organizerUsername}</strong>
+                <span className="text-[#28313C]">/</span>
+                <span className="text-xs text-[#8793A1]">
+                  Organizador: <strong className="text-[#F0F2F5]">{tournament.organizerUsername}</strong>
                 </span>
               </div>
 
-              <h2 className="text-2xl font-bold text-white">{tournament.name}</h2>
+              <h2 className="font-display text-2xl font-bold text-[#F0F2F5]">{tournament.name}</h2>
               {tournament.description && (
-                <p className="text-xs text-slate-400 max-w-3xl">{tournament.description}</p>
+                <p className="text-xs text-[#8793A1] max-w-3xl">{tournament.description}</p>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
-            <span className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-slate-200">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs shrink-0">
+            <span className="px-3 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] font-semibold text-[#F0F2F5]">
               {tournament.seriesFormat}
             </span>
-            <span className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-indigo-300">
+            <span className="px-3 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] font-semibold text-[#38C8E8]">
               {isSnakeDraft
                 ? 'Draft Snake simultâneo'
                 : isPokemonAuction
                 ? 'Leilão Pokémon'
                 : 'Formato tradicional'}
             </span>
-            <span className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-indigo-300">
+            <span className="px-3 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] font-semibold text-[#38C8E8]">
               Fase Suíça ({tournament.totalSwissRounds} rodadas) + Eliminatórias Finais ({tournament.topCutSize})
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] font-semibold text-emerald-300 tabular-nums">
               <Users className="w-3.5 h-3.5" />
               {tournament.participants.length}/{maxSlots} inscritos
             </span>
@@ -604,20 +607,20 @@ export const TournamentDetailPage: React.FC = () => {
         </div>
 
         {/* Faixa da Regulação Congelada + Importação Rápida */}
-        <div className="pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-            <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />
+        <div className="pt-3 border-t border-[#28313C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#8793A1]">
+            <ShieldCheck className="w-4 h-4 text-[#38C8E8] shrink-0" />
             <span>
-              Regulação: <strong className="text-white">{tournament.regulationSnapshot.name}</strong>
+              Regulação: <strong className="text-[#F0F2F5]">{tournament.regulationSnapshot.name}</strong>
             </span>
-            <span className="text-slate-600">•</span>
+            <span className="text-[#28313C]">/</span>
             <span>{getVersionLabel(tournament.regulationSnapshot.versionGroup)}</span>
-            <span className="text-slate-600">•</span>
-            <span className="uppercase font-semibold text-indigo-300">
+            <span className="text-[#28313C]">/</span>
+            <span className="font-mono uppercase font-semibold text-[#38C8E8]">
               {tournament.regulationSnapshot.battleFormat}
             </span>
-            <span className="text-slate-600">•</span>
-            <span className="text-slate-400">
+            <span className="text-[#28313C]">/</span>
+            <span className="text-[#8793A1]">
               {getRuleTypeLabel(tournament.regulationSnapshot.ruleType)}
             </span>
           </div>
@@ -627,7 +630,7 @@ export const TournamentDetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsRegulationEditorOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors shadow"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#38C8E8] hover:bg-[#5CD4EE] text-xs font-bold text-[#080A0E] transition-colors"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>Editar Regulação / Banir Pokémon</span>
@@ -639,7 +642,7 @@ export const TournamentDetailPage: React.FC = () => {
                 type="button"
                 onClick={() => void handleRefreshTournamentRegulation()}
                 title="Sincronizar o campeonato com as alterações mais recentes desta regulação"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/50 text-xs font-semibold text-indigo-200 hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#38C8E8]/10 hover:bg-[#38C8E8] border border-[#38C8E8]/40 text-xs font-semibold text-[#38C8E8] hover:text-[#080A0E] transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${regRefreshedNotice ? 'text-emerald-300' : ''}`} />
                 <span>{regRefreshedNotice ? 'Regulação Atualizada!' : 'Atualizar Regulação'}</span>
@@ -654,7 +657,7 @@ export const TournamentDetailPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleResetTournament}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900 border border-amber-700/60 text-xs font-semibold text-amber-200 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-amber-950/60 hover:bg-amber-900 border border-amber-700/60 text-xs font-semibold text-amber-200 transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reiniciar Campeonato</span>
@@ -664,7 +667,7 @@ export const TournamentDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={handleImportTournamentRegulation}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-xs font-semibold text-slate-200 hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#1A2029] hover:bg-[#28313C] border border-[#28313C] text-xs font-semibold text-[#F0F2F5] transition-colors"
             >
               {regImportedNotice || existingImportedReg ? (
                 <>
@@ -673,7 +676,7 @@ export const TournamentDetailPage: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-3.5 h-3.5 text-[#38C8E8]" />
                   <span>Importar Regulação</span>
                 </>
               )}
@@ -690,7 +693,7 @@ export const TournamentDetailPage: React.FC = () => {
         tournament.status === 'inscricoes_abertas' &&
         myParticipant && (
         <div
-          className={`rounded-2xl border p-5 space-y-4 ${
+          className={`rounded-sm border p-5 space-y-4 ${
             myTeamSubmitted
               ? 'bg-emerald-950/20 border-emerald-700/50'
               : 'bg-amber-950/20 border-amber-600/60'
@@ -700,12 +703,12 @@ export const TournamentDetailPage: React.FC = () => {
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 {myTeamSubmitted ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-emerald-300">
                     <CheckCircle2 className="w-4 h-4" />
                     Sua Inscrição Está Pronta
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
                     <Clock className="w-4 h-4" />
                     {isSnakeDraft && !isDraftComplete
                       ? 'Inscrição confirmada • Aguardando draft'
@@ -714,10 +717,10 @@ export const TournamentDetailPage: React.FC = () => {
                 )}
               </div>
 
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-[#8793A1]">
                 {myTeamSubmitted ? (
                   <>
-                    Equipe registrada: <strong className="text-white">{myParticipant.teamName}</strong>. Você ainda pode alterá-la antes do organizador iniciar a Fase Suíça.
+                    Equipe registrada: <strong className="text-[#F0F2F5]">{myParticipant.teamName}</strong>. Você ainda pode alterá-la antes do organizador iniciar a Fase Suíça.
                   </>
                 ) : (
                   <>
@@ -727,7 +730,7 @@ export const TournamentDetailPage: React.FC = () => {
                     ) : (
                       <>
                         Agora monte uma equipe na regulação{' '}
-                        <strong className="text-white">{tournament.regulationSnapshot.name}</strong> ou selecione uma equipe existente abaixo.
+                        <strong className="text-[#F0F2F5]">{tournament.regulationSnapshot.name}</strong> ou selecione uma equipe existente abaixo.
                       </>
                     )}
                   </>
@@ -740,7 +743,7 @@ export const TournamentDetailPage: React.FC = () => {
                 type="button"
                 onClick={handleOpenTeamBuilderForTournament}
                 disabled={Boolean(isSnakeDraft && !isDraftComplete)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-lg shadow-indigo-600/20"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5CD4EE] text-xs font-bold text-[#080A0E]"
               >
                 <Wrench className="w-3.5 h-3.5" />
                 <span>
@@ -759,7 +762,7 @@ export const TournamentDetailPage: React.FC = () => {
                     setIsChangingTeam((prev) => !prev);
                     setTeamActionFeedback(null);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm bg-[#1A2029] hover:bg-[#28313C] border border-[#28313C] text-xs font-semibold text-[#F0F2F5]"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>{isChangingTeam ? 'Cancelar Troca' : 'Trocar Equipe'}</span>
@@ -776,7 +779,7 @@ export const TournamentDetailPage: React.FC = () => {
 
           {teamActionFeedback && (
             <div
-              className={`p-3 rounded-xl border text-xs ${
+              className={`p-3 rounded-sm border text-xs ${
                 teamActionFeedback.type === 'ok'
                   ? 'bg-emerald-950/60 border-emerald-700 text-emerald-200'
                   : 'bg-rose-950/70 border-rose-800 text-rose-200'
@@ -787,17 +790,17 @@ export const TournamentDetailPage: React.FC = () => {
           )}
 
           {isSnakeDraft && !isDraftComplete && (
-            <p className="border-t border-slate-800/80 pt-3 text-xs text-amber-200">
+            <p className="border-t border-[#28313C] pt-3 text-xs text-amber-200">
               Seus seis Pokémon serão definidos pelo Draft Snake. Depois disso, envie uma equipe
               usando exatamente os Pokémon que você conquistou.
             </p>
           )}
 
           {(!isSnakeDraft || isDraftComplete) && (!myTeamSubmitted || isChangingTeam) && (
-            <div className="pt-3 border-t border-slate-800/80 space-y-3">
+            <div className="pt-3 border-t border-[#28313C] space-y-3">
               {userTeams.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  Você ainda não possui nenhuma equipe salva. Clique em <strong>Montar equipe</strong> acima para criar seu time com a regulação já importada!
+                <p className="text-xs text-[#8793A1]">
+                  Você ainda não possui nenhuma equipe salva. Clique em <strong className="text-[#F0F2F5]">Montar equipe</strong> acima para criar seu time com a regulação já importada!
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -808,7 +811,7 @@ export const TournamentDetailPage: React.FC = () => {
                         setSelectedTeamId(e.target.value);
                         setTeamActionFeedback(null);
                       }}
-                      className="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"
+                      className="flex-1 px-3.5 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs font-semibold text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                     >
                       {userTeams.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -821,14 +824,14 @@ export const TournamentDetailPage: React.FC = () => {
                       type="button"
                       onClick={handleSubmitOrSwapTeam}
                       disabled={!isCandidateTeamValid}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-white shrink-0"
+                      className="px-4 py-2 rounded-sm bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-white shrink-0"
                     >
                       {myTeamSubmitted ? 'Confirmar Nova Equipe' : 'Enviar Equipe Selecionada'}
                     </button>
                   </div>
 
                   {candidateTeam && (
-                    <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
+                    <div className="rounded-sm bg-[#080A0E] border border-[#28313C] p-3 space-y-2">
                       <TeamPreviewStrip teamPreview={buildTeamPreview(candidateTeam)} compact />
 
                       {!candidateHasPokemon ? (
@@ -861,15 +864,15 @@ export const TournamentDetailPage: React.FC = () => {
       )}
 
       {/* Navegação por Abas Internas do Campeonato */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#28313C] pb-3">
         {isSnakeDraft && (
           <button
             type="button"
             onClick={() => setActiveTab('draft')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-sm font-mono text-xs font-bold transition-colors ${
               activeTab === 'draft'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                ? 'bg-[#38C8E8] text-[#080A0E]'
+                : 'bg-[#11151B] text-[#8793A1] hover:text-[#F0F2F5] border border-[#28313C]'
             }`}
           >
             <Dices className="w-4 h-4" />
@@ -880,10 +883,10 @@ export const TournamentDetailPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('auction')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-sm font-mono text-xs font-bold transition-colors ${
               activeTab === 'auction'
-                ? 'bg-amber-600 text-white shadow'
-                : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                ? 'bg-amber-500 text-[#080A0E]'
+                : 'bg-[#11151B] text-[#8793A1] hover:text-[#F0F2F5] border border-[#28313C]'
             }`}
           >
             <Gavel className="w-4 h-4" />
@@ -893,10 +896,10 @@ export const TournamentDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('swiss')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-sm font-mono text-xs font-bold transition-colors ${
             activeTab === 'swiss'
-              ? 'bg-indigo-600 text-white shadow'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-[#38C8E8] text-[#080A0E]'
+              : 'bg-[#11151B] text-[#8793A1] hover:text-[#F0F2F5] border border-[#28313C]'
           }`}
         >
           <Swords className="w-4 h-4" />
@@ -906,10 +909,10 @@ export const TournamentDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('top_cut')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-sm font-mono text-xs font-bold transition-colors ${
             activeTab === 'top_cut'
-              ? 'bg-indigo-600 text-white shadow'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-[#38C8E8] text-[#080A0E]'
+              : 'bg-[#11151B] text-[#8793A1] hover:text-[#F0F2F5] border border-[#28313C]'
           }`}
         >
           <GitBranch className="w-4 h-4" />
@@ -919,10 +922,10 @@ export const TournamentDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('participants')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-sm font-mono text-xs font-bold transition-colors ${
             activeTab === 'participants'
-              ? 'bg-indigo-600 text-white shadow'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-[#38C8E8] text-[#080A0E]'
+              : 'bg-[#11151B] text-[#8793A1] hover:text-[#F0F2F5] border border-[#28313C]'
           }`}
         >
           <Users className="w-4 h-4" />
@@ -933,10 +936,10 @@ export const TournamentDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('votes')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-sm font-mono text-xs font-bold transition-colors ${
             activeTab === 'votes'
-              ? 'bg-indigo-600 text-white shadow'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-[#38C8E8] text-[#080A0E]'
+              : 'bg-[#11151B] text-[#8793A1] hover:text-[#F0F2F5] border border-[#28313C]'
           }`}
         >
           <Vote className="w-4 h-4" />
@@ -945,10 +948,10 @@ export const TournamentDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('friends')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-sm font-mono text-xs font-bold transition-colors ${
             activeTab === 'friends'
-              ? 'bg-indigo-600 text-white shadow'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-[#38C8E8] text-[#080A0E]'
+              : 'bg-[#11151B] text-[#8793A1] hover:text-[#F0F2F5] border border-[#28313C]'
           }`}
         >
           <UserRoundPlus className="w-4 h-4" />
@@ -1048,23 +1051,23 @@ export const TournamentDetailPage: React.FC = () => {
 
       {activeTab === 'participants' && (
         <div className="space-y-6">
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+          <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1">
-                <h3 className="text-base font-bold text-white">Link de Convite do Campeonato</h3>
-                <p className="text-xs text-slate-400">
+                <h3 className="font-display text-base font-bold text-[#F0F2F5]">Link de Convite do Campeonato</h3>
+                <p className="text-xs text-[#8793A1]">
                   Compartilhe este link ou código para que os treinadores entrem no campeonato e montem suas equipes na regulação vinculada ({tournament.participants.length}/{maxSlots} vagas preenchidas).
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <code className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-indigo-300 font-mono max-w-full truncate">
+                <code className="px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#38C8E8] font-mono max-w-full truncate">
                   {inviteUrl}
                 </code>
                 <button
                   type="button"
                   onClick={handleCopyInvite}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5CD4EE] text-xs font-bold text-[#080A0E] shrink-0"
                 >
                   {copiedInvite ? (
                     <>
@@ -1085,13 +1088,13 @@ export const TournamentDetailPage: React.FC = () => {
               tournament.status === 'inscricoes_abertas' &&
               (!isSnakeDraft || tournament.draft?.status !== 'in_progress') &&
               (!isPokemonAuction || tournament.pokemonAuction?.status !== 'in_progress') && (
-                <div className="pt-4 border-t border-slate-800 space-y-4">
+                <div className="pt-4 border-t border-[#28313C] space-y-4">
                   {(!isSnakeDraft || tournament.draft?.status === 'not_started') &&
                     (!isPokemonAuction || tournament.pokemonAuction?.status === 'not_started') && (
                     <>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#8793A1] mb-1">
                             Quantidade de Vagas
                           </label>
                           <input
@@ -1100,12 +1103,12 @@ export const TournamentDetailPage: React.FC = () => {
                             max={128}
                             value={maxSlots}
                             onChange={(e) => handleMaxParticipantsUpdate(Number(e.target.value))}
-                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
+                            className="w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs font-mono font-bold tabular-nums text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#8793A1] mb-1">
                             Rodadas da Fase Suíça
                           </label>
                           <input
@@ -1121,12 +1124,12 @@ export const TournamentDetailPage: React.FC = () => {
                                 ),
                               })
                             }
-                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
+                            className="w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs font-mono font-bold tabular-nums text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#8793A1] mb-1">
                             Chaveamento Final
                           </label>
                           <select
@@ -1136,7 +1139,7 @@ export const TournamentDetailPage: React.FC = () => {
                                 topCutSize: Number(e.target.value) as TopCutSize,
                               })
                             }
-                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
+                            className="w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs font-bold text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                           >
                             <option value={2}>Top 2 (Final Direta)</option>
                             <option value={4}>Top 4 (Semifinal + Final)</option>
@@ -1146,7 +1149,7 @@ export const TournamentDetailPage: React.FC = () => {
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#8793A1] mb-1">
                             Formato das Partidas
                           </label>
                           <select
@@ -1156,7 +1159,7 @@ export const TournamentDetailPage: React.FC = () => {
                                 seriesFormat: e.target.value as SeriesFormat,
                               })
                             }
-                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
+                            className="w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs font-bold text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                           >
                             <option value="MD1">MD1 (Jogo Único)</option>
                             <option value="MD3">MD3 (Melhor de 3)</option>
@@ -1164,13 +1167,13 @@ export const TournamentDetailPage: React.FC = () => {
                         </div>
                       </div>
                       {isSnakeDraft && (
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-[#8793A1]">
                           As inscrições ficam abertas até o organizador iniciar o Draft Snake na
                           aba correspondente.
                         </p>
                       )}
                       {isPokemonAuction && (
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-[#8793A1]">
                           As inscrições ficam abertas até o organizador iniciar o leilão. Depois,
                           cada participante indica um Pokémon por vez.
                         </p>
@@ -1179,14 +1182,14 @@ export const TournamentDetailPage: React.FC = () => {
                   )}
 
                   {startError && (
-                    <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200 flex items-center gap-2">
+                    <div className="p-3 rounded-sm bg-rose-950/70 border border-rose-800 text-xs text-rose-200 flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0" />
                       <span>{startError}</span>
                     </div>
                   )}
 
                   {pendingStartConfirmCount !== null && (
-                    <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-600/70 space-y-3">
+                    <div className="p-4 rounded-sm bg-amber-950/50 border border-amber-600/70 space-y-3">
                       <p className="text-xs text-amber-100">
                         Existem <strong>{pendingStartConfirmCount} treinador(es)</strong> inscrito(s)
                         que ainda não enviaram equipe ({readyParticipants.length} prontos). Deseja
@@ -1197,14 +1200,14 @@ export const TournamentDetailPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleStartTournament(true)}
-                          className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white"
+                          className="px-4 py-2 rounded-sm bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white"
                         >
                           Remover Pendentes e Iniciar Agora
                         </button>
                         <button
                           type="button"
                           onClick={() => setPendingStartConfirmCount(null)}
-                          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                          className="px-3.5 py-2 rounded-sm bg-[#1A2029] hover:bg-[#28313C] border border-[#28313C] text-xs font-semibold text-[#F0F2F5]"
                         >
                           Aguardar Jogadores
                         </button>
@@ -1215,10 +1218,10 @@ export const TournamentDetailPage: React.FC = () => {
                   {(!isSnakeDraft || isDraftComplete) &&
                     (!isPokemonAuction || tournament.pokemonAuction?.status === 'completed') && (
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-[#8793A1]">
                         Prontos para jogar:{' '}
-                        <strong className="text-emerald-300">{readyParticipants.length}</strong> de{' '}
-                        <strong className="text-slate-200">
+                        <strong className="text-emerald-300 font-mono">{readyParticipants.length}</strong> de{' '}
+                        <strong className="text-[#F0F2F5] font-mono">
                           {tournament.participants.length} inscritos
                         </strong>
                         {pendingParticipantsCount > 0 && (
@@ -1231,7 +1234,7 @@ export const TournamentDetailPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleStartTournament(false)}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-600/20"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-xs font-mono font-bold uppercase tracking-wider text-white"
                       >
                         <Play className="w-4 h-4" />
                         <span>Encerrar Inscrições e Iniciar Fase Suíça</span>
@@ -1245,11 +1248,11 @@ export const TournamentDetailPage: React.FC = () => {
               tournament.status === 'inscricoes_abertas' &&
               (!isSnakeDraft || tournament.draft?.status === 'not_started') &&
               (!isPokemonAuction || tournament.pokemonAuction?.status === 'not_started') && (
-              <div className="pt-3 border-t border-slate-800 flex justify-end">
+              <div className="pt-3 border-t border-[#28313C] flex justify-end">
                 <button
                   type="button"
                   onClick={() => leaveTournament(tournament.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-xs font-medium text-rose-300"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#1A2029] hover:bg-rose-950 border border-[#28313C] text-xs font-medium text-rose-300"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Cancelar Minha Inscrição</span>
@@ -1258,19 +1261,19 @@ export const TournamentDetailPage: React.FC = () => {
             )}
           </div>
 
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+          <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-white">
+              <h3 className="font-display text-base font-bold text-[#F0F2F5]">
                 Treinadores Inscritos ({tournament.participants.filter((p) => !p.isKicked).length}/{maxSlots})
               </h3>
-              <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                <EyeOff className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#8793A1]">
+                <EyeOff className="w-3.5 h-3.5 text-[#38C8E8]" />
                 <span>Apenas os 6 Pokémon inscritos são exibidos (golpes, itens e EVs ocultos)</span>
               </span>
             </div>
 
             {tournament.participants.length === 0 ? (
-              <div className="py-10 text-center border border-dashed border-slate-800 rounded-xl text-xs text-slate-400">
+              <div className="py-10 text-center border border-dashed border-[#28313C] rounded-sm text-xs text-[#8793A1]">
                 Nenhum treinador inscrito ainda. Compartilhe o link de convite acima!
               </div>
             ) : (
@@ -1288,27 +1291,27 @@ export const TournamentDetailPage: React.FC = () => {
                   return (
                     <div
                       key={participant.userId}
-                      className={`rounded-xl bg-slate-950 border p-4 space-y-3 ${
+                      className={`rounded-sm bg-[#080A0E] border p-4 space-y-3 ${
                         participant.isKicked
                           ? 'border-rose-900/60 opacity-70'
-                          : 'border-slate-800'
+                          : 'border-[#28313C]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                          <span className="text-[11px] font-mono font-bold tabular-nums px-2 py-0.5 rounded-sm bg-[#1A2029] border border-[#28313C] text-[#F0F2F5] shrink-0">
                             #{idx + 1}
                           </span>
-                          <span className="text-sm font-bold text-white truncate">
+                          <span className="font-display text-sm font-bold text-[#F0F2F5] truncate">
                             {participant.username}
                           </span>
                           {participant.userId === session?.userId && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-700/60 shrink-0">
+                            <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-sm bg-[#38C8E8]/15 text-[#38C8E8] border border-[#38C8E8]/40 shrink-0">
                               Você
                             </span>
                           )}
                           {participant.isKicked && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-700/60 shrink-0">
+                            <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-sm bg-rose-950 text-rose-300 border border-rose-700/60 shrink-0">
                               Expulso
                             </span>
                           )}
@@ -1316,12 +1319,12 @@ export const TournamentDetailPage: React.FC = () => {
 
                         <div className="flex items-center gap-1.5 shrink-0">
                           {hasTeam ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 shrink-0">
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded-sm bg-emerald-950/60 text-emerald-300 border border-emerald-700/60 shrink-0">
                               <CheckCircle2 className="w-3 h-3" />
                               Equipe Pronta
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/60 shrink-0">
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded-sm bg-amber-950/60 text-amber-300 border border-amber-700/60 shrink-0">
                               <Clock className="w-3 h-3" />
                               Equipe Pendente
                             </span>
@@ -1332,7 +1335,7 @@ export const TournamentDetailPage: React.FC = () => {
                               type="button"
                               aria-label={`Expulsar ${participant.username}`}
                               onClick={() => setConfirmKickUserId(participant.userId)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-600 border border-rose-800/70 hover:border-rose-500 text-[11px] font-semibold text-rose-200 hover:text-white transition-colors"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-rose-950/70 hover:bg-rose-600 border border-rose-800/70 hover:border-rose-500 text-[11px] font-semibold text-rose-200 hover:text-white transition-colors"
                             >
                               <UserX className="w-3 h-3" />
                               <span>Expulsar</span>
@@ -1342,7 +1345,7 @@ export const TournamentDetailPage: React.FC = () => {
                       </div>
 
                       {canKickThisParticipant && isConfirmingKick && (
-                        <div className="rounded-lg bg-rose-950/50 border border-rose-800/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="rounded-sm bg-rose-950/50 border border-rose-800/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className="text-rose-200 font-medium">
                             Expulsar <strong>{participant.username}</strong> do campeonato?
                           </span>
@@ -1372,7 +1375,7 @@ export const TournamentDetailPage: React.FC = () => {
                                   });
                                 }
                               }}
-                              className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-[11px] font-bold text-white transition-colors"
+                              className="px-2.5 py-1 rounded-sm bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-[11px] font-bold text-white transition-colors"
                             >
                               {isKickingThis ? 'Expulsando...' : 'Confirmar expulsão'}
                             </button>
@@ -1380,7 +1383,7 @@ export const TournamentDetailPage: React.FC = () => {
                               type="button"
                               disabled={isKickingThis}
                               onClick={() => setConfirmKickUserId(null)}
-                              className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition-colors"
+                              className="px-2.5 py-1 rounded-sm bg-[#1A2029] hover:bg-[#28313C] border border-[#28313C] text-[11px] font-semibold text-[#F0F2F5] transition-colors"
                             >
                               Cancelar
                             </button>

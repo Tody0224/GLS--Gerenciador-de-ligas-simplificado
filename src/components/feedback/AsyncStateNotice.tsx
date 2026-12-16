@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { GlsGeoLoader } from '../gls';
 
 interface AsyncStateNoticeProps {
   state: 'loading' | 'error';
@@ -27,19 +28,20 @@ export const AsyncStateNotice: React.FC<AsyncStateNoticeProps> = ({
     <div
       role={state === 'error' ? 'alert' : 'status'}
       aria-live={state === 'error' ? 'assertive' : 'polite'}
-      className={`flex flex-wrap items-center justify-center gap-3 rounded-xl border p-4 text-sm ${
+      className={`flex flex-wrap items-center justify-center gap-3 rounded-sm border p-3.5 text-xs sm:text-sm ${
         state === 'error'
-          ? 'border-rose-800 bg-rose-950/60 text-rose-200'
-          : 'border-slate-800 bg-slate-900/70 text-slate-300'
+          ? 'border-rose-700/70 bg-rose-950/60 text-rose-200'
+          : 'border-[#28313C] bg-[#11151B] text-[#F0F2F5]'
       }`}
     >
+      {state === 'loading' && <GlsGeoLoader className="w-4 h-4 shrink-0" />}
       <span>{message}</span>
       {state === 'error' && onRetry && (
         <button
           type="button"
           onClick={() => void handleRetry()}
           disabled={isRetrying}
-          className="rounded-lg border border-rose-700/70 px-3 py-1.5 text-xs font-semibold text-rose-100 transition-colors hover:bg-rose-900/50 disabled:cursor-wait disabled:opacity-60"
+          className="rounded-sm border border-rose-700/80 px-3 py-1.5 text-xs font-mono font-semibold text-rose-100 transition-colors hover:bg-rose-900/50 disabled:cursor-wait disabled:opacity-60"
         >
           {isRetrying ? 'Tentando novamente...' : 'Tentar novamente'}
         </button>

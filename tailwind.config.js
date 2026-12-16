@@ -8,33 +8,52 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       colors: {
+        gls: {
+          bg: '#080A0E',
+          surface: '#11151B',
+          elevated: '#1A2029',
+          border: '#28313C',
+          text: '#F0F2F5',
+          muted: '#8793A1',
+          accent: '#38C8E8',
+        },
         arena: {
-          bg: '#060913',
-          surface: '#0B1120',
-          card: '#111827',
-          elevated: '#172033',
-          border: '#1E293B',
+          bg: '#080A0E',
+          surface: '#11151B',
+          card: '#11151B',
+          elevated: '#1A2029',
+          border: '#28313C',
         },
       },
       boxShadow: {
-        'arena-glow': '0 0 40px -12px rgba(99, 102, 241, 0.35)',
-        'card-subtle': '0 10px 30px -15px rgba(2, 6, 23, 0.85)',
+        'arena-glow': '0 0 32px -14px rgba(56, 200, 232, 0.22)',
+        'card-subtle': '0 12px 28px -16px rgba(0, 0, 0, 0.9)',
       },
       keyframes: {
         'toast-in': {
-          '0%': { opacity: '0', transform: 'translateY(12px) scale(0.96)' },
-          '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+          '0%': { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'gls-fade': {
+          '0%': { opacity: '0', transform: 'translateY(4px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'gls-spin': {
+          '0%': { transform: 'rotate(0deg)' },
+          '100%': { transform: 'rotate(360deg)' },
         },
         shimmer: {
           '100%': { transform: 'translateX(100%)' },
         },
       },
       animation: {
-        'toast-in': 'toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'toast-in': 'toast-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'gls-fade': 'gls-fade 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'gls-spin': 'gls-spin 3.2s linear infinite',
         shimmer: 'shimmer 1.6s infinite',
       },
     },

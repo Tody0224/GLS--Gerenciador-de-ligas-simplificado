@@ -82,6 +82,11 @@ import {
   countActiveUnifiedFilters,
   createPokemonNameMatcher,
 } from '../../domain/calculators/unifiedPokemonFilter';
+import {
+  GlsCornerTicks,
+  GlsGlyphTeams,
+  GlsSectionHeader,
+} from '../../components/gls';
 
 export const TeamBuilderPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -632,9 +637,9 @@ export const TeamBuilderPage: React.FC = () => {
     return (
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 space-y-6">
         {targetTournament && (
-          <div className="rounded-2xl bg-indigo-950/40 border border-indigo-500/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-xs text-indigo-100">
-              <Trophy className="w-4 h-4 text-indigo-400 shrink-0" />
+          <div className="rounded-sm bg-[#11151B] border border-[#38C8E8]/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs text-[#F0F2F5]">
+              <Trophy className="w-4 h-4 text-[#38C8E8] shrink-0" />
               <span>
                 Montando equipe para o campeonato <strong>{targetTournament.name}</strong> (Regulação:{' '}
                 <strong>{targetTournament.regulationSnapshot.name}</strong>).
@@ -642,25 +647,28 @@ export const TeamBuilderPage: React.FC = () => {
             </div>
             <Link
               to={`/campeonatos/${targetTournament.id}`}
-              className="text-xs font-semibold text-indigo-300 hover:text-white shrink-0"
+              className="text-xs font-mono font-semibold text-[#38C8E8] hover:text-[#F0F2F5] shrink-0"
             >
               Voltar ao Campeonato
             </Link>
           </div>
         )}
 
-        <div>
-          <h2 className="text-2xl font-bold text-white">Equipes</h2>
-          <p className="text-sm text-slate-400">
-            Monte equipes competitivas completas com abas individuais para cada Pokémon.
-          </p>
-        </div>
+        <GlsSectionHeader
+          code="GLS / 003"
+          title="Equipes"
+          subtitle="Monte equipes competitivas completas com abas individuais para cada Pokémon."
+          glyph={<GlsGlyphTeams className="w-5 h-5" />}
+        />
 
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-12 text-center space-y-4">
-          <Users className="w-12 h-12 text-indigo-400 mx-auto" />
+        <div className="relative rounded-sm border border-[#28313C] bg-[#11151B] p-12 text-center space-y-4">
+          <GlsCornerTicks />
+          <div className="w-12 h-12 mx-auto rounded-sm bg-[#1A2029] border border-[#28313C] flex items-center justify-center">
+            <GlsGlyphTeams className="w-6 h-6 text-[#38C8E8]" />
+          </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-semibold text-white">Nenhuma equipe criada ainda</h3>
-            <p className="text-sm text-slate-400 max-w-md mx-auto">
+            <h3 className="text-lg font-display font-semibold text-[#F0F2F5]">Nenhuma equipe criada ainda</h3>
+            <p className="text-sm text-[#8793A1] max-w-md mx-auto">
               Crie sua primeira equipe para configurar golpes, habilidades, itens segurados, EVs, IVs e status finais de cada Pokémon.
             </p>
           </div>
@@ -668,7 +676,7 @@ export const TeamBuilderPage: React.FC = () => {
             <button
               type="button"
               onClick={handleQuickStart}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm bg-[#38C8E8] hover:bg-[#5bd4ef] text-sm font-semibold text-[#080A0E] transition-colors"
             >
               <Plus className="w-4 h-4" />
               <span>Criar Primeira Equipe</span>
@@ -676,17 +684,17 @@ export const TeamBuilderPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsImportPokePasteOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-indigo-300 border border-slate-700"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] text-sm font-semibold text-[#F0F2F5] border border-[#28313C] transition-colors"
             >
-              <Upload className="w-4 h-4" />
+              <Upload className="w-4 h-4 text-[#38C8E8]" />
               <span>Importar PokéPaste</span>
             </button>
             {userRegulations.length === 0 && (
               <Link
                 to="/regulacoes"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-sm font-medium text-[#F0F2F5] transition-colors"
               >
-                <ShieldCheck className="w-4 h-4" />
+                <ShieldCheck className="w-4 h-4 text-[#38C8E8]" />
                 <span>Configurar Regulações Primeiro</span>
               </Link>
             )}
@@ -731,11 +739,11 @@ export const TeamBuilderPage: React.FC = () => {
   const targetSlotIndex = selectedSlot;
 
   return (
-    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-4 overflow-y-auto overscroll-y-contain [overflow-anchor:none]">
+    <div className="team-builder showdown-team-builder h-full min-h-0 flex flex-col gap-3.5 overflow-y-auto overscroll-y-contain [overflow-anchor:none]">
       {targetTournament && (
-        <div className="shrink-0 rounded-xl bg-indigo-950/40 border border-indigo-500/50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs text-indigo-100">
-            <Trophy className="w-4 h-4 text-indigo-400 shrink-0" />
+        <div className="shrink-0 rounded-sm bg-[#11151B] border border-[#38C8E8]/50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-[#F0F2F5]">
+            <Trophy className="w-4 h-4 text-[#38C8E8] shrink-0" />
             <span>
               Campeonato: <strong>{targetTournament.name}</strong> • Regulação:{' '}
               <strong>{targetTournament.regulationSnapshot.name}</strong>
@@ -745,20 +753,20 @@ export const TeamBuilderPage: React.FC = () => {
             <button
               type="button"
               onClick={handleSubmitTeamToTargetTournament}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition-colors"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Enviar "{activeTeam.name}"</span>
             </button>
             <Link
               to={`/campeonatos/${targetTournament.id}`}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+              className="px-2.5 py-1.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-xs font-semibold text-[#F0F2F5]"
             >
               Voltar
             </Link>
           </div>
           {tournamentSubmitError && (
-            <div className="w-full p-2 rounded-lg bg-rose-950/70 border border-rose-800 text-xs text-rose-200">
+            <div className="w-full p-2 rounded-sm bg-rose-950/70 border border-rose-800 text-xs text-rose-200">
               {tournamentSubmitError}
             </div>
           )}
@@ -766,234 +774,239 @@ export const TeamBuilderPage: React.FC = () => {
       )}
 
       {/* Barra Superior Compacta: Equipe, Regulação, Ações e Abas */}
-      <div className="showdown-command-bar shrink-0 rounded-2xl bg-slate-900 border border-slate-800 px-3.5 py-2.5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <select
-              value={activeTeam.id}
-              onChange={(e) => setActiveTeamId(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"
-            >
-              {userTeams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
+      <div className="showdown-command-bar relative shrink-0 rounded-sm bg-[#11151B] border border-[#28313C] overflow-hidden">
+        <div className="gls-rainbow-line w-full" />
+        <div className="px-3.5 py-2.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <GlsGlyphTeams className="hidden xl:block w-4 h-4 text-[#38C8E8] mr-1 shrink-0" />
 
-            <input
-              type="text"
-              value={activeTeam.name}
-              onChange={(e) => updateTeamMeta(activeTeam.id, { name: e.target.value })}
-              placeholder="Nome da equipe..."
-              className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-indigo-500 w-32 sm:w-40"
-            />
-
-            {userRegulations.length === 0 ? (
-              <Link
-                to="/regulacoes"
-                className="px-2.5 py-1.5 rounded-lg bg-amber-950/60 border border-amber-700 text-xs text-amber-200"
-              >
-                + Regulação
-              </Link>
-            ) : (
               <select
-                value={currentRegulation?.id ?? ''}
-                disabled={Boolean(targetTournament)}
-                onChange={(e) =>
-                  updateTeamMeta(activeTeam.id, { regulationId: e.target.value })
-                }
-                className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500 max-w-[210px]"
+                value={activeTeam.id}
+                onChange={(e) => setActiveTeamId(e.target.value)}
+                className="px-2.5 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs font-semibold text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
               >
-                {userRegulations.map((reg) => (
-                  <option key={reg.id} value={reg.id}>
-                    {reg.name} ({reg.battleFormat.toUpperCase()})
+                {userTeams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
                   </option>
                 ))}
               </select>
+
+              <input
+                type="text"
+                value={activeTeam.name}
+                onChange={(e) => updateTeamMeta(activeTeam.id, { name: e.target.value })}
+                placeholder="Nome da equipe..."
+                className="px-2.5 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8] w-32 sm:w-40"
+              />
+
+              {userRegulations.length === 0 ? (
+                <Link
+                  to="/regulacoes"
+                  className="px-2.5 py-1.5 rounded-sm bg-amber-950/50 border border-amber-700/70 text-xs text-amber-200"
+                >
+                  + Regulação
+                </Link>
+              ) : (
+                <select
+                  value={currentRegulation?.id ?? ''}
+                  disabled={Boolean(targetTournament)}
+                  onChange={(e) =>
+                    updateTeamMeta(activeTeam.id, { regulationId: e.target.value })
+                  }
+                  className="px-2.5 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8] max-w-[210px]"
+                >
+                  {userRegulations.map((reg) => (
+                    <option key={reg.id} value={reg.id}>
+                      {reg.name} ({reg.battleFormat.toUpperCase()})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const baseRegId =
+                    tournamentRegulationInAccount?.id ??
+                    currentRegulation?.id ??
+                    userRegulations[0]?.id;
+                  if (!baseRegId) {
+                    handleQuickStart();
+                    return;
+                  }
+                  createTeam(`Equipe #${userTeams.length + 1}`, baseRegId);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#38C8E8] hover:bg-[#5bd4ef] text-xs font-semibold text-[#080A0E] transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Nova</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => duplicateTeam(activeTeam.id)}
+                title="Duplicar equipe"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-xs font-medium text-[#F0F2F5] transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5 text-[#8793A1]" />
+                <span>Duplicar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsImportPokePasteOpen(true)}
+                title="Importar equipe do Pokémon Showdown / PokéPaste"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-xs font-medium text-[#38C8E8] transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Importar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const paste = exportTeamToPokePaste(activeTeam, { includePrivateStats: true });
+                  if (!paste) return;
+                  await navigator.clipboard.writeText(paste);
+                  setCopiedPasteMode('full');
+                  window.setTimeout(() => setCopiedPasteMode(null), 2200);
+                }}
+                disabled={activeTeam.members.every((m) => m === null)}
+                title="Copiar equipe completa no formato Pokémon Showdown"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-[#F0F2F5] transition-colors"
+              >
+                {copiedPasteMode === 'full' ? (
+                  <>
+                    <ClipboardCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-emerald-300">Copiado!</span>
+                  </>
+                ) : (
+                  <>
+                    <FileText className="w-3.5 h-3.5 text-[#38C8E8]" />
+                    <span>PokéPaste</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const ots = exportTeamToPokePaste(activeTeam, { includePrivateStats: false });
+                  if (!ots) return;
+                  await navigator.clipboard.writeText(ots);
+                  setCopiedPasteMode('ots');
+                  window.setTimeout(() => setCopiedPasteMode(null), 2200);
+                }}
+                disabled={activeTeam.members.every((m) => m === null)}
+                title="Copiar Open Team Sheet (sem EVs, IVs, Nature ou apelidos)"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-[#F0F2F5] transition-colors"
+              >
+                {copiedPasteMode === 'ots' ? (
+                  <>
+                    <ClipboardCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-emerald-300">OTS!</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>OTS</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => deleteTeam(activeTeam.id)}
+                title="Excluir equipe"
+                className="p-1.5 rounded-sm bg-[#1A2029] border border-[#28313C] hover:border-rose-500/60 hover:bg-rose-950/60 text-rose-300 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[#28313C] flex flex-wrap items-center gap-3 text-[11px] font-mono">
+            {currentRegulation && (
+              <span className="text-[#8793A1]">
+                {getVersionLabel(currentRegulation.versionGroup)} •{' '}
+                <strong className="text-[#38C8E8] tabular-nums">{allowedInRegulation.length}</strong> permitidos
+              </span>
+            )}
+            {validationIssues.length > 0 ? (
+              <span
+                title={validationIssues.map((i) => i.message).join(' | ')}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-amber-950/40 border border-amber-700/60 text-amber-200 font-medium"
+              >
+                <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
+                <span className="truncate max-w-[240px]">{validationIssues[0].message}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-emerald-300">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Em conformidade</span>
+              </span>
             )}
           </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                const baseRegId =
-                  tournamentRegulationInAccount?.id ??
-                  currentRegulation?.id ??
-                  userRegulations[0]?.id;
-                if (!baseRegId) {
-                  handleQuickStart();
-                  return;
-                }
-                createTeam(`Equipe #${userTeams.length + 1}`, baseRegId);
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Nova</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => duplicateTeam(activeTeam.id)}
-              title="Duplicar equipe"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              <span>Duplicar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsImportPokePasteOpen(true)}
-              title="Importar equipe do Pokémon Showdown / PokéPaste"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-indigo-300"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Importar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={async () => {
-                const paste = exportTeamToPokePaste(activeTeam, { includePrivateStats: true });
-                if (!paste) return;
-                await navigator.clipboard.writeText(paste);
-                setCopiedPasteMode('full');
-                window.setTimeout(() => setCopiedPasteMode(null), 2200);
-              }}
-              disabled={activeTeam.members.every((m) => m === null)}
-              title="Copiar equipe completa no formato Pokémon Showdown"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-200"
-            >
-              {copiedPasteMode === 'full' ? (
-                <>
-                  <ClipboardCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-300">Copiado!</span>
-                </>
-              ) : (
-                <>
-                  <FileText className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>PokéPaste</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={async () => {
-                const ots = exportTeamToPokePaste(activeTeam, { includePrivateStats: false });
-                if (!ots) return;
-                await navigator.clipboard.writeText(ots);
-                setCopiedPasteMode('ots');
-                window.setTimeout(() => setCopiedPasteMode(null), 2200);
-              }}
-              disabled={activeTeam.members.every((m) => m === null)}
-              title="Copiar Open Team Sheet (sem EVs, IVs, Nature ou apelidos)"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-200"
-            >
-              {copiedPasteMode === 'ots' ? (
-                <>
-                  <ClipboardCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-300">OTS!</span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>OTS</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => deleteTeam(activeTeam.id)}
-              title="Excluir equipe"
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-[11px]">
-          {currentRegulation && (
-            <span className="text-slate-400">
-              {getVersionLabel(currentRegulation.versionGroup)} •{' '}
-              <strong className="text-emerald-300">{allowedInRegulation.length}</strong> permitidos
-            </span>
-          )}
-          {validationIssues.length > 0 ? (
-            <span
-              title={validationIssues.map((i) => i.message).join(' | ')}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/60 border border-amber-700/60 text-amber-200 font-medium"
-            >
-              <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
-              <span className="truncate max-w-[240px]">{validationIssues[0].message}</span>
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 text-emerald-300">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Em conformidade</span>
-            </span>
-          )}
         </div>
       </div>
 
-          <div className="showdown-view-tabs flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setActiveViewTab('builder')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                activeViewTab === 'builder'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Montar Equipe</span>
-            </button>
+      <div className="showdown-view-tabs flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setActiveViewTab('builder')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border text-xs font-mono uppercase tracking-wider transition-colors ${
+            activeViewTab === 'builder'
+              ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E] font-bold'
+              : 'bg-[#11151B] text-[#8793A1] border-[#28313C] hover:border-[#38C8E8]/60 hover:text-[#F0F2F5]'
+          }`}
+        >
+          <Users className="w-3.5 h-3.5" />
+          <span>Montar Equipe</span>
+        </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveViewTab('speed')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                activeViewTab === 'speed'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white'
-              }`}
-            >
-              <Gauge className="w-3.5 h-3.5" />
-              <span>Comparação de Velocidade</span>
-            </button>
+        <button
+          type="button"
+          onClick={() => setActiveViewTab('speed')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border text-xs font-mono uppercase tracking-wider transition-colors ${
+            activeViewTab === 'speed'
+              ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E] font-bold'
+              : 'bg-[#11151B] text-[#8793A1] border-[#28313C] hover:border-[#38C8E8]/60 hover:text-[#F0F2F5]'
+          }`}
+        >
+          <Gauge className="w-3.5 h-3.5" />
+          <span>Comparação de Velocidade</span>
+        </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveViewTab('synergy')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                activeViewTab === 'synergy'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Cobertura & Sinergias</span>
-            </button>
+        <button
+          type="button"
+          onClick={() => setActiveViewTab('synergy')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border text-xs font-mono uppercase tracking-wider transition-colors ${
+            activeViewTab === 'synergy'
+              ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E] font-bold'
+              : 'bg-[#11151B] text-[#8793A1] border-[#28313C] hover:border-[#38C8E8]/60 hover:text-[#F0F2F5]'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Cobertura & Sinergias</span>
+        </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveViewTab('damage')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                activeViewTab === 'damage'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white'
-              }`}
-            >
-              <Calculator className="w-3.5 h-3.5" />
-              <span>Calculadora de Dano</span>
-            </button>
-          </div>
+        <button
+          type="button"
+          onClick={() => setActiveViewTab('damage')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border text-xs font-mono uppercase tracking-wider transition-colors ${
+            activeViewTab === 'damage'
+              ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E] font-bold'
+              : 'bg-[#11151B] text-[#8793A1] border-[#28313C] hover:border-[#38C8E8]/60 hover:text-[#F0F2F5]'
+          }`}
+        >
+          <Calculator className="w-3.5 h-3.5" />
+          <span>Calculadora de Dano</span>
+        </button>
+      </div>
 
       {activeViewTab === 'speed' ? (
         <div className="flex-1 min-h-0 overflow-y-auto pr-1">
@@ -1060,11 +1073,15 @@ export const TeamBuilderPage: React.FC = () => {
                   />
                 </div>
               ) : (
-                <div className="rounded-2xl bg-slate-900 border border-indigo-500/40 p-8 text-center space-y-3 lg:h-full lg:flex lg:flex-col lg:justify-center">
-                  <p className="text-base font-semibold text-white">
+                <div className="relative rounded-sm bg-[#11151B] border border-[#28313C] p-8 text-center space-y-3 lg:h-full lg:flex lg:flex-col lg:justify-center">
+                  <GlsCornerTicks />
+                  <p className="text-xs font-mono tracking-[0.2em] uppercase text-[#38C8E8]">
+                    SLOT 0{selectedSlot + 1} / LIVRE
+                  </p>
+                  <p className="text-base font-display font-semibold text-[#F0F2F5]">
                     Aba #{selectedSlot + 1} está vazia
                   </p>
-                  <p className="text-sm text-slate-400">
+                  <p className="text-sm text-[#8793A1]">
                     Escolha um Pokémon permitido na lista abaixo para adicioná-lo diretamente nesta aba.
                   </p>
                 </div>
@@ -1073,16 +1090,16 @@ export const TeamBuilderPage: React.FC = () => {
           </div>
       <div
         ref={catalogSectionRef}
-        className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5 min-h-[calc(100vh-5.5rem)]"
+        className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-5 min-h-[calc(100vh-5.5rem)]"
       >
-        <div className="-mx-5 px-5 pt-5 pb-4 rounded-t-2xl bg-slate-900 space-y-4 shadow-lg">
+        <div className="-mx-5 px-5 pt-4 pb-4 bg-[#11151B] border-b border-[#28313C] space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h3 className="text-lg font-bold text-white">
+              <h3 className="text-lg font-display font-bold text-[#F0F2F5]">
                 Pokémon Permitidos na Regulação
               </h3>
-              <p className="text-sm text-slate-400">
-                Barra única com tags para <strong>nome, nº, tipos, habilidades, golpes e velocidade</strong>.
+              <p className="text-sm text-[#8793A1]">
+                Barra única com tags para <strong className="text-[#F0F2F5]">nome, nº, tipos, habilidades, golpes e velocidade</strong>.
               </p>
             </div>
 
@@ -1090,9 +1107,9 @@ export const TeamBuilderPage: React.FC = () => {
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 self-start"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-xs font-medium text-[#F0F2F5] self-start transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5 text-[#38C8E8]" />
                 <span>Limpar Filtros</span>
               </button>
             )}
@@ -1118,7 +1135,7 @@ export const TeamBuilderPage: React.FC = () => {
                 onChange={setSortBy}
                 defaultLabel="Pokédex (#)"
                 includeBst
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
               />
             }
             placeholder="Buscar tudo aqui: nome, nº, tipo (fogo), golpe (trick room), habilidade ou vel<=55..."
@@ -1146,11 +1163,11 @@ export const TeamBuilderPage: React.FC = () => {
             }
           />
         ) : filteredAllowedPokemon.length === 0 ? (
-          <div className="py-10 text-center border border-dashed border-slate-800 rounded-xl space-y-2">
-            <p className="text-sm font-medium text-slate-300">
+          <div className="py-10 text-center border border-dashed border-[#28313C] rounded-sm space-y-2">
+            <p className="text-sm font-medium text-[#F0F2F5]">
               Nenhum Pokémon permitido encontrado com esses filtros.
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#8793A1]">
               Tente remover algum golpe, ajustar a faixa de velocidade ou liberar mais espécies na aba Regulações.
             </p>
           </div>
@@ -1160,7 +1177,7 @@ export const TeamBuilderPage: React.FC = () => {
             aria-label="Lista de Pokémon permitidos"
             className="showdown-catalog-results"
           >
-            <div className="flex flex-wrap justify-center gap-4">
+            <div className="flex flex-wrap justify-center gap-4 py-2 px-1">
               {displayedPokemon.map((pokemon) => {
                 const alreadyInTeam = activeTeam.members.some(
                   (m) => m?.pokemonId === pokemon.id
@@ -1224,7 +1241,7 @@ export const TeamBuilderPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((prev) => prev + 18)}
-                  className="px-5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition-colors"
+                  className="px-5 py-2.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-xs font-semibold text-[#F0F2F5] transition-colors"
                 >
                   Carregar mais Pokémon permitidos
                 </button>

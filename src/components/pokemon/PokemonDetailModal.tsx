@@ -21,6 +21,7 @@ import {
 } from '../../domain/constants/versionGroups';
 import { getPokemonTypeLabel, POKEMON_TYPES } from '../../domain/constants/types';
 import { MoveDetail } from '../../domain/models/pokemon';
+import { GlsCornerTicks, GlsGeoLoader } from '../gls';
 
 interface PokemonDetailModalProps {
   pokemonId: number | null;
@@ -198,58 +199,64 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-6xl h-[92vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden"
+        className="relative w-full max-w-6xl h-[92vh] rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-800 shrink-0">
+        <GlsCornerTicks active />
+        <div className="h-[2px] w-full gls-rainbow-line opacity-80 shrink-0" />
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#28313C] shrink-0">
           <div>
-            <span className="text-xs font-mono text-indigo-400">
-              #{String(pokemonId).padStart(4, '0')}
+            <span className="text-xs font-mono text-[#38C8E8] tracking-wider">
+              DEX // #{String(pokemonId).padStart(4, '0')}
             </span>
-            <h3 className="text-xl font-bold capitalize text-white">
+            <h3 className="font-display text-xl font-bold capitalize text-[#F0F2F5]">
               {selectedDetail?.name.replace(/-/g, ' ') ?? 'Carregando...'}
             </h3>
           </div>
           <button
             onClick={onClose}
             aria-label="Fechar detalhes do Pokémon"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {isDetailError ? (
-          <div className="m-5 flex flex-col items-center gap-3 rounded-xl border border-rose-800 bg-rose-950/50 p-6 text-sm text-rose-200">
+          <div className="m-5 flex flex-col items-center gap-3 rounded-sm border border-rose-800 bg-rose-950/50 p-6 text-sm text-rose-200">
             <span>Não foi possível carregar os dados deste Pokémon.</span>
             <button
               type="button"
               onClick={() => void refetchDetail()}
-              className="rounded-lg bg-rose-800/70 px-3 py-1.5 text-xs font-semibold hover:bg-rose-700/70"
+              className="rounded-sm bg-rose-800/70 px-3 py-1.5 text-xs font-mono font-semibold hover:bg-rose-700/70"
             >
               Tentar novamente
             </button>
           </div>
         ) : isLoadingDetail || !selectedDetail ? (
-          <div className="h-72 flex items-center justify-center text-sm text-slate-400">
-            Buscando Pokémon, estatísticas e golpes...
+          <div className="h-72 flex items-center justify-center gap-3 text-sm text-[#8793A1]">
+            <GlsGeoLoader className="w-5 h-5" />
+            <span>Buscando Pokémon, estatísticas e golpes...</span>
           </div>
         ) : (
           <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:overflow-hidden lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.7fr)]">
-            <div className="overflow-y-auto border-b border-slate-800 p-5 space-y-5 lg:border-b-0 lg:border-r">
+            <div className="overflow-y-auto border-b border-[#28313C] p-5 space-y-5 lg:border-b-0 lg:border-r">
               <div className="flex flex-col items-center gap-4 sm:flex-row lg:flex-col">
-                <img
-                  src={selectedDetail.artworkUrl}
-                  alt={selectedDetail.name}
-                  className="w-40 h-40 object-contain bg-slate-950/60 rounded-xl p-2 border border-slate-800"
-                />
+                <div className="relative w-40 h-40 bg-[#080A0E] rounded-sm p-2 border border-[#28313C] flex items-center justify-center">
+                  <GlsCornerTicks />
+                  <img
+                    src={selectedDetail.artworkUrl}
+                    alt={selectedDetail.name}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
                 <div className="space-y-3 flex-1 w-full">
                   <div>
-                    <p className="text-xs text-slate-400 mb-1">Tipos</p>
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-[#8793A1] mb-1.5">Tipos</p>
                     <div className="flex flex-wrap gap-2">
                       {selectedDetail.types.map((type) => (
                         <TypeBadge key={type} type={type} />
@@ -258,8 +265,8 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                   </div>
 
                   <div>
-                    <p className="text-xs text-slate-400 mb-1">
-                      Habilidades — selecione para ver a descrição
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-[#8793A1] mb-1.5">
+                      Habilidades — ver descrição
                     </p>
                     <div className="flex flex-col gap-1.5">
                       {selectedDetail.abilities.map((ability) => {
@@ -274,13 +281,13 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                                 current === ability.name ? null : ability.name
                               )
                             }
-                            className={`w-full text-left text-xs px-2.5 py-2 rounded-md capitalize border flex items-center justify-between gap-2 transition-colors ${
+                            className={`w-full text-left text-xs px-2.5 py-2 rounded-sm capitalize border flex items-center justify-between gap-2 transition-colors ${
                               ability.isHidden
-                                ? 'bg-amber-950/50 border-amber-700/60 text-amber-300'
+                                ? 'bg-amber-950/40 border-amber-700/60 text-amber-300'
                                 : isSelected
-                                  ? 'bg-indigo-950/60 border-indigo-600 text-indigo-100'
-                                  : 'bg-slate-800 border-slate-700 text-slate-200 hover:border-slate-500'
-                            } ${isSelected ? 'ring-1 ring-indigo-500/60' : ''}`}
+                                  ? 'bg-[#1A2029] border-[#38C8E8] text-[#F0F2F5]'
+                                  : 'bg-[#080A0E] border-[#28313C] text-[#F0F2F5] hover:border-[#38C8E8]/50'
+                            }`}
                           >
                             <span>
                               {ability.name.replace(/-/g, ' ')}
@@ -298,9 +305,9 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                   </div>
 
                   {selectedAbility && (
-                    <div className="rounded-lg border border-indigo-800/60 bg-indigo-950/30 p-3 text-xs leading-relaxed text-slate-300">
+                    <div className="rounded-sm border border-[#38C8E8]/40 bg-[#080A0E] p-3 text-xs leading-relaxed text-[#F0F2F5]">
                       {isLoadingAbility ? (
-                        <span className="text-slate-400">Carregando descrição...</span>
+                        <span className="text-[#8793A1]">Carregando descrição...</span>
                       ) : isAbilityError ? (
                         <div className="space-y-2 text-rose-200">
                           <p>Não foi possível carregar esta habilidade.</p>
@@ -320,13 +327,15 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-2 pt-3 border-t border-slate-800">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Atributos Base (Total:{' '}
-                  {Object.values(selectedDetail.baseStats).reduce(
-                    (total, value) => total + value,
-                    0
-                  )}
+              <div className="space-y-2 pt-3 border-t border-[#28313C]">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#8793A1]">
+                  Atributos Base (BST:{' '}
+                  <span className="text-[#38C8E8]">
+                    {Object.values(selectedDetail.baseStats).reduce(
+                      (total, value) => total + value,
+                      0
+                    )}
+                  </span>
                   )
                 </p>
                 <StatBar label={STAT_SHORT_LABELS.hp} value={selectedDetail.baseStats.hp} />
@@ -354,25 +363,25 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
             </div>
 
             <div className="min-h-0 flex flex-col lg:overflow-y-auto">
-              <div className="p-4 bg-slate-950/60 border-b border-slate-800 space-y-3 shrink-0">
+              <div className="p-4 bg-[#080A0E]/80 border-b border-[#28313C] space-y-3 shrink-0">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-2">
-                    <Swords className="w-4 h-4 text-indigo-400" />
+                    <Swords className="w-4 h-4 text-[#38C8E8]" />
                     <div>
-                      <h4 className="text-sm font-bold text-white">Golpes aprendidos</h4>
-                      <p className="text-[11px] text-slate-400">
+                      <h4 className="font-display text-sm font-bold text-[#F0F2F5]">Golpes aprendidos</h4>
+                      <p className="font-mono text-[11px] text-[#8793A1]">
                         {resolvedMoves.names.length} golpes encontrados
                       </p>
                     </div>
                   </div>
-                  <label className="text-[11px] text-slate-400 sm:max-w-xs">
-                    <span className="block mb-1 font-semibold uppercase tracking-wider">
+                  <label className="text-[11px] text-[#8793A1] sm:max-w-xs">
+                    <span className="block mb-1 font-mono font-semibold uppercase tracking-wider">
                       Jogo de referência
                     </span>
                     <select
                       value={versionGroup}
                       onChange={(event) => setVersionGroup(event.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-sm border border-[#28313C] bg-[#11151B] px-3 py-2 text-xs text-[#F0F2F5] focus:border-[#38C8E8] focus:outline-none"
                     >
                       <option value="">Todas as gerações</option>
                       {GAME_VERSION_OPTIONS.map((option) => (
@@ -387,7 +396,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                 {versionGroup === NATIONAL_DEX_VERSION_GROUP &&
                   resolvedMoves.effectiveVersionGroup !==
                     NATIONAL_DEX_VERSION_GROUP && (
-                    <p className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-200">
+                    <p className="rounded-sm border border-emerald-700/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-200">
                       Lista mais recente disponível em{' '}
                       <strong>
                         {getVersionLabel(resolvedMoves.effectiveVersionGroup)}
@@ -399,7 +408,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                 {versionGroup === CHAMPIONS_VERSION_GROUP &&
                   resolvedMoves.effectiveVersionGroup ===
                     CHAMPIONS_FALLBACK_VERSION_GROUP && (
-                    <p className="rounded-lg border border-indigo-800/60 bg-indigo-950/40 px-3 py-2 text-xs text-indigo-200">
+                    <p className="rounded-sm border border-[#38C8E8]/40 bg-[#1A2029] px-3 py-2 text-xs text-[#F0F2F5]">
                       Sem lista própria de Pokémon Champions na PokéAPI; exibindo a
                       lista de Scarlet & Violet.
                     </p>
@@ -407,21 +416,21 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
                   <div className="relative xl:col-span-1">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-3.5 h-3.5 text-[#8793A1] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={searchTerm}
                       onChange={(event) => setSearchTerm(event.target.value)}
                       placeholder="Pesquisar golpe..."
-                      className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pl-8 pr-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-sm border border-[#28313C] bg-[#11151B] py-2 pl-8 pr-2.5 text-xs text-[#F0F2F5] placeholder:text-[#8793A1]/70 focus:border-[#38C8E8] focus:outline-none"
                     />
                   </div>
                   <div className="relative">
-                    <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Filter className="w-3.5 h-3.5 text-[#8793A1] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <select
                       value={typeFilter}
                       onChange={(event) => setTypeFilter(event.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pl-8 pr-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-sm border border-[#28313C] bg-[#11151B] py-2 pl-8 pr-2 text-xs text-[#F0F2F5] focus:border-[#38C8E8] focus:outline-none"
                     >
                       <option value="">Todos os tipos</option>
                       {POKEMON_TYPES.map((type) => (
@@ -436,7 +445,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                     onChange={(event) =>
                       setCategoryFilter(event.target.value as typeof categoryFilter)
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-sm border border-[#28313C] bg-[#11151B] px-3 py-2 text-xs text-[#F0F2F5] focus:border-[#38C8E8] focus:outline-none"
                   >
                     <option value="">Todas categorias</option>
                     <option value="physical">Físico</option>
@@ -451,7 +460,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                     value={minPower}
                     onChange={(event) => setMinPower(event.target.value)}
                     placeholder="Poder mínimo"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-sm border border-[#28313C] bg-[#11151B] px-3 py-2 text-xs text-[#F0F2F5] placeholder:text-[#8793A1]/70 focus:border-[#38C8E8] focus:outline-none"
                   />
                   <input
                     type="number"
@@ -461,7 +470,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                     value={minAccuracy}
                     onChange={(event) => setMinAccuracy(event.target.value)}
                     placeholder="Precisão mínima"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-sm border border-[#28313C] bg-[#11151B] px-3 py-2 text-xs text-[#F0F2F5] placeholder:text-[#8793A1]/70 focus:border-[#38C8E8] focus:outline-none"
                   />
                 </div>
               </div>
@@ -473,47 +482,50 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void refetchMoves()}
-                      className="rounded-lg border border-rose-700 bg-rose-950/60 px-3 py-1.5 text-xs hover:bg-rose-900/60"
+                      className="rounded-sm border border-rose-700 bg-rose-950/60 px-3 py-1.5 text-xs font-mono hover:bg-rose-900/60"
                     >
                       Tentar novamente
                     </button>
                   </div>
                 ) : isLoadingMoves ? (
-                  <div className="py-16 text-center text-sm text-slate-400">
-                    Carregando golpes de{' '}
-                    {resolvedMoves.effectiveVersionGroup
-                      ? getVersionLabel(resolvedMoves.effectiveVersionGroup)
-                      : 'todas as gerações'}
-                    ...
+                  <div className="py-16 flex items-center justify-center gap-2.5 text-sm text-[#8793A1]">
+                    <GlsGeoLoader className="w-4 h-4" />
+                    <span>
+                      Carregando golpes de{' '}
+                      {resolvedMoves.effectiveVersionGroup
+                        ? getVersionLabel(resolvedMoves.effectiveVersionGroup)
+                        : 'todas as gerações'}
+                      ...
+                    </span>
                   </div>
                 ) : resolvedMoves.names.length === 0 ? (
-                  <div className="py-14 text-center text-sm text-slate-400">
+                  <div className="py-14 text-center text-sm text-[#8793A1]">
                     Nenhum golpe registrado para este Pokémon em{' '}
                     <strong>{getVersionLabel(versionGroup)}</strong>.
                   </div>
                 ) : filteredMoves.length === 0 ? (
-                  <div className="py-14 text-center text-sm text-slate-400">
+                  <div className="py-14 text-center text-sm text-[#8793A1]">
                     Nenhum golpe encontrado com esses filtros.
                   </div>
                 ) : (
                   filteredMoves.map((move) => (
                     <article
                       key={move.name}
-                      className="w-full p-3 rounded-xl border border-slate-800 bg-slate-950/80 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                      className="w-full p-3 rounded-sm border border-[#28313C] bg-[#080A0E]/80 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="space-y-1 flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-sm text-white capitalize">
+                          <span className="font-display font-bold text-sm text-[#F0F2F5] capitalize">
                             {move.name.replace(/-/g, ' ')}
                           </span>
                           <TypeBadge type={move.type} size="sm" />
                           <span
-                            className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded border ${
+                            className={`font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded-sm border ${
                               move.damageClass === 'physical'
-                                ? 'bg-orange-950/60 text-orange-300 border-orange-700/60'
+                                ? 'bg-orange-950/50 text-orange-300 border-orange-700/60'
                                 : move.damageClass === 'special'
-                                  ? 'bg-sky-950/60 text-sky-300 border-sky-700/60'
-                                  : 'bg-slate-800 text-slate-300 border-slate-700'
+                                  ? 'bg-[#38C8E8]/10 text-[#38C8E8] border-[#38C8E8]/40'
+                                  : 'bg-[#1A2029] text-[#8793A1] border-[#28313C]'
                             }`}
                           >
                             {move.damageClass === 'physical'
@@ -523,33 +535,33 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                                 : 'Estado'}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-400 leading-relaxed">
+                        <p className="text-xs text-[#8793A1] leading-relaxed">
                           {move.description}
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-3 shrink-0 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-mono sm:min-w-56">
+                      <div className="grid grid-cols-4 gap-3 shrink-0 rounded-sm border border-[#28313C] bg-[#11151B] px-3 py-2 text-xs font-mono tabular-nums sm:min-w-56">
                         <div>
-                          <span className="text-slate-500 block text-[9px]">PODER</span>
-                          <span className="font-bold text-slate-100">
+                          <span className="text-[#8793A1] block text-[9px]">PODER</span>
+                          <span className="font-bold text-[#F0F2F5]">
                             {move.power ?? '—'}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-500 block text-[9px]">PREC.</span>
-                          <span className="font-bold text-slate-100">
+                          <span className="text-[#8793A1] block text-[9px]">PREC.</span>
+                          <span className="font-bold text-[#F0F2F5]">
                             {move.accuracy !== null ? `${move.accuracy}%` : '—'}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-500 block text-[9px]">PP</span>
-                          <span className="font-bold text-slate-100">
+                          <span className="text-[#8793A1] block text-[9px]">PP</span>
+                          <span className="font-bold text-[#F0F2F5]">
                             {move.pp ?? '—'}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-500 block text-[9px]">PRIOR.</span>
-                          <span className="font-bold text-slate-100">
+                          <span className="text-[#8793A1] block text-[9px]">PRIOR.</span>
+                          <span className="font-bold text-[#F0F2F5]">
                             {move.priority > 0 ? '+' : ''}
                             {move.priority}
                           </span>

@@ -229,30 +229,36 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#080A0E]/85 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl h-[92vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden flex flex-col"
+        className="relative w-full max-w-2xl h-[92vh] rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
+        <div className="h-[2px] w-full gls-rainbow-line opacity-85 shrink-0" />
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#28313C] shrink-0">
           <div className="flex items-center gap-2.5">
-            <Trophy className="w-5 h-5 text-indigo-400" />
-            <h3 className="text-lg font-bold text-white">Novo Campeonato</h3>
+            <Trophy className="w-5 h-5 text-[#38C8E8]" />
+            <div>
+              <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#38C8E8]">
+                SYS / TOURNAMENT_CREATE
+              </span>
+              <h3 className="font-display text-lg font-bold text-[#F0F2F5]">Novo Campeonato</h3>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="min-h-0 flex-1 p-6 space-y-5 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 p-6 space-y-5 overflow-y-auto custom-scrollbar">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200">
+            <div className="p-3 rounded-sm bg-rose-950/70 border border-rose-800 text-xs text-rose-200">
               {error}
             </div>
           )}
@@ -260,7 +266,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
           {/* Slot do Logo do Campeonato + Nome e Descrição */}
           <div className="flex flex-col sm:flex-row gap-4 items-start">
             <div className="space-y-1.5 shrink-0">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
                 Logo do Campeonato
               </label>
               <input
@@ -272,7 +278,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
               />
 
               {logoUrl ? (
-                <div className="relative w-28 h-28 rounded-2xl bg-slate-950 border border-indigo-500/60 overflow-hidden group">
+                <div className="relative w-28 h-28 rounded-sm bg-[#080A0E] border border-[#38C8E8]/60 overflow-hidden group">
                   <img
                     src={logoUrl}
                     alt="Logo do campeonato"
@@ -283,7 +289,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       title="Trocar imagem"
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-white"
+                      className="p-1.5 rounded-sm bg-[#1A2029] hover:bg-[#38C8E8] text-white hover:text-[#080A0E]"
                     >
                       <ImagePlus className="w-4 h-4" />
                     </button>
@@ -291,7 +297,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                       type="button"
                       onClick={() => setLogoUrl(null)}
                       title="Remover logo"
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-white"
+                      className="p-1.5 rounded-sm bg-[#1A2029] hover:bg-rose-600 text-white"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -301,7 +307,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-28 h-28 rounded-2xl border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/70 hover:bg-slate-950 flex flex-col items-center justify-center gap-1.5 text-slate-400 hover:text-indigo-300 transition-colors p-2 text-center"
+                  className="w-28 h-28 rounded-sm border border-dashed border-[#28313C] hover:border-[#38C8E8] bg-[#080A0E] flex flex-col items-center justify-center gap-1.5 text-[#8793A1] hover:text-[#38C8E8] transition-colors p-2 text-center"
                 >
                   <ImagePlus className="w-6 h-6" />
                   <span className="text-[11px] font-semibold leading-tight">
@@ -313,7 +319,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
 
             <div className="flex-1 w-full space-y-3">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1] mb-1.5">
                   Nome do Campeonato *
                 </label>
                 <input
@@ -321,12 +327,12 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ex.: Copa Liga Paldea — Temporada 1"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:outline-none focus:border-[#38C8E8]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1] mb-1.5">
                   Descrição / Regras Gerais (Opcional)
                 </label>
                 <textarea
@@ -334,14 +340,14 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Informe horários, canal de comunicação ou observações para os treinadores..."
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:outline-none focus:border-[#38C8E8]"
                 />
               </div>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1] mb-1.5">
               Estilo do Campeonato
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -355,45 +361,45 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                   type="button"
                   onClick={() => setFormat(value)}
                   aria-pressed={format === value}
-                  className={`rounded-xl border p-3 text-left transition-colors ${
+                  className={`rounded-sm border p-3 text-left transition-colors ${
                     format === value
-                      ? 'border-indigo-500 bg-indigo-600/15 text-indigo-100'
-                      : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
+                      ? 'border-[#38C8E8] bg-[#38C8E8]/10 text-[#F0F2F5]'
+                      : 'border-[#28313C] bg-[#080A0E] text-[#8793A1] hover:border-[#38C8E8]/40'
                   }`}
                 >
-                  <span className="block text-xs font-bold">{title}</span>
-                  <span className="mt-1 block text-[11px] text-slate-400">{description}</span>
+                  <span className="block text-xs font-bold text-[#F0F2F5]">{title}</span>
+                  <span className="mt-1 block text-[11px] text-[#8793A1]">{description}</span>
                 </button>
               ))}
             </div>
           </div>
 
           {format === 'pokemon_auction' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-amber-700/40 bg-amber-950/15 p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-sm border border-amber-700/40 bg-amber-950/15 p-4">
               <label className="space-y-1.5">
-                <span className="block text-xs font-semibold text-slate-300">Saldo por participante</span>
+                <span className="block text-xs font-semibold text-[#F0F2F5]">Saldo por participante</span>
                 <input
                   type="number"
                   min={POKEMON_AUCTION_ROSTER_SIZE}
                   step={1}
                   value={initialBudget}
                   onChange={(event) => setInitialBudget(Number(event.target.value))}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-sm border border-[#28313C] bg-[#080A0E] px-3 py-2 text-sm font-mono tabular-nums text-[#F0F2F5]"
                 />
               </label>
               <label className="space-y-1.5">
-                <span className="block text-xs font-semibold text-slate-300">Incremento mínimo</span>
+                <span className="block text-xs font-semibold text-[#F0F2F5]">Incremento mínimo</span>
                 <input
                   type="number"
                   min={1}
                   step={1}
                   value={minBidIncrement}
                   onChange={(event) => setMinBidIncrement(Number(event.target.value))}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-sm border border-[#28313C] bg-[#080A0E] px-3 py-2 text-sm font-mono tabular-nums text-[#F0F2F5]"
                 />
               </label>
               <label className="space-y-1.5">
-                <span className="block text-xs font-semibold text-slate-300">Duração (segundos)</span>
+                <span className="block text-xs font-semibold text-[#F0F2F5]">Duração (segundos)</span>
                 <input
                   type="number"
                   min={10}
@@ -401,10 +407,10 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                   step={1}
                   value={auctionDurationSeconds}
                   onChange={(event) => setAuctionDurationSeconds(Number(event.target.value))}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-sm border border-[#28313C] bg-[#080A0E] px-3 py-2 text-sm font-mono tabular-nums text-[#F0F2F5]"
                 />
               </label>
-              <p className="sm:col-span-3 text-[11px] text-slate-400">
+              <p className="sm:col-span-3 text-[11px] text-[#8793A1]">
                 Cada indicação começa com o lance do participante que a propôs. Cada treinador
                 recebe {initialBudget} créditos e precisa completar um elenco de 10 Pokémon.
               </p>
@@ -413,16 +419,16 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
 
           {/* Regulação Vinculada */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1] mb-1.5">
               Regulação Vinculada (Obrigatória) *
             </label>
             {effectiveRegulations.length === 0 ? (
-              <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-700/70 text-xs text-amber-200 space-y-2">
+              <div className="p-3.5 rounded-sm bg-amber-950/40 border border-amber-700/70 text-xs text-amber-200 space-y-2">
                 <p>Você ainda não possui regulações cadastradas para vincular ao campeonato.</p>
                 <Link
                   to="/regulacoes"
                   onClick={onClose}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 font-semibold text-white"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-amber-600 hover:bg-amber-500 font-semibold text-white"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>Criar Regulação Primeiro</span>
@@ -433,7 +439,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                 <select
                   value={regulationId}
                   onChange={(e) => setRegulationId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                 >
                   {effectiveRegulations.map((reg) => (
                     <option key={reg.id} value={reg.id}>
@@ -441,8 +447,8 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1.5 text-[11px] text-slate-400 flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <p className="mt-1.5 text-[11px] text-[#8793A1] flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-[#38C8E8] shrink-0" />
                   <span>
                     Uma cópia congelada (snapshot) desta regulação será salva no torneio para validar automaticamente todas as equipes inscritas.
                   </span>
@@ -452,9 +458,9 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
           </div>
 
           {/* Quantidade de Pessoas no Campeonato -> Gera Chaveamento & Rodadas Automaticamente */}
-          <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-4 space-y-3">
+          <div className="rounded-sm bg-[#080A0E] border border-[#28313C] p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-300">
+              <label className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#38C8E8]">
                 <Users className="w-4 h-4" />
                 <span>Quantidade de Pessoas no Campeonato *</span>
               </label>
@@ -465,10 +471,10 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                     key={preset}
                     type="button"
                     onClick={() => handleParticipantsCountChange(preset)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                    className={`px-2.5 py-1 rounded-sm font-mono text-xs font-bold transition-colors ${
                       maxParticipants === preset
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                        ? 'bg-[#38C8E8] text-[#080A0E]'
+                        : 'bg-[#11151B] text-[#8793A1] hover:text-[#F0F2F5] border border-[#28313C]'
                     }`}
                   >
                     {preset} jog.
@@ -479,7 +485,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
               <div>
-                <span className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                <span className="block font-mono text-[10px] font-semibold uppercase text-[#8793A1] mb-1">
                   Número de Vagas (2–128)
                 </span>
                 <input
@@ -488,18 +494,18 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                   max={128}
                   value={maxParticipants}
                   onChange={(e) => handleParticipantsCountChange(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-sm font-mono font-bold tabular-nums text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                 />
               </div>
 
               <div>
-                <span className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                <span className="block font-mono text-[10px] font-semibold uppercase text-[#8793A1] mb-1">
                   Eliminatórias Finais (automático)
                 </span>
                 <select
                   value={topCutSize}
                   onChange={(e) => setTopCutSize(Number(e.target.value) as TopCutSize)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-amber-300 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-xs font-bold text-amber-300 focus:outline-none focus:border-[#38C8E8]"
                 >
                   {availableTopCuts.map((size) => (
                     <option key={size} value={size}>
@@ -510,7 +516,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
               </div>
 
               <div>
-                <span className="block text-[10px] font-semibold uppercase text-slate-400 mb-1">
+                <span className="block font-mono text-[10px] font-semibold uppercase text-[#8793A1] mb-1">
                   Rodadas Suíças (automático)
                 </span>
                 <input
@@ -521,16 +527,16 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                   onChange={(e) =>
                     setTotalSwissRounds(Math.max(1, Math.min(10, Number(e.target.value) || 1)))
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-sm font-mono font-bold tabular-nums text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                 />
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
-              <GitBranch className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <p className="text-[11px] text-[#8793A1] flex items-center gap-1.5">
+              <GitBranch className="w-3.5 h-3.5 text-[#38C8E8] shrink-0" />
               <span>
-                Para <strong>{maxParticipants} participantes</strong>: estrutura gerada com{' '}
-                <strong className="text-slate-200">{totalSwissRounds} rodada(s) suíça(s)</strong> + eliminatórias finais{' '}
+                Para <strong className="text-[#F0F2F5]">{maxParticipants} participantes</strong>: estrutura gerada com{' '}
+                <strong className="text-[#F0F2F5]">{totalSwissRounds} rodada(s) suíça(s)</strong> + eliminatórias finais{' '}
                 <strong className="text-amber-300">
                   {topCutSize === 2 ? 'Final direta (2 participantes)' : `${topCutSize} participantes`}
                 </strong>
@@ -541,7 +547,7 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
 
           {/* Formato da Série */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1] mb-1.5">
               Formato da Série
             </label>
             <div className="grid grid-cols-2 gap-2.5">
@@ -550,10 +556,10 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
                   key={fmt}
                   type="button"
                   onClick={() => setSeriesFormat(fmt)}
-                  className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+                  className={`py-2.5 px-3 rounded-sm border text-xs font-mono font-bold transition-colors ${
                     seriesFormat === fmt
-                      ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                      ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#38C8E8]'
+                      : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-[#38C8E8]/40'
                   }`}
                 >
                   {fmt === 'MD1' ? 'MD1 (Jogo Único)' : 'MD3 (Melhor de 3)'}
@@ -563,24 +569,24 @@ export const CreateTournamentModal: React.FC<CreateTournamentModalProps> = ({
           </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200 flex items-center gap-2">
+            <div className="p-3 rounded-sm bg-rose-950/70 border border-rose-800 text-xs text-rose-200 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-[#28313C] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+              className="px-4 py-2 rounded-sm bg-[#1A2029] hover:bg-[#28313C] border border-[#28313C] text-xs font-semibold text-[#F0F2F5]"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={effectiveRegulations.length === 0}
-              className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20"
+              className="px-5 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5CD4EE] disabled:opacity-50 text-xs font-mono font-bold uppercase tracking-wider text-[#080A0E]"
             >
               Criar Campeonato e Gerar Convite
             </button>

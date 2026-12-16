@@ -133,7 +133,7 @@ export const NatureSelect: React.FC<NatureSelectProps> = ({ value, onChange, cla
         aria-label="Abrir lista de naturezas"
         aria-expanded={open}
         tabIndex={-1}
-        className="absolute inset-y-0 right-0 flex items-center px-2 text-slate-400 hover:text-white"
+        className="absolute inset-y-0 right-0 flex items-center px-2 text-[#8793A1] hover:text-[#F0F2F5]"
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
           if (open) setOpen(false);
@@ -150,17 +150,21 @@ export const NatureSelect: React.FC<NatureSelectProps> = ({ value, onChange, cla
           role="listbox"
           aria-label="Lista de naturezas"
           style={position}
-          className="z-[9999] overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 py-1 shadow-xl"
+          className="z-[9999] overflow-y-auto rounded-sm border border-[#28313C] bg-[#11151B] py-1 shadow-xl"
         >
           {filtered.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-slate-400">Nenhuma natureza encontrada</div>
+            <div className="px-3 py-2 text-xs text-[#8793A1]">Nenhuma natureza encontrada</div>
           ) : filtered.map((nature, index) => (
             <div
               key={nature.name}
               id={`${listId}-${nature.name}`}
               role="option"
               aria-selected={nature.name === value}
-              className={`cursor-pointer px-3 py-1.5 text-xs text-white ${index === activeIndex ? 'bg-indigo-700' : 'hover:bg-slate-700'}`}
+              className={`cursor-pointer px-3 py-1.5 text-xs ${
+                index === activeIndex
+                  ? 'bg-[#38C8E8]/20 text-[#38C8E8] font-semibold'
+                  : 'text-[#F0F2F5] hover:bg-[#1A2029]'
+              }`}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => selectNature(nature.name)}
             >

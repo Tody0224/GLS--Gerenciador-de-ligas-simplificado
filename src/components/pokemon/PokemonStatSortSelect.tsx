@@ -24,7 +24,7 @@ export const PokemonStatSortSelect: React.FC<PokemonStatSortSelectProps> = ({
   onChange,
   defaultLabel = 'Ordem original',
   includeBst = false,
-  className = 'w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500',
+  className = 'w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs font-mono text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]',
 }) => (
   <select
     aria-label="Ordenar por atributo base"

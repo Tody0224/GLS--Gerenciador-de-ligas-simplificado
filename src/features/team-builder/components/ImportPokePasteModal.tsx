@@ -171,20 +171,21 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={handleResetAndClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-pokepaste-title"
     >
       <div
-        className="w-full max-w-2xl h-[90vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
+        className="relative w-full max-w-2xl h-[90vh] flex flex-col rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
+        <div className="gls-rainbow-line w-full shrink-0" />
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#28313C] shrink-0">
           <div className="flex items-center gap-2.5">
-            <FileText className="w-5 h-5 text-indigo-400" />
-            <h3 id="import-pokepaste-title" className="text-lg font-bold text-white">
+            <FileText className="w-5 h-5 text-[#38C8E8]" />
+            <h3 id="import-pokepaste-title" className="text-lg font-display font-bold text-[#F0F2F5]">
               Importar PokéPaste (Pokémon Showdown)
             </h3>
           </div>
@@ -192,7 +193,7 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
             type="button"
             onClick={handleResetAndClose}
             aria-label="Fechar modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -202,7 +203,7 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="pokepaste-textarea"
-              className="text-xs font-medium text-slate-300"
+              className="text-xs font-medium text-[#F0F2F5]"
             >
               Cole o texto exportado do Pokémon Showdown / PokéPaste:
             </label>
@@ -217,9 +218,9 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-200"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-[11px] font-medium text-[#F0F2F5]"
               >
-                <Upload className="w-3.5 h-3.5 text-indigo-400" />
+                <Upload className="w-3.5 h-3.5 text-[#38C8E8]" />
                 <span>Carregar arquivo .txt</span>
               </button>
             </div>
@@ -231,7 +232,7 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
             value={rawPaste}
             onChange={(e) => setRawPaste(e.target.value)}
             placeholder={`Flutter Mane @ Booster Energy\nAbility: Protosynthesis\nLevel: 50\nEVs: 4 HP / 252 SpA / 252 Spe\nTimid Nature\nIVs: 0 Atk\n- Moonblast\n- Shadow Ball\n- Dazzling Gleam\n- Protect`}
-            className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:outline-none p-3 text-xs font-mono text-slate-200 placeholder:text-slate-600"
+            className="w-full rounded-sm bg-[#080A0E] border border-[#28313C] focus:border-[#38C8E8] focus:outline-none p-3 text-xs font-mono text-[#F0F2F5] placeholder:text-[#8793A1]/60"
           />
 
           {activeTeamName && (
@@ -239,14 +240,14 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
               <button
                 type="button"
                 onClick={() => setImportMode('replace')}
-                className={`p-3 rounded-xl border text-left transition-colors ${
+                className={`p-3 rounded-sm border text-left transition-colors ${
                   importMode === 'replace'
-                    ? 'border-indigo-500 bg-indigo-950/40 text-white'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                    ? 'border-[#38C8E8] bg-[#1A2029] text-[#F0F2F5]'
+                    : 'border-[#28313C] bg-[#080A0E] text-[#8793A1] hover:border-[#38C8E8]/50'
                 }`}
               >
-                <p className="text-xs font-bold">Substituir equipe atual</p>
-                <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                <p className="text-xs font-bold text-[#F0F2F5]">Substituir equipe atual</p>
+                <p className="text-[11px] text-[#8793A1] truncate mt-0.5">
                   Sobrescreve os slots de "{activeTeamName}"
                 </p>
               </button>
@@ -254,14 +255,14 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
               <button
                 type="button"
                 onClick={() => setImportMode('new')}
-                className={`p-3 rounded-xl border text-left transition-colors ${
+                className={`p-3 rounded-sm border text-left transition-colors ${
                   importMode === 'new'
-                    ? 'border-indigo-500 bg-indigo-950/40 text-white'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                    ? 'border-[#38C8E8] bg-[#1A2029] text-[#F0F2F5]'
+                    : 'border-[#28313C] bg-[#080A0E] text-[#8793A1] hover:border-[#38C8E8]/50'
                 }`}
               >
-                <p className="text-xs font-bold">Criar nova equipe</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-xs font-bold text-[#F0F2F5]">Criar nova equipe</p>
+                <p className="text-[11px] text-[#8793A1] mt-0.5">
                   Mantém sua equipe atual intacta
                 </p>
               </button>
@@ -270,27 +271,27 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
 
           {(importMode === 'new' || !activeTeamName) && (
             <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+              <label className="block text-[11px] font-mono uppercase tracking-wider text-[#8793A1] mb-1">
                 Nome da nova equipe
               </label>
               <input
                 type="text"
                 value={newTeamName}
                 onChange={(e) => setNewTeamName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
               />
             </div>
           )}
 
           {isResolving && (
-            <div className="flex items-center gap-2 text-xs text-indigo-300">
+            <div className="flex items-center gap-2 text-xs text-[#38C8E8]">
               <LoaderCircle className="w-4 h-4 animate-spin" />
               <span>Reconhecendo espécies, itens, habilidades e golpes...</span>
             </div>
           )}
 
           {warnings.length > 0 && (
-            <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-700/60 space-y-1">
+            <div className="p-3 rounded-sm bg-amber-950/30 border border-amber-700/60 space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Observações da importação ({warnings.length})</span>
@@ -304,7 +305,7 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
           )}
 
           {resolvedMembers.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-emerald-950/25 border border-emerald-800/60 space-y-2.5">
+            <div className="p-3.5 rounded-sm bg-emerald-950/20 border border-emerald-800/60 space-y-2.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 <span>{resolvedMembers.length}/6 Pokémon prontos para importar:</span>
@@ -313,7 +314,7 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
                 {resolvedMembers.map((member) => (
                   <div
                     key={member.slot}
-                    className="flex items-center gap-2.5 rounded-lg bg-slate-950/90 border border-slate-800 p-2"
+                    className="flex items-center gap-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] p-2"
                   >
                     <img
                       src={getOfficialSpriteUrl(member.pokemonId)}
@@ -321,22 +322,22 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
                       className="w-10 h-10 object-contain shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-white truncate">
+                      <p className="text-xs font-bold text-[#F0F2F5] truncate">
                         {formatPokeApiSlugToShowdown(member.speciesName)}
                         {member.heldItem && (
-                          <span className="font-normal text-indigo-300">
+                          <span className="font-normal text-[#38C8E8]">
                             {' '}
                             @ {formatPokeApiSlugToShowdown(member.heldItem)}
                           </span>
                         )}
                       </p>
-                      <p className="text-[10px] text-slate-400 truncate">
+                      <p className="text-[10px] text-[#8793A1] truncate">
                         {member.ability
                           ? formatPokeApiSlugToShowdown(member.ability)
                           : 'Sem habilidade'}{' '}
                         • {member.nature}
                       </p>
-                      <p className="text-[10px] text-slate-500 truncate">
+                      <p className="text-[10px] text-[#8793A1]/80 truncate">
                         {member.moves
                           .filter(Boolean)
                           .map((m) => formatPokeApiSlugToShowdown(m!))
@@ -350,11 +351,11 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-800 bg-slate-950/50 shrink-0">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#28313C] bg-[#080A0E]/60 shrink-0">
           <button
             type="button"
             onClick={handleResetAndClose}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800"
+            className="px-4 py-2 rounded-sm border border-[#28313C] text-sm font-medium text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
           >
             Cancelar
           </button>
@@ -362,7 +363,7 @@ export const ImportPokePasteModal: React.FC<ImportPokePasteModalProps> = ({
             type="button"
             disabled={isResolving || resolvedMembers.length === 0}
             onClick={handleConfirm}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold text-white transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5bd4ef] disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold text-[#080A0E] transition-colors"
           >
             <Upload className="w-4 h-4" />
             <span>Importar Equipe ({resolvedMembers.length})</span>

@@ -1,15 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Search,
-  Filter,
   CheckCircle2,
   Ban,
   Trash2,
-  Layers,
 } from 'lucide-react';
 import { Regulation } from '../../../domain/models/regulation';
-import { getPokemonTypeLabel, POKEMON_TYPES } from '../../../domain/constants/types';
 import {
   fetchAllPokemonIndex,
   fetchPokemonIdsByType,
@@ -30,14 +26,13 @@ import {
   UnifiedPokemonFilterState,
   createPokemonNameMatcher,
 } from '../../../domain/calculators/unifiedPokemonFilter';
+import { GlsGeoLoader } from '../../../components/gls';
 
 interface RegulationPokemonManagerProps {
   regulation: Regulation;
   canEditOverride?: boolean;
   onTogglePokemon?: (pokemonId: number) => void;
 }
-
-type CatalogFilter = 'all' | 'allowed' | 'banned';
 
 export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> = ({
   regulation,
@@ -189,10 +184,10 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
   return (
     <div className="space-y-6">
       <div
-        className={`rounded-2xl border p-4 space-y-3 ${
+        className={`rounded-sm border p-4 space-y-3 ${
           isOnlySelectedMode
-            ? 'bg-slate-900 border-emerald-600/60'
-            : 'bg-slate-900 border-rose-600/60'
+            ? 'bg-[#11151B] border-emerald-600/60'
+            : 'bg-[#11151B] border-rose-600/60'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -202,13 +197,13 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
             ) : (
               <Ban className="w-4 h-4 text-rose-400" />
             )}
-            <h4 className="font-bold text-sm text-white">
+            <h4 className="font-display font-bold text-sm text-[#F0F2F5]">
               {isOnlySelectedMode
                 ? `Pokémon Permitidos nesta Regulação (${markedPokemonList.length})`
                 : `Pokémon Banidos nesta Regulação (${markedPokemonList.length})`}
             </h4>
           </div>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-[#8793A1]">
             {isOnlySelectedMode
               ? 'Apenas os Pokémon listados abaixo estarão disponíveis no Montador de Equipes.'
               : 'Todos os outros Pokémon estão liberados no Montador de Equipes.'}
@@ -216,31 +211,31 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
         </div>
 
         {markedPokemonList.length === 0 ? (
-          <p className="text-xs text-slate-500 py-5 text-center border border-dashed border-slate-800 rounded-xl">
+          <p className="text-xs text-[#8793A1] py-5 text-center border border-dashed border-[#28313C] rounded-sm">
             {isOnlySelectedMode
               ? 'Nenhum Pokémon permitido ainda. Use o catálogo abaixo para liberar os Pokémon desejados.'
               : 'Nenhum Pokémon banido. Todos os Pokémon estão liberados por enquanto.'}
           </p>
         ) : (
-          <div className="max-h-56 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+          <div className="max-h-56 overflow-y-auto px-1 py-1.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
             {markedPokemonList.map((poke) => (
               <div
                 key={poke.id}
                 onClick={() => setDetailPokemonId(poke.id)}
                 title="Clique para ver os status base"
-                className={`cursor-pointer hover:border-indigo-500/70 flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors ${
+                className={`gls-pokedex-card cursor-pointer hover:border-[#38C8E8]/70 flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-sm border transition-colors ${
                   isOnlySelectedMode
-                    ? 'bg-emerald-950/30 border-emerald-800/50'
-                    : 'bg-rose-950/30 border-rose-800/50'
+                    ? '[--gls-card-bg:#0B1E1A] [--gls-card-hover-bg:#0F2822] border-emerald-800/60'
+                    : '[--gls-card-bg:#1B0B11] [--gls-card-hover-bg:#240F17] border-rose-800/60'
                 }`}
               >
                 <div className="flex items-center gap-1.5 min-w-0">
                   <img src={poke.spriteUrl} alt={poke.name} className="w-8 h-8 object-contain shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-100 capitalize truncate">
+                    <p className="text-xs font-medium text-[#F0F2F5] capitalize truncate">
                       {poke.name.replace(/-/g, ' ')}
                     </p>
-                    <p className="text-[10px] font-mono text-slate-400">#{poke.id}</p>
+                    <p className="text-[10px] font-mono text-[#8793A1]">#{poke.id}</p>
                   </div>
                 </div>
                 {canEdit && (
@@ -251,7 +246,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                       handleToggle(poke.id);
                     }}
                     title="Remover da lista"
-                    className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
+                    className="p-1 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029] shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -262,11 +257,11 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
         )}
       </div>
 
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-4">
         <div className="space-y-3">
           <div>
-            <h4 className="font-bold text-base text-white">Catálogo de Pokémon</h4>
-            <p className="text-xs text-slate-400">
+            <h4 className="font-display font-bold text-base text-[#F0F2F5]">Catálogo de Pokémon</h4>
+            <p className="text-xs text-[#8793A1]">
               {!canEdit
                 ? isLinkedTournamentOrganizer
                   ? 'O campeonato já iniciou; duplique a regulação para editar uma cópia independente.'
@@ -300,7 +295,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                   setVisibleLimit(36);
                 }}
                 defaultLabel="Pokédex (#)"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs font-mono text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
               />
             }
             placeholder="Buscar por nome, nº, tipo (fogo) ou status (permitidos/banidos)..."
@@ -310,24 +305,23 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
         {isStatsError ? (
           <AsyncStateNotice state="error" message="Não foi possível carregar os atributos base dos Pokémon." onRetry={() => void refetchStats()} />
         ) : isLoadingIndex || isLoadingType || isLoadingStats ? (
-          <div className="py-12 text-center text-sm text-slate-400">
-            Carregando catálogo de Pokémon...
+          <div className="py-12 flex items-center justify-center gap-2.5 text-sm text-[#8793A1]">
+            <GlsGeoLoader className="w-4 h-4" />
+            <span>Carregando catálogo de Pokémon...</span>
           </div>
         ) : (
           <>
-
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 py-2 px-1">
               {displayedCatalog.map((pokemon) => {
                 const allowed = isPokemonAllowedInRegulation(pokemon.id, regulation);
 
                 return (
                   <div
                     key={pokemon.id}
-                    className={`p-3 rounded-xl border flex flex-col justify-between gap-3 transition-colors ${
+                    className={`gls-pokedex-card p-3 rounded-sm border flex flex-col justify-between gap-3 transition-colors ${
                       allowed
-                        ? 'bg-slate-950/90 border-slate-800'
-                        : 'bg-rose-950/20 border-rose-800/60'
+                        ? '[--gls-card-bg:#080A0E] [--gls-card-hover-bg:#0E131B] border-[#28313C] hover:border-[#38C8E8]/60'
+                        : '[--gls-card-bg:#190A10] [--gls-card-hover-bg:#220E16] border-rose-800/60'
                     }`}
                   >
                     <div
@@ -343,20 +337,20 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-mono text-slate-500">
+                          <span className="text-[11px] font-mono text-[#8793A1] tabular-nums">
                             #{String(pokemon.id).padStart(4, '0')}
                           </span>
                           {allowed ? (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                            <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-sm bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                               Permitido
                             </span>
                           ) : (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">
+                            <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-sm bg-rose-500/15 text-rose-300 border border-rose-500/30">
                               Banido
                             </span>
                           )}
                         </div>
-                        <p className="text-sm font-semibold capitalize text-white group-hover:text-indigo-300 transition-colors truncate">
+                        <p className="text-sm font-display font-semibold capitalize text-[#F0F2F5] group-hover:text-[#38C8E8] transition-colors truncate">
                           {pokemon.name.replace(/-/g, ' ')}
                         </p>
                       </div>
@@ -366,10 +360,10 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                       <button
                         type="button"
                         onClick={() => handleToggle(pokemon.id)}
-                        className={`w-full py-1.5 px-2.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                        className={`w-full py-1.5 px-2.5 rounded-sm text-xs font-mono font-medium flex items-center justify-center gap-1.5 transition-colors border ${
                           allowed
-                            ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                            : 'bg-slate-800 hover:bg-emerald-900/60 text-slate-200 hover:text-emerald-200'
+                            ? 'bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-500'
+                            : 'bg-[#1A2029] border-[#28313C] hover:bg-emerald-900/50 text-[#F0F2F5] hover:text-emerald-200'
                         }`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -379,10 +373,10 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                       <button
                         type="button"
                         onClick={() => handleToggle(pokemon.id)}
-                        className={`w-full py-1.5 px-2.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                        className={`w-full py-1.5 px-2.5 rounded-sm text-xs font-mono font-medium flex items-center justify-center gap-1.5 transition-colors border ${
                           !allowed
-                            ? 'bg-rose-600 text-white hover:bg-rose-500'
-                            : 'bg-slate-800 hover:bg-rose-900/60 text-slate-200 hover:text-rose-200'
+                            ? 'bg-rose-600 border-rose-500 text-white hover:bg-rose-500'
+                            : 'bg-[#1A2029] border-[#28313C] hover:bg-rose-900/50 text-[#F0F2F5] hover:text-rose-200'
                         }`}
                       >
                         <Ban className="w-3.5 h-3.5" />
@@ -399,7 +393,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((prev) => prev + 36)}
-                  className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white"
+                  className="px-4 py-2 rounded-sm bg-[#1A2029] hover:bg-[#28313C] border border-[#28313C] text-xs font-mono font-medium text-[#F0F2F5]"
                 >
                   Carregar mais Pokémon
                 </button>

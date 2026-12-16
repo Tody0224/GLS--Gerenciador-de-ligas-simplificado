@@ -40,8 +40,8 @@ export const MatchRevealedAuctionLineups: React.FC<MatchRevealedAuctionLineupsPr
   }
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5 space-y-2">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+    <div className="rounded-sm border border-[#28313C] bg-[#11151B] p-2.5 space-y-2">
+      <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
         Escalações reveladas (4 em campo • 2 no banco)
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -50,9 +50,9 @@ export const MatchRevealedAuctionLineups: React.FC<MatchRevealedAuctionLineupsPr
           return (
             <div
               key={player!.userId}
-              className="rounded-md border border-slate-800/90 bg-slate-950/80 p-2 space-y-1.5"
+              className="rounded-sm border border-[#28313C] bg-[#080A0E] p-2 space-y-1.5"
             >
-              <p className="text-[11px] font-bold text-white truncate">{player!.username}</p>
+              <p className="font-display text-[11px] font-bold text-[#F0F2F5] truncate">{player!.username}</p>
               <div className="flex flex-wrap gap-1">
                 {lineup!.selectedPokemonIds.map((pokemonId) => {
                   const isActive = activeSet.has(pokemonId);
@@ -60,10 +60,10 @@ export const MatchRevealedAuctionLineups: React.FC<MatchRevealedAuctionLineupsPr
                   return (
                     <span
                       key={pokemonId}
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                      className={`rounded-sm px-1.5 py-0.5 text-[10px] font-medium ${
                         isActive
-                          ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-700/60'
-                          : 'bg-slate-900 text-slate-400 border border-slate-800'
+                          ? 'bg-emerald-950/60 text-emerald-200 border border-emerald-700/60'
+                          : 'bg-[#11151B] text-[#8793A1] border border-[#28313C]'
                       }`}
                       title={isActive ? 'Em campo (4)' : 'No banco (2)'}
                     >

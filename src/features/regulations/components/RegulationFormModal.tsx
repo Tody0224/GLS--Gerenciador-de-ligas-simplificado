@@ -3,6 +3,7 @@ import { X, ShieldCheck, Ban, CheckCircle2 } from 'lucide-react';
 import { BattleFormat, Regulation, RegulationRuleType } from '../../../domain/models/regulation';
 import { GAME_VERSION_OPTIONS } from '../../../domain/constants/versionGroups';
 import { useEscapeKey } from '../../../hooks/useEscapeKey';
+import { GlsCornerTicks } from '../../../components/gls';
 
 export interface RegulationFormValues {
   name: string;
@@ -78,24 +79,26 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl h-[88vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden flex flex-col"
+        className="relative w-full max-w-xl h-[88vh] rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
+        <GlsCornerTicks active />
+        <div className="h-[2px] w-full gls-rainbow-line opacity-80 shrink-0" />
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#28313C] shrink-0">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-5 h-5 text-indigo-400" />
-            <h3 className="text-lg font-bold text-white">
+            <ShieldCheck className="w-5 h-5 text-[#38C8E8]" />
+            <h3 className="font-display text-lg font-bold text-[#F0F2F5]">
               {initialData ? 'Editar Regulação' : 'Nova Regulação Competitiva'}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -103,13 +106,13 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
 
         <form onSubmit={handleSubmit} className="min-h-0 flex-1 p-6 space-y-5 overflow-y-auto">
           {error && (
-            <div className="p-3 rounded-lg bg-rose-950/70 border border-rose-800 text-xs text-rose-200">
+            <div className="p-3 rounded-sm bg-rose-950/70 border border-rose-800 text-xs text-rose-200">
               {error}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#8793A1]">
               Nome da Regulação *
             </label>
             <input
@@ -117,12 +120,12 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex: VGC Regulation H, Liga Regional, Torneio Kanto..."
-              className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3.5 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:outline-none focus:border-[#38C8E8]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#8793A1]">
               Descrição
             </label>
             <textarea
@@ -130,19 +133,19 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Descreva as regras gerais ou restrições deste formato..."
-              className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3.5 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:outline-none focus:border-[#38C8E8]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#8793A1]">
                 Jogo e Geração de Referência
               </label>
               <select
                 value={versionGroup}
                 onChange={(e) => setVersionGroup(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
               >
                 {GAME_VERSION_OPTIONS.filter(
                   (opt) => opt.versionGroup !== 'legends-za' || initialData?.versionGroup === 'legends-za'
@@ -155,7 +158,7 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#8793A1]">
                 Formato de Batalha
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -164,10 +167,10 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
                     key={fmt}
                     type="button"
                     onClick={() => setBattleFormat(fmt)}
-                    className={`py-2.5 px-3 rounded-lg border text-sm font-medium capitalize transition-colors ${
+                    className={`py-2.5 px-3 rounded-sm border text-sm font-mono font-medium capitalize transition-colors ${
                       battleFormat === fmt
-                        ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                        ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#38C8E8]'
+                        : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-[#38C8E8]/40'
                     }`}
                   >
                     {fmt}
@@ -178,24 +181,24 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#8793A1]">
               Como definir os Pokémon válidos?
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setRuleType('allow_all_except_banned')}
-                className={`p-3.5 rounded-xl border text-left transition-all ${
+                className={`p-3.5 rounded-sm border text-left transition-colors ${
                   ruleType === 'allow_all_except_banned'
-                    ? 'bg-rose-950/30 border-rose-500/80 text-white'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    ? 'bg-rose-950/30 border-rose-500/80 text-[#F0F2F5]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-[#38C8E8]/40'
                 }`}
               >
                 <div className="flex items-center gap-2 font-semibold text-sm text-rose-300">
                   <Ban className="w-4 h-4" />
                   <span>Lista de banidos</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-[#8793A1] mt-1">
                   Todos os Pokémon podem jogar por padrão. Você só escolhe quem está banido.
                 </p>
               </button>
@@ -203,34 +206,34 @@ export const RegulationFormModal: React.FC<RegulationFormModalProps> = ({
               <button
                 type="button"
                 onClick={() => setRuleType('only_selected')}
-                className={`p-3.5 rounded-xl border text-left transition-all ${
+                className={`p-3.5 rounded-sm border text-left transition-colors ${
                   ruleType === 'only_selected'
-                    ? 'bg-emerald-950/30 border-emerald-500/80 text-white'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    ? 'bg-emerald-950/30 border-emerald-500/80 text-[#F0F2F5]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-[#38C8E8]/40'
                 }`}
               >
                 <div className="flex items-center gap-2 font-semibold text-sm text-emerald-300">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Somente selecionados</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-[#8793A1] mt-1">
                   Apenas os Pokémon que você marcar como permitidos aparecerão no Montador de Equipes.
                 </p>
               </button>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#28313C]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800"
+              className="px-4 py-2 rounded-sm text-sm font-medium text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition-colors"
+              className="px-5 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5cd4ef] text-sm font-semibold text-[#080A0E] transition-colors"
             >
               {initialData ? 'Salvar Alterações' : 'Criar Regulação'}
             </button>

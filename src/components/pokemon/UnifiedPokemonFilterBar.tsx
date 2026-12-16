@@ -74,7 +74,6 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
   const activeFiltersCount = countActiveUnifiedFilters(value, inputValue);
   const hasAnyActive = activeFiltersCount > 0 || hasExternalFilters;
 
-  // Build autocomplete suggestions based on current query
   const suggestions = useMemo(() => {
     if (!inputValue.trim()) return [];
     return buildUnifiedFilterSuggestions({
@@ -99,7 +98,6 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
     enableStatusFilter,
   ]);
 
-  // Close menus on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -169,7 +167,6 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
-      // If there's top suggestion, take it, otherwise add as name term
       if (suggestions.length > 0) {
         handleApplySuggestion(suggestions[0]);
       } else {
@@ -201,7 +198,6 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
     inputRef.current?.focus();
   };
 
-  // Tag removal handlers
   const removeType = (type: string) => {
     onChange({ ...value, types: value.types.filter((t) => t !== type) });
   };
@@ -234,7 +230,6 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
     onChange({ ...value, statusFilter: null });
   };
 
-  // Count active tags
   const hasActiveTags =
     value.types.length > 0 ||
     value.abilities.length > 0 ||
@@ -253,9 +248,9 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
     >
       {/* Barra de Pesquisa Única */}
       <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px] flex items-center bg-slate-950/80 border border-slate-700/80 rounded-xl focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30 transition-all shadow-inner">
-          <div className="pl-3.5 pr-2 text-slate-400 flex items-center pointer-events-none">
-            <Search className="w-4 h-4" />
+        <div className="relative flex-1 min-w-[200px] flex items-center bg-[#080A0E] border border-[#28313C] rounded-sm focus-within:border-[#38C8E8] transition-colors">
+          <div className="pl-3.5 pr-2 text-[#8793A1] flex items-center pointer-events-none">
+            <Search className="w-4 h-4 text-[#38C8E8]" />
           </div>
 
           <input
@@ -268,7 +263,7 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             }}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="w-full bg-transparent py-2.5 pr-2.5 text-sm text-slate-100 placeholder-slate-400 focus:outline-none"
+            className="w-full bg-transparent py-2.5 pr-2.5 text-sm text-[#F0F2F5] placeholder-[#8793A1]/70 focus:outline-none"
           />
 
           {inputValue && (
@@ -283,7 +278,7 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
                 setIsOpenSuggestions(false);
                 inputRef.current?.focus();
               }}
-              className="p-1.5 mr-1 text-slate-400 hover:text-slate-200 rounded-md hover:bg-slate-800 transition"
+              className="p-1.5 mr-1 text-[#8793A1] hover:text-[#F0F2F5] rounded-sm hover:bg-[#1A2029] transition-colors"
               title="Limpar texto digitado"
               aria-label="Limpar texto"
             >
@@ -299,17 +294,17 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             setIsOpenTagPicker((prev) => !prev);
             setIsOpenSuggestions(false);
           }}
-          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border transition-all shrink-0 ${
+          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-sm text-xs font-mono font-semibold border transition-colors shrink-0 ${
             isOpenTagPicker
-              ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/20'
-              : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border-slate-700 hover:border-slate-600'
+              ? 'bg-[#38C8E8] text-[#080A0E] border-[#38C8E8]'
+              : 'bg-[#1A2029] hover:bg-[#28313C] text-[#F0F2F5] border-[#28313C] hover:border-[#38C8E8]/50'
           }`}
           title="Abrir catálogo visual de tags"
         >
           <Tag className="w-3.5 h-3.5" />
           <span>Tags</span>
           <ChevronDown
-            className={`w-3.5 h-3.5 transition-transform duration-200 ${
+            className={`w-3.5 h-3.5 transition-transform duration-150 ${
               isOpenTagPicker ? 'rotate-180' : ''
             }`}
           />
@@ -326,7 +321,7 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
           <button
             type="button"
             onClick={handleClear}
-            className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 hover:border-rose-600 transition-all shrink-0"
+            className="px-3 py-2.5 rounded-sm text-xs font-mono font-semibold bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/70 hover:border-rose-500 transition-colors shrink-0"
             title="Limpar todos os filtros ativos"
           >
             Limpar
@@ -336,10 +331,10 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
 
       {/* DROPDOWN DE SUGESTÕES INTELIGENTES */}
       {isOpenSuggestions && suggestions.length > 0 && (
-        <div className="absolute left-0 right-0 top-12 z-50 mt-1 max-h-72 overflow-y-auto rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-1.5 space-y-1">
-          <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+        <div className="absolute left-0 right-0 top-12 z-50 mt-1 max-h-72 overflow-y-auto rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl p-1.5 space-y-1">
+          <div className="px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#8793A1] flex items-center justify-between border-b border-[#28313C] mb-1">
             <span>Sugestões de filtro</span>
-            <span className="text-[9px] lowercase font-normal text-slate-400">↑↓ navegar • Enter selecionar</span>
+            <span className="text-[9px] lowercase font-normal text-[#8793A1]">↑↓ navegar • Enter selecionar</span>
           </div>
 
           {suggestions.map((item, idx) => {
@@ -350,24 +345,26 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
                 type="button"
                 onMouseEnter={() => setSelectedIndex(idx)}
                 onClick={() => handleApplySuggestion(item)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left text-xs transition ${
-                  isSelected ? 'bg-indigo-600 text-white' : 'text-slate-200 hover:bg-slate-800'
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-sm text-left text-xs transition-colors ${
+                  isSelected ? 'bg-[#38C8E8] text-[#080A0E]' : 'text-[#F0F2F5] hover:bg-[#1A2029]'
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                      item.kind === 'type'
-                        ? 'bg-amber-500/20 text-amber-300'
+                    className={`px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                      isSelected
+                        ? 'bg-[#080A0E]/20 text-[#080A0E]'
+                        : item.kind === 'type'
+                        ? 'bg-amber-500/15 text-amber-300'
                         : item.kind === 'ability'
-                        ? 'bg-emerald-500/20 text-emerald-300'
+                        ? 'bg-emerald-500/15 text-emerald-300'
                         : item.kind === 'move'
-                        ? 'bg-cyan-500/20 text-cyan-300'
+                        ? 'bg-[#38C8E8]/15 text-[#38C8E8]'
                         : item.kind === 'speed_tier' || item.kind === 'speed_min' || item.kind === 'speed_max'
-                        ? 'bg-blue-500/20 text-blue-300'
+                        ? 'bg-sky-500/15 text-sky-300'
                         : item.kind === 'status'
-                        ? 'bg-purple-500/20 text-purple-300'
-                        : 'bg-slate-700 text-slate-300'
+                        ? 'bg-purple-500/15 text-purple-300'
+                        : 'bg-[#1A2029] text-[#8793A1]'
                     }`}
                   >
                     {item.kind === 'type'
@@ -385,8 +382,8 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
                   <span className="font-medium truncate">{item.label}</span>
                 </div>
                 <span
-                  className={`text-[10px] ml-2 shrink-0 ${
-                    isSelected ? 'text-indigo-200' : 'text-slate-400'
+                  className={`font-mono text-[10px] ml-2 shrink-0 ${
+                    isSelected ? 'text-[#080A0E]/80' : 'text-[#8793A1]'
                   }`}
                 >
                   {item.subtitle}
@@ -399,17 +396,16 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
 
       {/* DROPDOWN / POPOVER DO CATÁLOGO VISUAL DE TAGS */}
       {isOpenTagPicker && (
-        <div className="rounded-xl bg-slate-900 border border-slate-700/90 shadow-xl p-3.5 space-y-3.5">
-          {/* Tipos */}
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] shadow-xl p-3.5 space-y-3.5">
           <div>
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-2">
-              <Zap className="w-3.5 h-3.5 text-amber-400" />
+            <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1] mb-2">
+              <Zap className="w-3.5 h-3.5 text-[#38C8E8]" />
               <span>Tipos Pokémon (máx. 2)</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {POKEMON_TYPES.map((type) => {
                 const isSelected = value.types.includes(type);
-                const colorClass = TYPE_COLORS[type.toLowerCase()] ?? 'bg-slate-700 text-slate-100';
+                const colorClass = TYPE_COLORS[type.toLowerCase()] ?? 'bg-[#1A2029] text-[#F0F2F5]';
                 const bgOnly = colorClass.split(' ')[0];
                 return (
                   <button
@@ -429,15 +425,13 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
                         });
                       }
                     }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-xs font-medium border transition-colors ${
                       isSelected
-                        ? 'bg-indigo-600 text-white border-indigo-400 shadow-sm'
-                        : 'bg-slate-800 hover:bg-slate-700/80 text-slate-300 border-slate-700'
+                        ? 'bg-[#38C8E8] text-[#080A0E] border-[#38C8E8] font-semibold'
+                        : 'bg-[#080A0E] hover:bg-[#1A2029] text-[#F0F2F5] border-[#28313C]'
                     }`}
                   >
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${bgOnly}`}
-                    />
+                    <span className={`w-2 h-2 rounded-none shrink-0 ${bgOnly}`} />
                     <span>{getPokemonTypeLabel(type)}</span>
                     {isSelected && <Check className="w-3 h-3 ml-0.5" />}
                   </button>
@@ -446,11 +440,10 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             </div>
           </div>
 
-          {/* Faixas de Velocidade (se habilitado) */}
           {enableSpeedFilters && (
-            <div className="pt-2 border-t border-slate-800">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-2">
-                <Gauge className="w-3.5 h-3.5 text-blue-400" />
+            <div className="pt-2.5 border-t border-[#28313C]">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1] mb-2">
+                <Gauge className="w-3.5 h-3.5 text-[#38C8E8]" />
                 <span>Faixas de Velocidade</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -475,14 +468,16 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
                           });
                         }
                       }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-xs font-mono font-medium border transition-colors ${
                         isSelected
-                          ? 'bg-blue-600 text-white border-blue-400 shadow-sm'
-                          : 'bg-slate-800 hover:bg-slate-700/80 text-slate-300 border-slate-700'
+                          ? 'bg-[#38C8E8] text-[#080A0E] border-[#38C8E8] font-semibold'
+                          : 'bg-[#080A0E] hover:bg-[#1A2029] text-[#F0F2F5] border-[#28313C]'
                       }`}
                     >
                       <span className="font-bold">{tierId}</span>
-                      <span className="text-[11px] text-slate-400">({info.label.split('(')[1] || ''}</span>
+                      <span className={`text-[11px] ${isSelected ? 'text-[#080A0E]/80' : 'text-[#8793A1]'}`}>
+                        ({info.label.split('(')[1] || ''}
+                      </span>
                       {isSelected && <Check className="w-3 h-3 ml-0.5" />}
                     </button>
                   );
@@ -491,11 +486,10 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             </div>
           )}
 
-          {/* Status (Regulações) */}
           {enableStatusFilter && (
-            <div className="pt-2 border-t border-slate-800">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-2">
-                <Shield className="w-3.5 h-3.5 text-purple-400" />
+            <div className="pt-2.5 border-t border-[#28313C]">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1] mb-2">
+                <Shield className="w-3.5 h-3.5 text-[#38C8E8]" />
                 <span>Status da Regulação</span>
               </div>
               <div className="flex gap-2">
@@ -508,10 +502,10 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
                       onChange({ ...value, statusFilter: 'allowed' });
                     }
                   }}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium border transition ${
+                  className={`px-3 py-1 rounded-sm text-xs font-mono font-medium border transition-colors ${
                     value.statusFilter === 'allowed'
                       ? 'bg-emerald-600 text-white border-emerald-400'
-                      : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                      : 'bg-[#080A0E] hover:bg-[#1A2029] text-[#F0F2F5] border-[#28313C]'
                   }`}
                 >
                   Permitidos
@@ -525,10 +519,10 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
                       onChange({ ...value, statusFilter: 'banned' });
                     }
                   }}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium border transition ${
+                  className={`px-3 py-1 rounded-sm text-xs font-mono font-medium border transition-colors ${
                     value.statusFilter === 'banned'
                       ? 'bg-rose-600 text-white border-rose-400'
-                      : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                      : 'bg-[#080A0E] hover:bg-[#1A2029] text-[#F0F2F5] border-[#28313C]'
                   }`}
                 >
                   Banidos
@@ -541,8 +535,7 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
 
       {/* CONTAINER DEDICADO DE TAGS ATIVAS LOGO ABAIXO DA BARRA DO FILTRO */}
       {hasActiveTags && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 animate-fadeIn">
-          {/* Tipos */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 animate-gls-fade">
           {value.types.map((type) => {
             const label = getPokemonTypeLabel(type);
             const colorClass = TYPE_COLORS[type.toLowerCase()] ?? 'bg-amber-600 text-white';
@@ -550,16 +543,14 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             return (
               <span
                 key={`type-${type}`}
-                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium bg-amber-950/60 text-amber-200 border border-amber-800/80 shadow-sm"
+                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-sm text-xs font-mono font-medium bg-amber-950/50 text-amber-200 border border-amber-700/70"
               >
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${bgOnly}`}
-                />
+                <span className={`w-2 h-2 rounded-none shrink-0 ${bgOnly}`} />
                 <span>Tipo: {label}</span>
                 <button
                   type="button"
                   onClick={() => removeType(type)}
-                  className="p-0.5 hover:bg-amber-800/60 rounded text-amber-300 hover:text-white transition"
+                  className="p-0.5 hover:bg-amber-800/60 rounded-sm text-amber-300 hover:text-white transition-colors"
                   aria-label={`Remover tipo ${label}`}
                 >
                   <X className="w-3 h-3" />
@@ -568,20 +559,19 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             );
           })}
 
-          {/* Golpes */}
           {value.moves.map((move) => {
             const moveName = move.replace(/-/g, ' ');
             return (
               <span
                 key={`move-${move}`}
-                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium bg-cyan-950/60 text-cyan-200 border border-cyan-800/80 shadow-sm"
+                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-sm text-xs font-mono font-medium bg-[#080A0E] text-[#38C8E8] border border-[#38C8E8]/50"
               >
-                <Swords className="w-3 h-3 text-cyan-400 shrink-0" />
+                <Swords className="w-3 h-3 text-[#38C8E8] shrink-0" />
                 <span>Golpe: {moveName}</span>
                 <button
                   type="button"
                   onClick={() => removeMove(move)}
-                  className="p-0.5 hover:bg-cyan-800/60 rounded text-cyan-300 hover:text-white transition"
+                  className="p-0.5 hover:bg-[#1A2029] rounded-sm text-[#38C8E8] hover:text-white transition-colors"
                   aria-label={`Remover golpe ${moveName}`}
                 >
                   <X className="w-3 h-3" />
@@ -590,20 +580,19 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             );
           })}
 
-          {/* Habilidades */}
           {value.abilities.map((ability) => {
             const abName = ability.replace(/-/g, ' ');
             return (
               <span
                 key={`ab-${ability}`}
-                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium bg-emerald-950/60 text-emerald-200 border border-emerald-800/80 shadow-sm"
+                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-sm text-xs font-mono font-medium bg-emerald-950/50 text-emerald-200 border border-emerald-700/70"
               >
                 <Sparkles className="w-3 h-3 text-emerald-400 shrink-0" />
                 <span>Hab: {abName}</span>
                 <button
                   type="button"
                   onClick={() => removeAbility(ability)}
-                  className="p-0.5 hover:bg-emerald-800/60 rounded text-emerald-300 hover:text-white transition"
+                  className="p-0.5 hover:bg-emerald-800/60 rounded-sm text-emerald-300 hover:text-white transition-colors"
                   aria-label={`Remover habilidade ${abName}`}
                 >
                   <X className="w-3 h-3" />
@@ -612,18 +601,17 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             );
           })}
 
-          {/* Faixas de Velocidade */}
           {value.speedTiers.map((tier) => (
             <span
               key={`tier-${tier}`}
-              className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium bg-blue-950/60 text-blue-200 border border-blue-800/80 shadow-sm"
+              className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-sm text-xs font-mono font-medium bg-sky-950/50 text-sky-200 border border-sky-700/70"
             >
-              <Gauge className="w-3 h-3 text-blue-400 shrink-0" />
+              <Gauge className="w-3 h-3 text-sky-400 shrink-0" />
               <span>Vel: Faixa {tier}</span>
               <button
                 type="button"
                 onClick={() => removeSpeedTier(tier)}
-                className="p-0.5 hover:bg-blue-800/60 rounded text-blue-300 hover:text-white transition"
+                className="p-0.5 hover:bg-sky-800/60 rounded-sm text-sky-300 hover:text-white transition-colors"
                 aria-label={`Remover faixa ${tier}`}
               >
                 <X className="w-3 h-3" />
@@ -631,15 +619,14 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             </span>
           ))}
 
-          {/* Velocidade Mínima */}
           {value.minBaseSpeed !== null && (
-            <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium bg-blue-950/60 text-blue-200 border border-blue-800/80 shadow-sm">
-              <Gauge className="w-3 h-3 text-blue-400 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-sm text-xs font-mono font-medium bg-sky-950/50 text-sky-200 border border-sky-700/70">
+              <Gauge className="w-3 h-3 text-sky-400 shrink-0" />
               <span>Vel. Base &gt;= {value.minBaseSpeed}</span>
               <button
                 type="button"
                 onClick={removeMinSpeed}
-                className="p-0.5 hover:bg-blue-800/60 rounded text-blue-300 hover:text-white transition"
+                className="p-0.5 hover:bg-sky-800/60 rounded-sm text-sky-300 hover:text-white transition-colors"
                 aria-label="Remover velocidade mínima"
               >
                 <X className="w-3 h-3" />
@@ -647,15 +634,14 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             </span>
           )}
 
-          {/* Velocidade Máxima */}
           {value.maxBaseSpeed !== null && (
-            <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium bg-blue-950/60 text-blue-200 border border-blue-800/80 shadow-sm">
-              <Gauge className="w-3 h-3 text-blue-400 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-sm text-xs font-mono font-medium bg-sky-950/50 text-sky-200 border border-sky-700/70">
+              <Gauge className="w-3 h-3 text-sky-400 shrink-0" />
               <span>Vel. Base &lt;= {value.maxBaseSpeed}</span>
               <button
                 type="button"
                 onClick={removeMaxSpeed}
-                className="p-0.5 hover:bg-blue-800/60 rounded text-blue-300 hover:text-white transition"
+                className="p-0.5 hover:bg-sky-800/60 rounded-sm text-sky-300 hover:text-white transition-colors"
                 aria-label="Remover velocidade máxima"
               >
                 <X className="w-3 h-3" />
@@ -663,18 +649,17 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             </span>
           )}
 
-          {/* Termos de Nome */}
           {value.nameTerms.map((term) => (
             <span
               key={`name-${term}`}
-              className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 shadow-sm"
+              className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-sm text-xs font-mono font-medium bg-[#1A2029] text-[#F0F2F5] border border-[#28313C]"
             >
-              <Search className="w-3 h-3 text-slate-400 shrink-0" />
+              <Search className="w-3 h-3 text-[#8793A1] shrink-0" />
               <span>Nome: {term}</span>
               <button
                 type="button"
                 onClick={() => removeNameTerm(term)}
-                className="p-0.5 hover:bg-slate-700 rounded text-slate-400 hover:text-white transition"
+                className="p-0.5 hover:bg-[#28313C] rounded-sm text-[#8793A1] hover:text-white transition-colors"
                 aria-label={`Remover filtro de nome ${term}`}
               >
                 <X className="w-3 h-3" />
@@ -682,15 +667,14 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             </span>
           ))}
 
-          {/* Status de Regulação */}
           {value.statusFilter !== null && (
-            <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium bg-purple-950/60 text-purple-200 border border-purple-800/80 shadow-sm">
+            <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-sm text-xs font-mono font-medium bg-purple-950/50 text-purple-200 border border-purple-700/70">
               <Shield className="w-3 h-3 text-purple-400 shrink-0" />
               <span>Status: {value.statusFilter === 'allowed' ? 'Permitidos' : 'Banidos'}</span>
               <button
                 type="button"
                 onClick={removeStatus}
-                className="p-0.5 hover:bg-purple-800/60 rounded text-purple-300 hover:text-white transition"
+                className="p-0.5 hover:bg-purple-800/60 rounded-sm text-purple-300 hover:text-white transition-colors"
                 aria-label="Remover filtro de status"
               >
                 <X className="w-3 h-3" />

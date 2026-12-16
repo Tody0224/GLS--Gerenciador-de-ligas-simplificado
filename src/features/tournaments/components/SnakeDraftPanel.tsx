@@ -133,34 +133,34 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
   const latestRoundLabel = draft.currentRound > 1 ? draft.currentRound - 1 : draft.currentRound;
 
   return (
-    <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5">
+    <section className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-indigo-300">
+          <div className="flex items-center gap-2 text-[#38C8E8]">
             <Dices className="w-5 h-5" />
-            <h3 className="text-base font-bold text-white">Draft Snake simultâneo</h3>
+            <h3 className="font-display text-base font-bold text-[#F0F2F5]">Draft Snake simultâneo</h3>
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-[#8793A1]">
             Todos enviam um pick por rodada. Picks repetidos são resolvidos pela prioridade
             snake; quem perder a disputa escolhe novamente.
           </p>
         </div>
         {draft.status === 'in_progress' && (
-          <span className="rounded-lg bg-indigo-950 px-3 py-1.5 text-xs font-bold text-indigo-200">
+          <span className="rounded-sm border border-[#38C8E8]/40 bg-[#38C8E8]/10 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider font-bold text-[#38C8E8] tabular-nums">
             Rodada {draft.currentRound} de {draft.pickCount}
           </span>
         )}
       </div>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-800 bg-rose-950/60 p-3 text-xs text-rose-200">
+        <div role="alert" className="rounded-sm border border-rose-800/80 bg-rose-950/60 p-3 text-xs text-rose-200">
           {error}
         </div>
       )}
 
       {draft.status === 'not_started' && (
-        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
-          <p className="text-sm text-slate-300">
+        <div className="rounded-sm border border-[#28313C] bg-[#080A0E] p-4 space-y-3">
+          <p className="text-sm text-[#F0F2F5]/85">
             O organizador inicia o draft quando as inscrições estiverem prontas. A ordem
             inicial será sorteada e alternará a cada rodada.
           </p>
@@ -173,7 +173,7 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
           ) : isLoading ? (
             <AsyncStateNotice state="loading" message="Carregando Pokémon disponíveis..." />
           ) : (
-            <p className="text-xs text-slate-400">
+            <p className="font-mono text-[11px] text-[#8793A1] tabular-nums">
               Pokémon permitidos pela regulação: {regulationPokemon.length}
               {' • '}Necessários: {tournament.participants.length * draft.pickCount}
             </p>
@@ -190,7 +190,7 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
                 regulationPokemon.length <
                   tournament.participants.length * draft.pickCount
               }
-              className="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-sm bg-[#38C8E8] hover:bg-[#5CD6F0] px-4 py-2.5 font-mono text-[11px] uppercase tracking-wider font-bold text-[#080A0E] disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
             >
               {isStarting ? 'Iniciando draft...' : 'Iniciar Draft'}
             </button>
@@ -205,21 +205,21 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
 
       {draft.status === 'in_progress' && (
         <>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+          <div className="rounded-sm border border-[#28313C] bg-[#080A0E] p-4">
               {leadingParticipant && (
-                <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-indigo-700/50 bg-indigo-950/45 px-3 py-2">
+                <div className="mb-3 flex items-center justify-between gap-3 rounded-sm border border-[#38C8E8]/40 bg-[#38C8E8]/10 px-3 py-2">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#38C8E8]">
                       Prioridade inicial da rodada
                     </p>
-                    <p className="text-sm font-bold text-white">{leadingParticipant.username}</p>
+                    <p className="font-display text-sm font-bold text-[#F0F2F5]">{leadingParticipant.username}</p>
                   </div>
-                  <Dices className="h-5 w-5 text-indigo-400" />
+                  <Dices className="h-5 w-5 text-[#38C8E8]" />
                 </div>
               )}
-            <p className="text-xs font-semibold text-slate-200">
+            <p className="text-xs font-semibold text-[#F0F2F5]">
               Prioridade desta rodada
-              <span className="ml-2 font-normal text-slate-400">
+              <span className="ml-2 font-mono font-normal text-[#8793A1]">
                 {priorityOrder
                   .map((userId) =>
                     tournament.participants.find((participant) => participant.userId === userId)
@@ -228,7 +228,7 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
                   .join(' → ')}
               </span>
             </p>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 font-mono text-[11px] text-[#8793A1] tabular-nums">
               Picks enviados: {submittedCount}/{activeParticipantIds.length}. As escolhas só
               são reveladas quando todos enviarem.
             </p>
@@ -241,16 +241,16 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
                 return (
                   <div
                     key={userId}
-                    className={`rounded-lg border px-2.5 py-2 text-[11px] ${
+                    className={`rounded-sm border px-2.5 py-2 text-[11px] ${
                       userId === priorityOrder[0]
-                        ? 'border-indigo-500/60 bg-indigo-950/40'
-                        : 'border-slate-800 bg-slate-900/70'
+                        ? 'border-[#38C8E8]/60 bg-[#38C8E8]/10'
+                        : 'border-[#28313C] bg-[#11151B]'
                     }`}
                   >
-                    <p className="truncate font-semibold text-slate-200">
+                    <p className="truncate font-semibold text-[#F0F2F5]">
                       {participant?.username ?? userId}
                     </p>
-                    <p className="mt-0.5 text-slate-500">
+                    <p className="mt-0.5 font-mono text-[10px] text-[#8793A1] tabular-nums">
                       {picks}/{draft.pickCount} escolhas
                       {' · '}
                       {accepted ? 'confirmado' : submitted ? 'enviado' : 'pendente'}
@@ -259,7 +259,7 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
                 );
               })}
             </div>
-            <p className="mt-3 text-[10px] text-slate-500">
+            <p className="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#8793A1]">
               Rodada de referência: {latestRoundLabel}
             </p>
           </div>
@@ -269,12 +269,12 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
               Somente participantes inscritos podem fazer picks neste draft.
             </p>
           ) : isPickAccepted ? (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-800 bg-emerald-950/30 p-4 text-sm text-emerald-200">
+            <div className="flex items-center gap-2 rounded-sm border border-emerald-700/60 bg-emerald-950/30 p-4 text-sm text-emerald-200">
               <CheckCircle2 className="h-5 w-5 shrink-0" />
               Seu pick da rodada foi confirmado. Aguarde os demais participantes.
             </div>
           ) : isPickSubmitted ? (
-            <div className="flex items-center gap-2 rounded-xl border border-indigo-800 bg-indigo-950/30 p-4 text-sm text-indigo-200">
+            <div className="flex items-center gap-2 rounded-sm border border-[#38C8E8]/40 bg-[#38C8E8]/10 p-4 text-sm text-[#38C8E8]">
               <LoaderCircle className="h-5 w-5 shrink-0 animate-spin" />
               Escolha enviada. Ela será revelada após todos enviarem o pick.
             </div>
@@ -289,12 +289,12 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
           ) : (
             <div className="space-y-3">
               <label className="relative block">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8793A1]" />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Buscar Pokémon disponível"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-sm border border-[#28313C] bg-[#080A0E] py-2.5 pl-9 pr-3 text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:border-[#38C8E8] focus:outline-none"
                 />
               </label>
 
@@ -312,10 +312,10 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
                       key={pokemon.id}
                       onClick={() => setSelectedPokemonId(pokemon.id)}
                       aria-pressed={selectedPokemonId === pokemon.id}
-                      className={`flex items-center gap-2 rounded-xl border p-2 text-left text-xs font-semibold capitalize transition-colors ${
+                      className={`flex items-center gap-2 rounded-sm border p-2 text-left text-xs font-semibold capitalize transition-colors ${
                         selectedPokemonId === pokemon.id
-                          ? 'border-indigo-500 bg-indigo-600/20 text-white'
-                          : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-600'
+                          ? 'border-[#38C8E8] bg-[#38C8E8]/15 text-[#F0F2F5]'
+                          : 'border-[#28313C] bg-[#080A0E] text-[#8793A1] hover:border-[#38C8E8]/40 hover:text-[#F0F2F5]'
                       }`}
                     >
                       <img src={pokemon.spriteUrl} alt="" className="h-8 w-8 object-contain" />
@@ -324,14 +324,14 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-slate-500">Nenhum Pokémon disponível encontrado.</p>
+                <p className="text-xs text-[#8793A1]">Nenhum Pokémon disponível encontrado.</p>
               )}
 
               <button
                 type="button"
                 onClick={() => void submitPick()}
                 disabled={selectedPokemonId === null || isSubmitting}
-                className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-sm bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 font-mono text-[11px] uppercase tracking-wider font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
               >
                 {isSubmitting ? 'Enviando pick...' : 'Confirmar pick desta rodada'}
               </button>
@@ -342,7 +342,7 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
 
       {draft.status === 'completed' && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-800 bg-emerald-950/30 p-4 text-sm text-emerald-200">
+          <div className="flex items-center gap-2 rounded-sm border border-emerald-700/60 bg-emerald-950/30 p-4 text-sm text-emerald-200">
             <CheckCircle2 className="h-5 w-5 shrink-0" />
             Draft concluído. Monte uma equipe com os seis Pokémon que você conquistou.
           </div>
@@ -352,10 +352,10 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
               return (
                 <div
                   key={userId}
-                  className="rounded-xl border border-slate-800 bg-slate-950/70 p-3"
+                  className="rounded-sm border border-[#28313C] bg-[#080A0E] p-3"
                 >
-                  <p className="mb-2 text-xs font-bold text-slate-200">
-                    #{index + 1} {participant?.username ?? userId}
+                  <p className="mb-2 font-mono text-xs font-bold text-[#F0F2F5] tabular-nums">
+                    <span className="text-[#38C8E8]">#{index + 1}</span> {participant?.username ?? userId}
                   </p>
                   <div className="flex flex-wrap gap-1">
                     {(draft.picksByParticipant[userId] ?? []).map((pokemonId) => {
@@ -364,7 +364,7 @@ export const SnakeDraftPanel: React.FC<SnakeDraftPanelProps> = ({
                         <span
                           key={pokemonId}
                           title={pokemon?.name ?? `Pokémon ${pokemonId}`}
-                          className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-[10px] capitalize text-slate-300"
+                          className="inline-flex items-center gap-1 rounded-sm border border-[#28313C] bg-[#11151B] px-2 py-1 text-[10px] capitalize text-[#F0F2F5]/85"
                         >
                           {pokemon && <img src={pokemon.spriteUrl} alt="" className="h-5 w-5" />}
                           {pokemon?.name.replace(/-/g, ' ') ?? `#${pokemonId}`}

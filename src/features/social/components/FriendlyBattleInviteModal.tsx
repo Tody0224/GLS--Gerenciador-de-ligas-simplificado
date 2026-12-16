@@ -282,22 +282,26 @@ export const FriendlyBattleInviteModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#080A0E]/85 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Convidar para Batalha Amistosa"
     >
-      <div className="w-full max-w-xl max-h-[92vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
-        <div className="shrink-0 px-5 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-3">
+      <div className="w-full max-w-xl max-h-[92vh] flex flex-col rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl overflow-hidden">
+        <div className="h-[2px] w-full gls-rainbow-line shrink-0" />
+        <div className="shrink-0 px-5 py-4 bg-[#080A0E] border-b border-[#28313C] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shrink-0 shadow-md shadow-indigo-600/30">
-              <Swords className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-sm bg-[#38C8E8]/10 border border-[#38C8E8]/40 flex items-center justify-center shrink-0">
+              <Swords className="w-5 h-5 text-[#38C8E8]" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-white">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#38C8E8]">
+                SYS / FRIENDLY_BATTLE
+              </span>
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#F0F2F5]">
                 Convidar para Batalha Amistosa
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#8793A1]">
                 Escolha o oponente, regulação opcional e regras customizadas da partida.
               </p>
             </div>
@@ -307,7 +311,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
             type="button"
             onClick={closeInviteModal}
             aria-label="Fechar modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-sm border border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -319,7 +323,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
           <div className="space-y-2">
             <label
               htmlFor="friendly-target-nick"
-              className="block text-xs font-semibold text-slate-200"
+              className="block font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1]"
             >
               Nick do Oponente
             </label>
@@ -335,11 +339,11 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                 }}
                 placeholder="Digite o nick do treinador (ex.: cynthia, red)"
                 autoFocus
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-white placeholder:text-slate-500"
+                className="w-full px-3.5 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] focus:border-[#38C8E8] focus:outline-none text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60"
               />
 
               {trainerSuggestions.length > 0 && (
-                <div className="absolute left-0 right-0 top-full mt-1 z-20 max-h-48 overflow-y-auto rounded-xl bg-slate-950 border border-slate-700 shadow-2xl">
+                <div className="absolute left-0 right-0 top-full mt-1 z-20 max-h-48 overflow-y-auto rounded-sm bg-[#080A0E] border border-[#28313C] shadow-2xl">
                   {trainerSuggestions.map((u) => {
                     const userOnline = isTrainerOnline(u.id, onlineUserIds, users, currentUserId);
                     return (
@@ -359,26 +363,26 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                         }}
                         className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between transition-colors ${
                           userOnline
-                            ? 'text-slate-200 hover:bg-indigo-600/20'
-                            : 'text-slate-500 opacity-60 cursor-not-allowed'
+                            ? 'text-[#F0F2F5] hover:bg-[#38C8E8]/15'
+                            : 'text-[#8793A1]/60 opacity-60 cursor-not-allowed'
                         }`}
                       >
                         <span className="flex items-center gap-2 min-w-0">
                           <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
-                              userOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                            className={`w-2 h-2 shrink-0 ${
+                              userOnline ? 'bg-emerald-400' : 'bg-[#8793A1]/50'
                             }`}
                           />
                           <span className="font-semibold truncate">{u.username}</span>
                         </span>
-                        <span className="flex items-center gap-2 shrink-0">
+                        <span className="flex items-center gap-2 shrink-0 font-mono text-[10px] uppercase">
                           {friendIds.has(u.id) ? (
-                            <span className="text-[10px] font-semibold text-emerald-400">Amigo</span>
+                            <span className="font-semibold text-emerald-400">Amigo</span>
                           ) : (
-                            <span className="text-[10px] text-slate-400">Treinador</span>
+                            <span className="text-[#8793A1]">Treinador</span>
                           )}
                           {!userOnline && (
-                            <span className="text-[10px] font-semibold text-slate-500">Offline</span>
+                            <span className="font-semibold text-[#8793A1]/70">Offline</span>
                           )}
                         </span>
                       </button>
@@ -390,7 +394,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
 
             {quickFriends.length > 0 && (
               <div className="space-y-1.5 pt-0.5">
-                <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#8793A1] flex items-center gap-1">
                   <Users className="w-3 h-3" />
                   Amigos ({quickFriends.length}):
                 </span>
@@ -425,17 +429,17 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                           setSelectedUserId(f.userId);
                           if (errorMessage) setErrorMessage(null);
                         }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-[11px] font-semibold border transition-colors ${
                           !friendOnline
-                            ? 'bg-slate-950/60 border-slate-800/80 text-slate-500 opacity-60 cursor-not-allowed'
+                            ? 'bg-[#080A0E]/60 border-[#28313C]/60 text-[#8793A1]/60 opacity-60 cursor-not-allowed'
                             : isChosen
-                            ? 'bg-indigo-600 border-indigo-500 text-white'
-                            : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+                            ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E]'
+                            : 'bg-[#080A0E] border-[#28313C] text-[#F0F2F5]/85 hover:border-[#38C8E8]/50 hover:text-[#F0F2F5]'
                         }`}
                       >
                         <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                            friendOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                          className={`w-1.5 h-1.5 shrink-0 ${
+                            friendOnline ? 'bg-emerald-400' : 'bg-[#8793A1]/60'
                           }`}
                         />
                         <span>{f.username}</span>
@@ -452,13 +456,13 @@ export const FriendlyBattleInviteModal: React.FC = () => {
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="friendly-regulation-select"
-                className="flex items-center gap-1.5 text-xs font-semibold text-slate-200"
+                className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1]"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Regulamento (Opcional)</span>
               </label>
               {selectedRegulation && (
-                <span className="text-[11px] text-emerald-300 font-medium">
+                <span className="font-mono text-[11px] text-emerald-300 font-medium tabular-nums">
                   Gen {selectedRegulation.generation} •{' '}
                   {selectedRegulation.ruleType === 'only_selected'
                     ? `${selectedRegulation.allowedPokemonIds.length} permitidos`
@@ -470,7 +474,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
               id="friendly-regulation-select"
               value={selectedRegulationId}
               onChange={(e) => handleRegulationChange(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white"
+              className="w-full px-3.5 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] focus:border-[#38C8E8] focus:outline-none text-xs sm:text-sm text-[#F0F2F5]"
             >
               <option value="">Livre (sem restrição de regulamento)</option>
               {userRegulations.map((reg) => (
@@ -484,26 +488,26 @@ export const FriendlyBattleInviteModal: React.FC = () => {
 
           {/* Formato */}
           <div className="space-y-2">
-            <span className="block text-xs font-semibold text-slate-200">
+            <span className="block font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1]">
               Formato da Batalha
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => handleFormatSelect('doubles')}
-                className={`p-3 rounded-xl border text-left transition-colors ${
+                className={`p-3 rounded-sm border text-left transition-colors ${
                   battleFormat === 'doubles'
-                    ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                    : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                    ? 'bg-[#38C8E8]/10 border-[#38C8E8] text-[#F0F2F5]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-[#38C8E8]/40'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold">Doubles Custom</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200">
+                  <span className="font-display text-xs font-bold text-[#F0F2F5]">Doubles Custom</span>
+                  <span className="font-mono text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-sm bg-[#38C8E8]/15 border border-[#38C8E8]/40 text-[#38C8E8]">
                     Padrão
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-[#8793A1] mt-0.5">
                   Lv. 50 • 4 de 6 • Sem Tera • Species & Item Clause
                 </div>
               </button>
@@ -511,14 +515,14 @@ export const FriendlyBattleInviteModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleFormatSelect('singles')}
-                className={`p-3 rounded-xl border text-left transition-colors ${
+                className={`p-3 rounded-sm border text-left transition-colors ${
                   battleFormat === 'singles'
-                    ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                    : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                    ? 'bg-[#38C8E8]/10 border-[#38C8E8] text-[#F0F2F5]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-[#38C8E8]/40'
                 }`}
               >
-                <div className="text-xs font-bold">Singles Custom</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="font-display text-xs font-bold text-[#F0F2F5]">Singles Custom</div>
+                <div className="text-[11px] text-[#8793A1] mt-0.5">
                   1v1 • Equipe livre ou regras customizadas
                 </div>
               </button>
@@ -526,14 +530,14 @@ export const FriendlyBattleInviteModal: React.FC = () => {
           </div>
 
           {/* Regras Customizadas (Custom Rules) */}
-          <div className="rounded-xl bg-slate-950/80 border border-slate-800 overflow-hidden">
+          <div className="rounded-sm bg-[#080A0E] border border-[#28313C] overflow-hidden">
             <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-400" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F0F2F5]">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#38C8E8]" />
                   <span>Regras Customizadas (Custom Rules)</span>
                 </div>
-                <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                <p className="text-[11px] text-[#8793A1] truncate mt-0.5">
                   {usingDefaultDoubles
                     ? 'Padrão Doubles ativo (Lv. 50, 4 de 6, Sem Tera, Species & Item Clause)'
                     : activeCustomRules.length === 0
@@ -550,7 +554,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                     type="button"
                     onClick={handleRestoreDoublesDefaults}
                     title="Restaurar Doubles com regras padrão"
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-indigo-300 transition-colors"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-[#1A2029] border border-[#28313C] hover:border-[#38C8E8]/50 font-mono text-[10px] uppercase tracking-wider font-semibold text-[#38C8E8] transition-colors"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Padrão Doubles</span>
@@ -560,7 +564,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                   type="button"
                   aria-expanded={showCustomRulesPanel}
                   onClick={() => setShowCustomRulesPanel((prev) => !prev)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-white transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-[#1A2029] border border-[#28313C] hover:border-[#38C8E8]/50 font-mono text-[10px] uppercase tracking-wider font-semibold text-[#F0F2F5] transition-colors"
                 >
                   <span>{showCustomRulesPanel ? 'Ocultar' : 'Personalizar'}</span>
                   {showCustomRulesPanel ? (
@@ -573,28 +577,28 @@ export const FriendlyBattleInviteModal: React.FC = () => {
             </div>
 
             {showCustomRulesPanel && (
-              <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-800 space-y-3">
+              <div className="px-3.5 pb-3.5 pt-2 border-t border-[#28313C] space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
                   {FRIENDLY_CUSTOM_RULE_OPTIONS.map((opt) => {
                     const checked = presetRules.includes(opt.rule);
                     return (
                       <label
                         key={opt.rule}
-                        className={`flex items-start gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${
+                        className={`flex items-start gap-2 p-2 rounded-sm border cursor-pointer transition-colors ${
                           checked
-                            ? 'bg-indigo-600/15 border-indigo-500/60 text-white'
-                            : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700'
+                            ? 'bg-[#38C8E8]/10 border-[#38C8E8]/60 text-[#F0F2F5]'
+                            : 'bg-[#11151B] border-[#28313C] text-[#8793A1] hover:border-[#38C8E8]/40'
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => handleTogglePresetRule(opt.rule)}
-                          className="mt-0.5 rounded border-slate-600 bg-slate-950 text-indigo-500 focus:ring-indigo-500"
+                          className="mt-0.5 rounded-sm border-[#28313C] bg-[#080A0E] text-[#38C8E8] focus:ring-[#38C8E8]"
                         />
                         <div className="min-w-0">
-                          <div className="text-[11px] font-bold leading-tight">{opt.label}</div>
-                          <div className="text-[10px] text-slate-400 leading-snug">
+                          <div className="text-[11px] font-bold leading-tight text-[#F0F2F5]">{opt.label}</div>
+                          <div className="text-[10px] text-[#8793A1] leading-snug">
                             {opt.description}
                           </div>
                         </div>
@@ -606,7 +610,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                 <div className="space-y-1">
                   <label
                     htmlFor="friendly-extra-custom-rules"
-                    className="block text-[11px] font-semibold text-slate-300"
+                    className="block font-mono text-[10px] uppercase tracking-wider font-semibold text-[#8793A1]"
                   >
                     Regras adicionais no padrão Showdown (separadas por vírgula)
                   </label>
@@ -619,7 +623,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                       if (errorMessage) setErrorMessage(null);
                     }}
                     placeholder="Ex.: Max Team Size = 4, Cancel Mod"
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-indigo-500 focus:outline-none text-xs text-white placeholder:text-slate-500"
+                    className="w-full px-3 py-2 rounded-sm bg-[#11151B] border border-[#28313C] focus:border-[#38C8E8] focus:outline-none text-xs text-[#F0F2F5] placeholder:text-[#8793A1]/60"
                   />
                 </div>
               </div>
@@ -631,21 +635,21 @@ export const FriendlyBattleInviteModal: React.FC = () => {
             <div className="flex items-center justify-between">
               <label
                 htmlFor="friendly-team-select"
-                className="block text-xs font-semibold text-slate-200"
+                className="block font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1]"
               >
                 Sua Equipe
               </label>
               <Link
                 to="/team-builder"
                 onClick={closeInviteModal}
-                className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+                className="font-mono text-[11px] uppercase tracking-wider font-semibold text-[#38C8E8] hover:underline"
               >
                 Editar equipes
               </Link>
             </div>
 
             {availableTeams.length === 0 ? (
-              <div className="rounded-xl bg-amber-950/40 border border-amber-800/60 p-3 text-xs text-amber-200 flex items-start gap-2">
+              <div className="rounded-sm bg-amber-950/40 border border-amber-800/60 p-3 text-xs text-amber-200 flex items-start gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
                 <div>
                   Você ainda não possui equipes com Pokémon.{' '}
@@ -667,7 +671,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                   setSelectedTeamId(e.target.value);
                   if (errorMessage) setErrorMessage(null);
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm text-white"
+                className="w-full px-3.5 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] focus:border-[#38C8E8] focus:outline-none text-sm text-[#F0F2F5]"
               >
                 {availableTeams.map((team) => {
                   const count = team.members.filter(Boolean).length;
@@ -682,18 +686,18 @@ export const FriendlyBattleInviteModal: React.FC = () => {
           </div>
 
           {(errorMessage || offlineTargetMessage || liveCompatibilityIssues.length > 0) && (
-            <div className="rounded-xl bg-rose-950/60 border border-rose-800/70 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2">
+            <div className="rounded-sm bg-rose-950/60 border border-rose-800/80 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
               <span>{errorMessage || offlineTargetMessage || liveCompatibilityIssues[0]}</span>
             </div>
           )}
           </div>
 
-          <div className="shrink-0 px-5 py-3.5 bg-slate-950/95 border-t border-slate-800 flex items-center justify-end gap-2">
+          <div className="shrink-0 px-5 py-3.5 bg-[#080A0E] border-t border-[#28313C] flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={closeInviteModal}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-colors"
+              className="px-4 py-2 rounded-sm bg-[#1A2029] border border-[#28313C] hover:border-[#38C8E8]/50 font-mono text-xs uppercase tracking-wider font-semibold text-[#F0F2F5] transition-colors"
             >
               Cancelar
             </button>
@@ -705,7 +709,7 @@ export const FriendlyBattleInviteModal: React.FC = () => {
                 liveCompatibilityIssues.length > 0 ||
                 isTargetOffline
               }
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-white shadow transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5CD6F0] disabled:opacity-50 disabled:cursor-not-allowed font-mono text-xs uppercase tracking-wider font-bold text-[#080A0E] transition-colors"
             >
               {isSubmitting ? (
                 <>

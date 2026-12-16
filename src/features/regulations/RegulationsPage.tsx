@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ShieldCheck,
   Plus,
   Pencil,
   Trash2,
@@ -30,6 +29,7 @@ import {
 } from './components/RegulationFormModal';
 import { RegulationPokemonManager } from './components/RegulationPokemonManager';
 import { ImportRegulationModal } from './components/ImportRegulationModal';
+import { GlsCornerTicks, GlsGlyphRegulations, GlsSectionHeader } from '../../components/gls';
 
 export const RegulationsPage: React.FC = () => {
   const session = useAuthStore((s) => s.session);
@@ -101,48 +101,47 @@ export const RegulationsPage: React.FC = () => {
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
-      <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-white">Regulações Competitivas</h2>
-          <p className="text-sm text-slate-400">
-            Crie formatos personalizados, defina o jogo de referência e controle quais Pokémon são permitidos.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium text-slate-200 transition-colors"
-          >
-            <Upload className="w-4 h-4 text-indigo-400" />
-            <span>Importar</span>
-          </button>
-
-          {userRegulations.length > 0 && (
+      <GlsSectionHeader
+        code="GLS / 001"
+        title="Regulações Competitivas"
+        glyph={<GlsGlyphRegulations className="w-4 h-4" />}
+        subtitle="Crie formatos personalizados, defina o jogo de referência e controle quais Pokémon são permitidos."
+        rightSlot={
+          <>
             <button
               type="button"
-              onClick={() => downloadRegulationsFile(userRegulations)}
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium text-slate-200 transition-colors"
+              onClick={() => setIsImportModalOpen(true)}
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-sm bg-[#11151B] hover:bg-[#1A2029] border border-[#28313C] hover:border-[#38C8E8]/50 text-xs sm:text-sm font-medium text-[#F0F2F5] transition-colors"
             >
-              <Download className="w-4 h-4 text-emerald-400" />
-              <span>Exportar Todas</span>
+              <Upload className="w-4 h-4 text-[#38C8E8]" />
+              <span>Importar</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition-colors shadow"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nova Regulação</span>
-          </button>
-        </div>
-      </div>
+            {userRegulations.length > 0 && (
+              <button
+                type="button"
+                onClick={() => downloadRegulationsFile(userRegulations)}
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-sm bg-[#11151B] hover:bg-[#1A2029] border border-[#28313C] hover:border-emerald-500/50 text-xs sm:text-sm font-medium text-[#F0F2F5] transition-colors"
+              >
+                <Download className="w-4 h-4 text-emerald-400" />
+                <span>Exportar Todas</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5cd4ef] text-xs sm:text-sm font-semibold text-[#080A0E] transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nova Regulação</span>
+            </button>
+          </>
+        }
+      />
 
       {importFeedback && (
-        <div className="rounded-xl bg-emerald-950/40 border border-emerald-700/60 px-4 py-3 flex items-center justify-between gap-3 text-xs text-emerald-200">
+        <div className="rounded-sm bg-emerald-950/40 border border-emerald-700/60 px-4 py-3 flex items-center justify-between gap-3 text-xs text-emerald-200">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{importFeedback}</span>
@@ -151,7 +150,7 @@ export const RegulationsPage: React.FC = () => {
             type="button"
             onClick={() => setImportFeedback(null)}
             aria-label="Fechar aviso"
-            className="p-1 rounded hover:bg-emerald-900/50 text-emerald-300"
+            className="p-1 rounded-sm hover:bg-emerald-900/50 text-emerald-300"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -159,11 +158,11 @@ export const RegulationsPage: React.FC = () => {
       )}
 
       {userRegulations.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-12 text-center space-y-4">
-          <ShieldCheck className="w-12 h-12 text-indigo-400 mx-auto" />
+        <div className="rounded-sm border border-dashed border-[#28313C] bg-[#11151B]/60 p-12 text-center space-y-4">
+          <GlsGlyphRegulations className="w-12 h-12 text-[#38C8E8] mx-auto" />
           <div className="space-y-1">
-            <h3 className="text-lg font-semibold text-white">Nenhuma regulação criada ainda</h3>
-            <p className="text-sm text-slate-400 max-w-md mx-auto">
+            <h3 className="font-display text-lg font-semibold text-[#F0F2F5]">Nenhuma regulação criada ainda</h3>
+            <p className="text-sm text-[#8793A1] max-w-md mx-auto">
               Crie uma regulação do zero ou importe um arquivo .json / código compartilhado por outro organizador.
             </p>
           </div>
@@ -171,7 +170,7 @@ export const RegulationsPage: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5cd4ef] text-sm font-semibold text-[#080A0E]"
             >
               <Plus className="w-4 h-4" />
               <span>Criar Primeira Regulação</span>
@@ -179,9 +178,9 @@ export const RegulationsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsImportModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium text-slate-200"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#1A2029] hover:bg-[#28313C] border border-[#28313C] text-sm font-medium text-[#F0F2F5]"
             >
-              <Upload className="w-4 h-4 text-indigo-400" />
+              <Upload className="w-4 h-4 text-[#38C8E8]" />
               <span>Importar Regulação (.json)</span>
             </button>
           </div>
@@ -215,20 +214,21 @@ export const RegulationsPage: React.FC = () => {
                 <div
                   key={reg.id}
                   onClick={() => setActiveRegulationId(reg.id)}
-                  className={`w-full md:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.75rem)] max-w-md cursor-pointer rounded-2xl p-5 border transition-all flex flex-col justify-between gap-4 ${
+                  className={`relative w-full md:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.75rem)] max-w-md cursor-pointer rounded-sm p-5 border transition-colors flex flex-col justify-between gap-4 ${
                     isSelected
-                      ? 'bg-slate-900 border-indigo-500 ring-1 ring-indigo-500/50'
-                      : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+                      ? 'bg-[#1A2029]/90 border-[#38C8E8]'
+                      : 'bg-[#11151B] border-[#28313C] hover:border-[#38C8E8]/50'
                   }`}
                 >
+                  {isSelected && <GlsCornerTicks active />}
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-bold text-base text-white leading-snug">{reg.name}</h3>
+                      <h3 className="font-display font-bold text-base text-[#F0F2F5] leading-snug">{reg.name}</h3>
                       <span
-                        className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                        className={`shrink-0 font-mono text-[10px] font-semibold px-2 py-0.5 rounded-sm border ${
                           isOnlySelected
-                            ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/70'
-                            : 'bg-indigo-950/70 text-indigo-300 border-indigo-700/70'
+                            ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/70'
+                            : 'bg-[#080A0E] text-[#38C8E8] border-[#38C8E8]/50'
                         }`}
                       >
                         {getRuleTypeLabel(reg.ruleType)}
@@ -236,32 +236,32 @@ export const RegulationsPage: React.FC = () => {
                     </div>
 
                     {reg.description && (
-                      <p className="text-xs text-slate-400 line-clamp-2">{reg.description}</p>
+                      <p className="text-xs text-[#8793A1] line-clamp-2">{reg.description}</p>
                     )}
                     {reg.sourceTournamentId && (
-                      <p className="text-xs text-indigo-300">
+                      <p className="text-xs text-[#38C8E8]">
                         {canEditReg
                           ? 'Vinculada ao seu campeonato. Edições aqui atualizam o torneio automaticamente.'
                           : 'Vinculada ao campeonato. Duplique para editar uma cópia independente.'}
                       </p>
                     )}
 
-                    <div className="text-xs text-slate-300 space-y-1 pt-1">
-                      <p className="text-slate-400">
-                        Jogo: <span className="text-slate-200">{getVersionLabel(reg.versionGroup)}</span>
+                    <div className="text-xs text-[#8793A1] space-y-1 pt-1 font-mono">
+                      <p>
+                        Jogo: <span className="text-[#F0F2F5]">{getVersionLabel(reg.versionGroup)}</span>
                       </p>
-                      <p className="text-slate-400">
+                      <p>
                         Formato:{' '}
-                        <span className="uppercase font-semibold text-indigo-300">
+                        <span className="uppercase font-semibold text-[#38C8E8]">
                           {reg.battleFormat}
                         </span>
                       </p>
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800/80 space-y-2.5">
+                  <div className="pt-3 border-t border-[#28313C] space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs">
+                      <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
                         {isOnlySelected ? (
                           <span className="inline-flex items-center gap-1 text-emerald-400">
                             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -283,7 +283,7 @@ export const RegulationsPage: React.FC = () => {
                           type="button"
                           onClick={() => handleOpenEdit(reg)}
                           title="Editar detalhes"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                          className="p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>}
@@ -291,7 +291,7 @@ export const RegulationsPage: React.FC = () => {
                           type="button"
                           onClick={() => duplicateRegulation(reg.id)}
                           title="Duplicar regulação"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                          className="p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
                         >
                           <Copy className="w-4 h-4" />
                         </button>
@@ -299,7 +299,7 @@ export const RegulationsPage: React.FC = () => {
                           type="button"
                           onClick={() => deleteRegulation(reg.id)}
                           title="Excluir regulação"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800"
+                          className="p-1.5 rounded-sm text-[#8793A1] hover:text-rose-400 hover:bg-[#1A2029]"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -314,7 +314,7 @@ export const RegulationsPage: React.FC = () => {
                         type="button"
                         onClick={() => downloadRegulationsFile([reg])}
                         title="Baixar arquivo .json desta regulação"
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-800 border border-slate-700/70 text-xs font-medium text-emerald-300 transition-colors"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-[#080A0E] hover:bg-[#1A2029] border border-[#28313C] text-xs font-mono font-medium text-emerald-300 transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Exportar .json</span>
@@ -324,7 +324,7 @@ export const RegulationsPage: React.FC = () => {
                         type="button"
                         onClick={() => handleCopyRegulationJson(reg)}
                         title="Copiar JSON para compartilhar no chat"
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-800 border border-slate-700/70 text-xs font-medium text-slate-300 transition-colors"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-[#080A0E] hover:bg-[#1A2029] border border-[#28313C] text-xs font-mono font-medium text-[#F0F2F5] transition-colors"
                       >
                         {copiedRegId === reg.id ? (
                           <>
@@ -333,7 +333,7 @@ export const RegulationsPage: React.FC = () => {
                           </>
                         ) : (
                           <>
-                            <Copy className="w-3.5 h-3.5" />
+                            <Copy className="w-3.5 h-3.5 text-[#38C8E8]" />
                             <span>Copiar JSON</span>
                           </>
                         )}
@@ -346,11 +346,11 @@ export const RegulationsPage: React.FC = () => {
           </div>
 
           {selectedRegulation && (
-            <div className="pt-4 border-t border-slate-800 space-y-4">
+            <div className="pt-4 border-t border-[#28313C] space-y-4">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-5 h-5 text-indigo-400" />
-                <h3 className="text-lg font-bold text-white">
-                  Pokémon da Regulação: <span className="text-indigo-400">{selectedRegulation.name}</span>
+                <SlidersHorizontal className="w-5 h-5 text-[#38C8E8]" />
+                <h3 className="font-display text-lg font-bold text-[#F0F2F5]">
+                  Pokémon da Regulação: <span className="text-[#38C8E8]">{selectedRegulation.name}</span>
                 </h3>
               </div>
 

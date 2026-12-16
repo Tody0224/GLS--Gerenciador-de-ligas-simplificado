@@ -54,7 +54,7 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
   });
   const dragClasses = (index: number) =>
     `${draggedSlot === index ? 'opacity-50' : ''} ${
-      dragOverSlot === index && draggedSlot !== index ? 'ring-2 ring-indigo-500' : ''
+      dragOverSlot === index && draggedSlot !== index ? 'ring-1 ring-[#38C8E8]' : ''
     }`;
 
   return (
@@ -77,14 +77,14 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
               type="button"
               onClick={() => onSelectSlot(index)}
               {...dragProps(index, false)}
-              className={`showdown-team-slot min-h-[64px] flex items-center justify-center gap-2 px-3 py-3 rounded-xl border text-sm font-semibold transition-all ${dragClasses(index)} ${
+              className={`showdown-team-slot min-h-[64px] flex items-center justify-center gap-2 px-3 py-3 rounded-sm border text-xs font-mono uppercase tracking-wider transition-colors ${dragClasses(index)} ${
                 isSelected
-                  ? 'bg-slate-900 border-indigo-500 text-indigo-300 shadow-sm'
-                  : 'bg-slate-900/40 border-slate-800/90 text-slate-500 hover:text-slate-300 hover:border-slate-700'
+                  ? 'bg-[#1A2029] border-[#38C8E8] text-[#38C8E8]'
+                  : 'bg-[#11151B]/60 border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5] hover:border-[#38C8E8]/50'
               }`}
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
-              <span>Slot {index + 1}</span>
+              <span>Slot 0{index + 1}</span>
             </button>
           );
         }
@@ -97,14 +97,14 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
             role="presentation"
             data-selected={isSelected}
             {...dragProps(index, true)}
-            className={`showdown-team-slot group min-w-0 flex items-center gap-1 px-2 py-2 rounded-xl border transition-all ${dragClasses(index)} ${
+            className={`gls-pokedex-card showdown-team-slot group min-w-0 flex items-center gap-1.5 px-2 py-2 rounded-sm border transition-colors ${dragClasses(index)} ${
               !isAllowed
                 ? isSelected
-                  ? 'bg-rose-950/40 border-rose-500 text-white'
-                  : 'bg-rose-950/20 border-rose-800/70 text-rose-200'
+                  ? '[--gls-card-bg:#240F16] [--gls-card-hover-bg:#2C121B] border-rose-500 text-[#F0F2F5]'
+                  : '[--gls-card-bg:#190B10] [--gls-card-hover-bg:#220E16] border-rose-800/70 text-rose-200'
                 : isSelected
-                ? 'bg-slate-900 border-indigo-500 text-white shadow-md'
-                : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-900 hover:border-slate-700'
+                ? '[--gls-card-bg:#1A2029] [--gls-card-hover-bg:#202733] border-[#38C8E8] text-[#F0F2F5]'
+                : '[--gls-card-bg:#11151B] [--gls-card-hover-bg:#1A2029] border-[#28313C] text-[#F0F2F5] hover:border-[#38C8E8]/40'
             }`}
           >
             <button
@@ -117,11 +117,11 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
               <img
                 src={getOfficialSpriteUrl(member.pokemonId)}
                 alt={member.speciesName}
-                className="w-12 h-12 object-contain shrink-0"
+                className="w-11 h-11 object-contain shrink-0 bg-[#080A0E] border border-[#28313C] rounded-sm p-0.5"
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-1">
-                  <span className="text-[10px] font-mono text-slate-400">#{index + 1}</span>
+                  <span className="text-[10px] font-mono text-[#38C8E8]">#{index + 1}</span>
                   {!isAllowed ? (
                     <AlertTriangle className="w-2.5 h-2.5 text-rose-400 shrink-0" />
                   ) : (
@@ -131,7 +131,7 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
                     {member.nickname?.trim() || member.speciesName.replace(/-/g, ' ')}
                   </p>
                 </div>
-                <p className="text-[11px] text-slate-400 capitalize truncate leading-tight">
+                <p className="text-[11px] font-mono text-[#8793A1] capitalize truncate leading-tight">
                   {member.heldItem ? member.heldItem.replace(/-/g, ' ') : `Nv. ${member.level}`}
                 </p>
               </div>
@@ -141,7 +141,7 @@ export const TeamPokemonTabs: React.FC<TeamPokemonTabsProps> = ({
               type="button"
               onClick={() => onRemoveSlot(index)}
               aria-label={`Remover ${member.nickname?.trim() || member.speciesName.replace(/-/g, ' ')} do slot ${index + 1}`}
-              className="inline-flex items-center gap-1 rounded bg-rose-950/60 border border-rose-800/70 px-2 py-1.5 text-[10px] text-rose-200 hover:bg-rose-900/80 shrink-0"
+              className="inline-flex items-center gap-1 rounded-sm bg-[#080A0E] border border-rose-800/70 px-2 py-1.5 text-[10px] font-mono text-rose-300 hover:bg-rose-950/80 shrink-0"
             >
               <Trash2 className="w-3 h-3" />
               <span>Remover</span>

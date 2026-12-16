@@ -157,24 +157,25 @@ export const TournamentRegulationEditorModal: React.FC<
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#080A0E]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Editar Regulação do Campeonato"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-5xl h-[90vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden flex flex-col"
+        className="relative w-full max-w-5xl h-[90vh] rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 px-5 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div className="h-[2px] w-full gls-rainbow-line opacity-85 shrink-0" />
+        <div className="shrink-0 px-5 py-4 bg-[#080A0E] border-b border-[#28313C] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <ShieldCheck className="w-5 h-5 text-indigo-400 shrink-0" />
+            <ShieldCheck className="w-5 h-5 text-[#38C8E8] shrink-0" />
             <div className="min-w-0">
-              <h3 className="text-base sm:text-lg font-bold text-white truncate">
+              <h3 className="font-display text-base sm:text-lg font-bold text-[#F0F2F5] truncate">
                 Editar Regulação: {draft.name}
               </h3>
-              <p className="text-xs text-slate-400 truncate">
+              <p className="text-xs text-[#8793A1] truncate">
                 Altere regras e bana ou libere Pokémon diretamente no campeonato "{tournament.name}".
               </p>
             </div>
@@ -182,7 +183,7 @@ export const TournamentRegulationEditorModal: React.FC<
 
           <div className="flex items-center gap-2 shrink-0">
             {isSaving && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-indigo-300 font-medium">
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#38C8E8] font-medium">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>Salvando...</span>
               </span>
@@ -191,22 +192,22 @@ export const TournamentRegulationEditorModal: React.FC<
               type="button"
               onClick={onClose}
               aria-label="Fechar editor de regulação"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+              className="p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        <div className="shrink-0 px-5 py-2.5 bg-slate-950/60 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div className="shrink-0 px-5 py-2.5 bg-[#080A0E]/80 border-b border-[#28313C] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('pokemon')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm font-mono text-xs font-bold transition-colors ${
                 activeTab === 'pokemon'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-900 text-slate-300 border border-slate-800 hover:text-white'
+                  ? 'bg-[#38C8E8] text-[#080A0E]'
+                  : 'bg-[#11151B] text-[#8793A1] border border-[#28313C] hover:text-[#F0F2F5]'
               }`}
             >
               <Ban className="w-3.5 h-3.5" />
@@ -215,10 +216,10 @@ export const TournamentRegulationEditorModal: React.FC<
             <button
               type="button"
               onClick={() => setActiveTab('settings')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm font-mono text-xs font-bold transition-colors ${
                 activeTab === 'settings'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-900 text-slate-300 border border-slate-800 hover:text-white'
+                  ? 'bg-[#38C8E8] text-[#080A0E]'
+                  : 'bg-[#11151B] text-[#8793A1] border border-[#28313C] hover:text-[#F0F2F5]'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -228,7 +229,7 @@ export const TournamentRegulationEditorModal: React.FC<
 
           {feedback && (
             <div
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm border text-xs ${
                 feedback.type === 'ok'
                   ? 'bg-emerald-950/60 border-emerald-700/60 text-emerald-200'
                   : 'bg-rose-950/70 border-rose-800 text-rose-200'
@@ -244,7 +245,7 @@ export const TournamentRegulationEditorModal: React.FC<
           )}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 custom-scrollbar">
           {activeTab === 'pokemon' ? (
             <RegulationPokemonManager
               regulation={draft}
@@ -254,7 +255,7 @@ export const TournamentRegulationEditorModal: React.FC<
           ) : (
             <form onSubmit={handleSaveSettings} className="max-w-2xl mx-auto space-y-5">
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
                   Nome da Regulação *
                 </label>
                 <input
@@ -266,12 +267,12 @@ export const TournamentRegulationEditorModal: React.FC<
                     setDraft(next);
                   }}
                   placeholder="Ex: VGC Regulation H, Liga Regional..."
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
                   Descrição
                 </label>
                 <textarea
@@ -283,13 +284,13 @@ export const TournamentRegulationEditorModal: React.FC<
                     setDraft(next);
                   }}
                   placeholder="Descreva as regras gerais ou restrições deste formato..."
-                  className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
                     Jogo e Geração de Referência
                   </label>
                   <select
@@ -306,7 +307,7 @@ export const TournamentRegulationEditorModal: React.FC<
                       draftRef.current = next;
                       setDraft(next);
                     }}
-                    className="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                   >
                     {GAME_VERSION_OPTIONS.filter(
                       (opt) =>
@@ -321,7 +322,7 @@ export const TournamentRegulationEditorModal: React.FC<
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
                     Formato de Batalha
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -334,10 +335,10 @@ export const TournamentRegulationEditorModal: React.FC<
                           draftRef.current = next;
                           setDraft(next);
                         }}
-                        className={`py-2.5 px-3 rounded-lg border text-sm font-medium capitalize transition-colors ${
+                        className={`py-2.5 px-3 rounded-sm border text-sm font-medium capitalize transition-colors ${
                           draft.battleFormat === fmt
-                            ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                            ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#38C8E8]'
+                            : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-[#38C8E8]/40'
                         }`}
                       >
                         {fmt}
@@ -348,7 +349,7 @@ export const TournamentRegulationEditorModal: React.FC<
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
                   Como definir os Pokémon válidos?
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -362,17 +363,17 @@ export const TournamentRegulationEditorModal: React.FC<
                       draftRef.current = next;
                       setDraft(next);
                     }}
-                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                    className={`p-3.5 rounded-sm border text-left transition-colors ${
                       draft.ruleType === 'allow_all_except_banned'
-                        ? 'bg-rose-950/30 border-rose-500/80 text-white'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                        ? 'bg-rose-950/30 border-rose-500/80 text-[#F0F2F5]'
+                        : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-rose-500/40'
                     }`}
                   >
                     <div className="flex items-center gap-2 font-semibold text-sm text-rose-300">
                       <Ban className="w-4 h-4" />
                       <span>Lista de banidos</span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-[#8793A1] mt-1">
                       Todos os Pokémon podem jogar por padrão. Você escolhe quem está banido.
                     </p>
                   </button>
@@ -387,35 +388,35 @@ export const TournamentRegulationEditorModal: React.FC<
                       draftRef.current = next;
                       setDraft(next);
                     }}
-                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                    className={`p-3.5 rounded-sm border text-left transition-colors ${
                       draft.ruleType === 'only_selected'
-                        ? 'bg-emerald-950/30 border-emerald-500/80 text-white'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                        ? 'bg-emerald-950/30 border-emerald-500/80 text-[#F0F2F5]'
+                        : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-emerald-500/40'
                     }`}
                   >
                     <div className="flex items-center gap-2 font-semibold text-sm text-emerald-300">
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Somente selecionados</span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-[#8793A1] mt-1">
                       Apenas os Pokémon marcados como permitidos podem ser usados no campeonato.
                     </p>
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#28313C]">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800"
+                  className="px-4 py-2 rounded-sm bg-[#1A2029] hover:bg-[#28313C] border border-[#28313C] text-xs font-semibold text-[#F0F2F5]"
                 >
                   Fechar
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-semibold text-white transition-colors"
+                  className="px-5 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5CD4EE] disabled:opacity-50 text-xs font-mono font-bold uppercase tracking-wider text-[#080A0E] transition-colors"
                 >
                   Salvar Configurações
                 </button>

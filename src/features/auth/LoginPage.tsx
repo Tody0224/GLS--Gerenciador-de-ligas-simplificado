@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useToastStore } from '../../store/useToastStore';
+import { GlsBrandMark, GlsCornerTicks, GlsGlyphAuth } from '../../components/gls';
 
 type AuthMode = 'login' | 'register';
 
@@ -93,39 +94,41 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#060913] text-slate-100 flex flex-col justify-center items-center px-4 py-10 arena-grid-bg">
-      <div className="w-full max-w-md space-y-6">
+    <div className="min-h-screen bg-[#080A0E] text-[#F0F2F5] flex flex-col justify-center items-center px-4 py-10 arena-grid-bg">
+      <div className="w-full max-w-md space-y-6 animate-gls-fade">
         <div className="flex items-center justify-between">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[#8793A1] hover:text-[#F0F2F5] transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#38C8E8]" />
             <span>Voltar ao início</span>
           </Link>
+          <span className="font-mono text-[10px] tracking-[0.16em] text-[#8793A1] uppercase inline-flex items-center gap-1.5">
+            <GlsGlyphAuth className="w-3.5 h-3.5 text-[#38C8E8]" />
+            AUTH / 001
+          </span>
         </div>
 
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center font-display font-extrabold text-xl text-white shadow-lg shadow-indigo-600/30 mx-auto">
-            GLS
-          </div>
-          <h1 className="font-display text-2xl font-extrabold text-white tracking-tight">
-            GLS
-          </h1>
-          <p className="text-xs text-slate-400">
+        <div className="flex flex-col items-center text-center space-y-1.5">
+          <GlsBrandMark size="lg" showText={false} />
+          <h1 className="sr-only">GLS</h1>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8793A1]">
             Gerenciador de Ligas Simplificado
           </p>
         </div>
 
-        <div className="gls-panel shadow-2xl overflow-hidden">
-          <div className="grid grid-cols-2 border-b border-slate-800 bg-[#060913]/60">
+        <div className="relative gls-panel shadow-2xl overflow-hidden">
+          <GlsCornerTicks active />
+          <div className="h-[2px] w-full gls-rainbow-line opacity-85" />
+          <div className="grid grid-cols-2 border-b border-[#28313C] bg-[#080A0E]/70">
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className={`py-3.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors ${
+              className={`py-3.5 text-xs font-mono font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border-b-2 ${
                 mode === 'login'
-                  ? 'bg-[#0B1120] text-indigo-400 border-b-2 border-indigo-500'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#11151B] text-[#38C8E8] border-[#38C8E8]'
+                  : 'border-transparent text-[#8793A1] hover:text-[#F0F2F5]'
               }`}
             >
               <LogIn className="w-4 h-4" />
@@ -134,10 +137,10 @@ export const LoginPage: React.FC = () => {
             <button
               type="button"
               onClick={() => switchMode('register')}
-              className={`py-3.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors ${
+              className={`py-3.5 text-xs font-mono font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors border-b-2 ${
                 mode === 'register'
-                  ? 'bg-[#0B1120] text-indigo-400 border-b-2 border-indigo-500'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#11151B] text-[#38C8E8] border-[#38C8E8]'
+                  : 'border-transparent text-[#8793A1] hover:text-[#F0F2F5]'
               }`}
             >
               <UserPlus className="w-4 h-4" />
@@ -147,7 +150,7 @@ export const LoginPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
             {error && (
-              <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200">
+              <div className="p-3 rounded-sm bg-rose-950/70 border border-rose-700/70 text-xs text-rose-200">
                 {error}
               </div>
             )}
@@ -155,12 +158,12 @@ export const LoginPage: React.FC = () => {
             <div className="space-y-1.5">
               <label
                 htmlFor="auth-username"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                className="block font-mono text-[11px] font-medium uppercase tracking-wider text-[#8793A1]"
               >
                 Nome de Usuário
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <User className="w-4 h-4 text-[#8793A1] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="auth-username"
                   type="text"
@@ -168,7 +171,7 @@ export const LoginPage: React.FC = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Digite seu nome de usuário"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#060913] border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:outline-none focus:border-[#38C8E8]"
                 />
               </div>
             </div>
@@ -176,12 +179,12 @@ export const LoginPage: React.FC = () => {
             <div className="space-y-1.5">
               <label
                 htmlFor="auth-password"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                className="block font-mono text-[11px] font-medium uppercase tracking-wider text-[#8793A1]"
               >
                 Senha
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-[#8793A1] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="auth-password"
                   type={showPassword ? 'text' : 'password'}
@@ -189,13 +192,13 @@ export const LoginPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Digite sua senha"
-                  className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#060913] border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:outline-none focus:border-[#38C8E8]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label="Mostrar ou ocultar senha"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8793A1] hover:text-[#F0F2F5]"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -206,12 +209,12 @@ export const LoginPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label
                   htmlFor="auth-confirm-password"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                  className="block font-mono text-[11px] font-medium uppercase tracking-wider text-[#8793A1]"
                 >
                   Confirmar Senha
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-[#8793A1] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="auth-confirm-password"
                     type={showPassword ? 'text' : 'password'}
@@ -219,24 +222,24 @@ export const LoginPage: React.FC = () => {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repita sua senha"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#060913] border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:outline-none focus:border-[#38C8E8]"
                   />
                 </div>
               </div>
             )}
 
             <div className="flex items-center justify-between pt-1">
-              <label className="inline-flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+              <label className="inline-flex items-center gap-2 text-xs text-[#8793A1] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-slate-700 bg-[#060913] text-indigo-600 focus:ring-indigo-500"
+                  className="rounded-sm border-[#28313C] bg-[#080A0E] text-[#38C8E8] focus:ring-[#38C8E8]"
                 />
                 <span>Manter conectado</span>
               </label>
 
-              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#8793A1]">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                 SHA-256 Local
               </span>
@@ -245,7 +248,7 @@ export const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition-colors flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-sm bg-[#38C8E8] hover:bg-[#5cd4ef] disabled:opacity-50 text-sm font-semibold text-[#080A0E] transition-colors flex items-center justify-center gap-2"
             >
               {mode === 'login' ? (
                 <>
@@ -264,19 +267,19 @@ export const LoginPage: React.FC = () => {
 
         <div className="gls-panel p-4 flex items-center justify-between gap-3">
           <div className="space-y-0.5 text-xs">
-            <p className="font-semibold text-slate-200 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            <p className="font-semibold text-[#F0F2F5] flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#38C8E8]" />
               <span>Acesso rápido de demonstração</span>
             </p>
-            <p className="text-slate-400">
-              Usuário: <strong className="text-indigo-300 font-mono">treinador</strong> • Senha:{' '}
-              <strong className="text-indigo-300 font-mono">1234</strong>
+            <p className="text-[#8793A1]">
+              Usuário: <strong className="text-[#38C8E8] font-mono">treinador</strong> • Senha:{' '}
+              <strong className="text-[#38C8E8] font-mono">1234</strong>
             </p>
           </div>
           <button
             type="button"
             onClick={handleFillDemoAccount}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-indigo-300 shrink-0 transition-colors"
+            className="px-3 py-1.5 rounded-sm bg-[#1A2029] hover:bg-[#28313C] border border-[#28313C] text-xs font-mono font-medium text-[#38C8E8] shrink-0 transition-colors"
           >
             Preencher
           </button>

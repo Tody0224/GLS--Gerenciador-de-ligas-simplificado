@@ -169,7 +169,7 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
 
   if (!auction) {
     return (
-      <div className="rounded-2xl border border-rose-800 bg-rose-950/40 p-5 text-sm text-rose-200">
+      <div className="rounded-sm border border-rose-800/80 bg-rose-950/40 p-5 text-sm text-rose-200">
         O estado do leilão está ausente. Sincronize o campeonato ou contate o organizador.
       </div>
     );
@@ -196,25 +196,25 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
   if (auction.status === 'not_started') {
     const requiredPokemonCount = tournament.participants.length * auction.rosterSize;
     return (
-      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4">
+      <section className="rounded-sm border border-[#28313C] bg-[#11151B] p-6 space-y-4">
         <div className="flex items-center gap-3">
           <Gavel className="h-6 w-6 text-amber-400" />
           <div>
-            <h2 className="text-lg font-bold text-white">Leilão Pokémon</h2>
-            <p className="text-xs text-slate-400">
+            <h2 className="font-display text-lg font-bold text-[#F0F2F5]">Leilão Pokémon</h2>
+            <p className="text-xs text-[#8793A1]">
               Cada participante indica um Pokémon na sua vez; o organizador não escolhe os lotes.
             </p>
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-3 text-xs">
-          <div className="rounded-xl bg-slate-950 p-3 text-slate-300">
-            Saldo inicial: <strong>{auction.initialBudget} créditos</strong>
+          <div className="rounded-sm border border-[#28313C] bg-[#080A0E] p-3 text-[#8793A1]">
+            Saldo inicial: <strong className="font-mono text-[#F0F2F5] tabular-nums">{auction.initialBudget} créditos</strong>
           </div>
-          <div className="rounded-xl bg-slate-950 p-3 text-slate-300">
-            Incremento: <strong>{auction.minBidIncrement} créditos</strong>
+          <div className="rounded-sm border border-[#28313C] bg-[#080A0E] p-3 text-[#8793A1]">
+            Incremento: <strong className="font-mono text-[#F0F2F5] tabular-nums">{auction.minBidIncrement} créditos</strong>
           </div>
-          <div className="rounded-xl bg-slate-950 p-3 text-slate-300">
-            Tempo por lance: <strong>{auction.durationSeconds} segundos</strong>
+          <div className="rounded-sm border border-[#28313C] bg-[#080A0E] p-3 text-[#8793A1]">
+            Tempo por lance: <strong className="font-mono text-[#F0F2F5] tabular-nums">{auction.durationSeconds} segundos</strong>
           </div>
         </div>
         {isOrganizer && (
@@ -224,7 +224,7 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
             onClick={() =>
               void runAction(() => onStartAuction(eligiblePokemonIds))
             }
-            className="rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-sm bg-amber-500 hover:bg-amber-400 px-4 py-2.5 font-mono text-[11px] uppercase tracking-wider font-bold text-[#080A0E] disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
           >
             {working ? 'Iniciando...' : 'Iniciar leilão'}
           </button>
@@ -246,21 +246,21 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
   return (
     <div className="space-y-5">
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-800 bg-rose-950/70 p-3 text-xs text-rose-200">
+        <div role="alert" className="rounded-sm border border-rose-800/80 bg-rose-950/70 p-3 text-xs text-rose-200">
           {error}
         </div>
       )}
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
+      <section className="rounded-sm border border-[#28313C] bg-[#11151B] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Gavel className="h-5 w-5 text-amber-400" />
-            <h2 className="text-base font-bold text-white">
+            <h2 className="font-display text-base font-bold text-[#F0F2F5]">
               {auction.status === 'completed' ? 'Leilão concluído' : `Rodada ${auction.currentRound}`}
             </h2>
           </div>
           {activeLot && (
-            <div className="inline-flex items-center gap-1.5 rounded-lg bg-amber-950/60 px-3 py-1.5 text-xs font-bold text-amber-200">
+            <div className="inline-flex items-center gap-1.5 rounded-sm border border-amber-500/40 bg-amber-950/50 px-3 py-1.5 font-mono text-xs font-bold text-amber-200 tabular-nums">
               <Clock className="h-3.5 w-3.5" />
               {remainingSeconds}s
             </div>
@@ -269,17 +269,17 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {tournament.participants.map((participant) => (
-            <div key={participant.userId} className="rounded-xl bg-slate-950 p-3 text-xs">
-              <strong className="block truncate text-white">{participant.username}</strong>
-              <span className="text-slate-400">
+            <div key={participant.userId} className="rounded-sm border border-[#28313C] bg-[#080A0E] p-3 text-xs">
+              <strong className="block truncate text-[#F0F2F5]">{participant.username}</strong>
+              <span className="font-mono text-[11px] text-[#8793A1] tabular-nums">
                 {auction.rosters[participant.userId]?.length ?? 0}/{auction.rosterSize} Pokémon
               </span>
-              <span className="mt-1 flex items-center gap-1 text-amber-300">
+              <span className="mt-1 flex items-center gap-1 font-mono text-amber-300 tabular-nums">
                 <Coins className="h-3 w-3" />
                 {auction.balances[participant.userId] ?? auction.initialBudget}
               </span>
               {auction.currentNominatorUserId === participant.userId && (
-                <span className="mt-2 inline-flex rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-300">
+                <span className="mt-2 inline-flex rounded-sm border border-[#38C8E8]/40 bg-[#38C8E8]/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider font-bold text-[#38C8E8]">
                   Próxima indicação
                 </span>
               )}
@@ -288,34 +288,34 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
         </div>
 
         {auction.status === 'completed' ? (
-          <p className="rounded-xl border border-emerald-700/50 bg-emerald-950/25 p-4 text-sm text-emerald-200">
+          <p className="rounded-sm border border-emerald-700/60 bg-emerald-950/25 p-4 text-sm text-emerald-200">
             Todos os elencos de 10 Pokémon estão completos. Em cada partida, selecione 6 do seu elenco
             e escolha 4 para entrar em campo.
           </p>
         ) : activeLot ? (
-          <div className="space-y-4 rounded-xl border border-amber-700/40 bg-amber-950/15 p-4">
+          <div className="space-y-4 rounded-sm border border-amber-500/40 bg-amber-950/15 p-4">
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-amber-300">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-amber-300">
                 Pokémon em leilão
               </p>
-              <h3 className="text-lg font-bold text-white">
-                {pokemonById.get(activeLot.pokemonId)?.name ?? `Pokémon #${activeLot.pokemonId}`}
+              <h3 className="font-display text-lg font-bold capitalize text-[#F0F2F5]">
+                {pokemonById.get(activeLot.pokemonId)?.name.replace(/-/g, ' ') ?? `Pokémon #${activeLot.pokemonId}`}
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#8793A1]">
                 Indicado por{' '}
                 {tournament.participants.find((p) => p.userId === activeLot.nominatorUserId)?.username ??
                   activeLot.nominatorUserId}
-                {' · '}lance atual {activeLot.highestBid} créditos por{' '}
+                {' · '}lance atual <span className="font-mono text-amber-300 tabular-nums">{activeLot.highestBid}</span> créditos por{' '}
                 {tournament.participants.find((p) => p.userId === activeLot.highestBidderUserId)?.username ??
                   activeLot.highestBidderUserId}
               </p>
             </div>
 
-            <ol className="max-h-28 space-y-1 overflow-y-auto text-xs text-slate-300">
+            <ol className="max-h-28 space-y-1 overflow-y-auto text-xs text-[#F0F2F5]/85">
               {activeLot.bids.map((bid, index) => (
-                <li key={`${bid.userId}-${bid.createdAt}-${index}`} className="flex justify-between gap-2">
+                <li key={`${bid.userId}-${bid.createdAt}-${index}`} className="flex justify-between gap-2 border-b border-[#28313C]/60 pb-1 last:border-b-0">
                   <span>{tournament.participants.find((p) => p.userId === bid.userId)?.username ?? bid.userId}</span>
-                  <strong>{bid.amount} créditos</strong>
+                  <strong className="font-mono text-amber-300 tabular-nums">{bid.amount} créditos</strong>
                 </li>
               ))}
             </ol>
@@ -323,7 +323,7 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
             {canBid && (
               <form onSubmit={submitBid} className="flex flex-wrap items-end gap-2">
                 <label className="min-w-36 flex-1 space-y-1">
-                  <span className="block text-xs font-semibold text-slate-300">
+                  <span className="block font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1]">
                     Seu lance (mínimo {minimumBid})
                   </span>
                   <input
@@ -332,13 +332,13 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
                     step={1}
                     value={bidAmount}
                     onChange={(event) => setBidAmount(Number(event.target.value))}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                    className="w-full rounded-sm border border-[#28313C] bg-[#080A0E] px-3 py-2 font-mono text-sm text-[#F0F2F5] focus:border-[#38C8E8] focus:outline-none"
                   />
                 </label>
                 <button
                   type="submit"
                   disabled={working || remainingSeconds <= 0}
-                  className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-40"
+                  className="rounded-sm bg-amber-500 hover:bg-amber-400 px-4 py-2 font-mono text-[11px] uppercase tracking-wider font-bold text-[#080A0E] disabled:opacity-40 transition-colors"
                 >
                   {working ? 'Enviando...' : 'Dar lance'}
                 </button>
@@ -350,22 +350,22 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
               </p>
             )}
             {currentRoster.length >= auction.rosterSize && (
-              <p className="text-xs text-slate-400">Seu elenco está completo; você não pode dar mais lances.</p>
+              <p className="text-xs text-[#8793A1]">Seu elenco está completo; você não pode dar mais lances.</p>
             )}
           </div>
         ) : auction.currentNominatorUserId ? (
-          <div className="rounded-xl border border-indigo-700/40 bg-indigo-950/20 p-4 space-y-3">
+          <div className="rounded-sm border border-[#38C8E8]/40 bg-[#38C8E8]/5 p-4 space-y-3">
             {currentNominator && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+              <div className="flex items-center justify-between gap-3 rounded-sm border border-[#38C8E8]/40 bg-[#38C8E8]/10 px-3 py-2">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#38C8E8]">
                   Vez de indicar
                 </span>
-                <strong className="text-sm text-white">{currentNominator.username}</strong>
+                <strong className="font-display text-sm text-[#F0F2F5]">{currentNominator.username}</strong>
               </div>
             )}
-            <p className="text-sm text-slate-200">
+            <p className="text-sm text-[#F0F2F5]/85">
               Próxima indicação:{' '}
-              <strong className="text-white">
+              <strong className="text-[#F0F2F5]">
                 {tournament.participants.find((p) => p.userId === auction.currentNominatorUserId)?.username ??
                   auction.currentNominatorUserId}
               </strong>
@@ -373,12 +373,12 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
             {isCurrentNominator && (
               <>
                 <div className="relative">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8793A1]" />
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Buscar Pokémon para indicar..."
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-sm text-white"
+                    className="w-full rounded-sm border border-[#28313C] bg-[#080A0E] py-2 pl-9 pr-3 text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:border-[#38C8E8] focus:outline-none"
                   />
                 </div>
                 <PokemonStatSortSelect value={sortBy} onChange={setSortBy} />
@@ -394,10 +394,10 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
                       key={pokemon.id}
                       onClick={() => setSelectedPokemonId(pokemon.id)}
                       aria-pressed={selectedPokemonId === pokemon.id}
-                      className={`rounded-lg border px-3 py-2 text-left text-xs ${
+                      className={`rounded-sm border px-3 py-2 text-left text-xs capitalize transition-colors ${
                         selectedPokemonId === pokemon.id
                           ? 'border-amber-400 bg-amber-950/60 text-amber-100'
-                          : 'border-slate-700 bg-slate-950 text-slate-300'
+                          : 'border-[#28313C] bg-[#080A0E] text-[#8793A1] hover:border-[#38C8E8]/40 hover:text-[#F0F2F5]'
                       }`}
                     >
                       {pokemon.name}
@@ -407,25 +407,25 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
                 )}
                 <form onSubmit={submitNomination} className="flex flex-wrap items-end gap-2">
                   <label className="min-w-36 flex-1 space-y-1">
-                    <span className="block text-xs font-semibold text-slate-300">Lance inicial</span>
+                    <span className="block font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1]">Lance inicial</span>
                     <input
                       type="number"
                       min={1}
                       step={1}
                       value={openingBid}
                       onChange={(event) => setOpeningBid(Number(event.target.value))}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                      className="w-full rounded-sm border border-[#28313C] bg-[#080A0E] px-3 py-2 font-mono text-sm text-[#F0F2F5] focus:border-[#38C8E8] focus:outline-none"
                     />
                   </label>
                   <button
                     type="submit"
                     disabled={working || selectedPokemonId === null}
-                    className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-40"
+                    className="rounded-sm bg-[#38C8E8] hover:bg-[#5CD6F0] px-4 py-2 font-mono text-[11px] uppercase tracking-wider font-bold text-[#080A0E] disabled:opacity-40 transition-colors"
                   >
                     {working ? 'Abrindo...' : 'Indicar Pokémon'}
                   </button>
                 </form>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-[#8793A1]">
                   Sua indicação já é seu lance inicial. Se ninguém cobrir, você arremata pelo valor informado.
                 </p>
               </>
@@ -435,22 +435,22 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
       </section>
 
       {recentLots.length > 0 && (
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
+        <section className="rounded-sm border border-[#28313C] bg-[#11151B] p-4">
+          <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-[#F0F2F5]">
             <Clock className="h-4 w-4 text-amber-400" />
             Últimos arremates
           </h3>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {recentLots.map((lot) => (
-              <div key={lot.id} className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
-                <p className="truncate font-bold capitalize text-slate-200">
+              <div key={lot.id} className="rounded-sm border border-[#28313C] bg-[#080A0E] p-3 text-xs">
+                <p className="truncate font-bold capitalize text-[#F0F2F5]">
                   {pokemonById.get(lot.pokemonId)?.name.replace(/-/g, ' ') ?? `#${lot.pokemonId}`}
                 </p>
-                <p className="mt-1 truncate text-slate-500">
+                <p className="mt-1 truncate text-[#8793A1]">
                   {tournament.participants.find((participant) => participant.userId === lot.winnerUserId)?.username ??
                     lot.winnerUserId}
                 </p>
-                <p className="mt-2 font-bold text-amber-300">{lot.finalPrice ?? lot.highestBid} créditos</p>
+                <p className="mt-2 font-mono font-bold text-amber-300 tabular-nums">{lot.finalPrice ?? lot.highestBid} créditos</p>
               </div>
             ))}
           </div>
@@ -458,15 +458,15 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
       )}
 
       {auction.status === 'completed' && (
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <h3 className="mb-3 text-sm font-bold text-white">Elencos conquistados</h3>
+        <section className="rounded-sm border border-[#28313C] bg-[#11151B] p-5">
+          <h3 className="mb-3 font-display text-sm font-bold text-[#F0F2F5]">Elencos conquistados</h3>
           <div className="grid gap-4 sm:grid-cols-2">
             {tournament.participants.map((participant) => (
-              <div key={participant.userId} className="rounded-xl bg-slate-950 p-3">
-                <p className="mb-2 text-xs font-semibold text-slate-200">{participant.username}</p>
+              <div key={participant.userId} className="rounded-sm border border-[#28313C] bg-[#080A0E] p-3">
+                <p className="mb-2 text-xs font-semibold text-[#F0F2F5]">{participant.username}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {(auction.rosters[participant.userId] ?? []).map((pokemonId) => (
-                    <span key={pokemonId} className="rounded-md bg-slate-800 px-2 py-1 text-[11px] text-slate-300">
+                    <span key={pokemonId} className="rounded-sm border border-[#28313C] bg-[#11151B] px-2 py-1 text-[11px] text-[#8793A1]">
                       {pokemonById.get(pokemonId)?.name ?? `#${pokemonId}`}
                     </span>
                   ))}
@@ -477,8 +477,8 @@ export const PokemonAuctionPanel: React.FC<PokemonAuctionPanelProps> = ({
         </section>
       )}
       {working && (
-        <p className="flex items-center gap-2 text-xs text-slate-400">
-          <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+        <p className="flex items-center gap-2 font-mono text-xs text-[#8793A1]">
+          <LoaderCircle className="h-3.5 w-3.5 animate-spin text-[#38C8E8]" />
           Sincronizando leilão...
         </p>
       )}

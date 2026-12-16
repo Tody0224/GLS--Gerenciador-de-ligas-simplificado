@@ -41,6 +41,7 @@ import {
 } from '../../domain/models/social';
 import { getVersionLabel } from '../../domain/constants/versionGroups';
 import { isTrainerOnline } from '../../domain/friendlyBattleRules';
+import { GlsCornerTicks, GlsGlyphSocial, GlsSectionHeader } from '../../components/gls';
 
 function formatMessageTime(iso: string): string {
   try {
@@ -423,30 +424,29 @@ export const AmigosPage: React.FC = () => {
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
-      <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h2 className="text-2xl font-bold text-white">Amigos & Chat</h2>
-          <p className="text-sm text-slate-400">
-            Adicione treinadores, converse, compartilhe regulações e convide amigos ou qualquer nick para batalhas amistosas.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => openFriendlyInviteModal()}
-          className="inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 border border-indigo-400/50 text-sm font-extrabold text-white shadow-lg shadow-indigo-600/30 transition-all shrink-0"
-        >
-          <Swords className="w-4 h-4" />
-          <span>Batalha Amistosa</span>
-        </button>
-      </div>
+      <GlsSectionHeader
+        code="GLS / 005"
+        title="Amigos & Chat"
+        subtitle="Adicione treinadores, converse, compartilhe regulações e convide amigos ou qualquer nick para batalhas amistosas."
+        glyph={<GlsGlyphSocial className="w-4 h-4" />}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => openFriendlyInviteModal()}
+            className="inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-sm bg-[#38C8E8] hover:bg-[#5CD6F0] font-mono text-xs uppercase tracking-wider font-bold text-[#080A0E] transition-colors shrink-0"
+          >
+            <Swords className="w-4 h-4" />
+            <span>Batalha Amistosa</span>
+          </button>
+        }
+      />
 
       {/* Faixa de Batalhas Amistosas Pendentes ou Ativas */}
       {activeFriendlyInvites.length > 0 && (
-        <div className="shrink-0 rounded-2xl bg-indigo-950/35 border border-indigo-500/40 px-4 py-3 space-y-2.5">
+        <div className="shrink-0 rounded-sm bg-[#11151B] border border-[#38C8E8]/45 px-4 py-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-indigo-200">
-              <Swords className="w-4 h-4 text-indigo-400" />
+            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider font-bold text-[#38C8E8]">
+              <Swords className="w-4 h-4 text-[#38C8E8]" />
               <span>Batalhas Amistosas ({activeFriendlyInvites.length})</span>
             </div>
 
@@ -455,11 +455,11 @@ export const AmigosPage: React.FC = () => {
                 (inv) => inv.status === 'pending' && inv.targetId === currentUserId
               ) && (
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-slate-300">Equipe p/ aceitar:</span>
+                  <span className="font-mono text-[11px] text-[#8793A1]">Equipe p/ aceitar:</span>
                   <select
                     value={quickAcceptTeamId}
                     onChange={(e) => setQuickAcceptTeamId(e.target.value)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    className="px-2.5 py-1 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#F0F2F5] focus:border-[#38C8E8] focus:outline-none"
                   >
                     {availableTeams.map((team) => (
                       <option key={team.id} value={team.id}>
@@ -472,7 +472,7 @@ export const AmigosPage: React.FC = () => {
           </div>
 
           {friendlyFeedback && (
-            <div className="px-3 py-1.5 rounded-lg bg-rose-950/70 border border-rose-800/70 text-xs text-rose-200">
+            <div className="px-3 py-1.5 rounded-sm bg-rose-950/70 border border-rose-800/80 text-xs text-rose-200">
               {friendlyFeedback}
             </div>
           )}
@@ -487,15 +487,15 @@ export const AmigosPage: React.FC = () => {
               return (
                 <div
                   key={inv.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs flex-1 min-w-[260px]"
+                  className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs flex-1 min-w-[260px]"
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-white truncate">
+                    <div className="font-bold text-[#F0F2F5] truncate">
                       {isIncomingPending
                         ? `${opponentName} te desafiou`
                         : `Amistoso contra ${opponentName}`}
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate">
+                    <div className="font-mono text-[11px] text-[#8793A1] truncate">
                       {formatFriendlyBattleLabel(inv.battleFormat, {
                         regulationName: inv.regulationName,
                         customRules: inv.customRules,
@@ -515,7 +515,7 @@ export const AmigosPage: React.FC = () => {
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleAcceptFriendlyFromList(inv.id)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 font-mono text-[11px] uppercase tracking-wider font-bold text-white"
                       >
                         {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
                         <span>Aceitar</span>
@@ -525,7 +525,7 @@ export const AmigosPage: React.FC = () => {
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleJoinFriendlyFromList(inv.id)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-bold text-white"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm bg-[#38C8E8] hover:bg-[#5CD6F0] disabled:opacity-50 font-mono text-[11px] uppercase tracking-wider font-bold text-[#080A0E]"
                       >
                         {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
                         <span>Abrir Arena</span>
@@ -536,7 +536,7 @@ export const AmigosPage: React.FC = () => {
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleDeclineFriendlyFromList(inv.id)}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-xs font-semibold text-slate-300 hover:text-rose-200"
+                      className="px-2.5 py-1.5 rounded-sm bg-[#1A2029] border border-[#28313C] hover:border-rose-700/70 hover:bg-rose-950 font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1] hover:text-rose-200"
                     >
                       {isIncomingPending ? 'Recusar' : 'Cancelar'}
                     </button>
@@ -550,8 +550,8 @@ export const AmigosPage: React.FC = () => {
 
       {/* Faixa de Batalhas Amistosas de Amigos ao Vivo para Assistir */}
       {spectatableBattles.length > 0 && (
-        <div className="shrink-0 rounded-2xl bg-emerald-950/30 border border-emerald-500/40 px-4 py-3 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
+        <div className="shrink-0 rounded-sm bg-[#11151B] border border-emerald-500/45 px-4 py-3 space-y-2">
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider font-bold text-emerald-300">
             <Eye className="w-4 h-4 text-emerald-400" />
             <span>Amigos em Batalha ao Vivo ({spectatableBattles.length})</span>
           </div>
@@ -561,13 +561,13 @@ export const AmigosPage: React.FC = () => {
               return (
                 <div
                   key={battle.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs flex-1 min-w-[260px]"
+                  className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs flex-1 min-w-[260px]"
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-white truncate">
+                    <div className="font-bold text-[#F0F2F5] truncate">
                       {battle.challengerUsername} vs {battle.targetUsername}
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate">
+                    <div className="font-mono text-[11px] text-[#8793A1] truncate">
                       {formatFriendlyBattleLabel(battle.battleFormat, {
                         regulationName: battle.regulationName,
                         customRules: battle.customRules,
@@ -581,7 +581,7 @@ export const AmigosPage: React.FC = () => {
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handleSpectateFriendlyFromList(battle.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 font-mono text-[11px] uppercase tracking-wider font-bold text-white shrink-0"
                   >
                     {isBusy ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -601,16 +601,17 @@ export const AmigosPage: React.FC = () => {
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-hidden">
         {/* COLUNA ESQUERDA: Adicionar Amigo + Lista de Amigos / Solicitações */}
         <aside
-          className={`lg:col-span-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col overflow-hidden ${
+          className={`relative lg:col-span-4 rounded-sm bg-[#11151B] border border-[#28313C] flex flex-col overflow-hidden ${
             mobileShowChat ? 'hidden lg:flex' : 'flex'
           }`}
         >
+          <GlsCornerTicks />
           {/* Formulário Adicionar Amigo */}
-          <div className="p-4 border-b border-slate-800 space-y-2.5 bg-slate-900/95">
+          <div className="p-4 border-b border-[#28313C] space-y-2.5 bg-[#11151B]">
             <form onSubmit={handleSendFriendRequestSubmit} className="relative">
               <label
                 htmlFor="add-friend-username"
-                className="block text-xs font-semibold text-slate-300 mb-1.5"
+                className="block font-mono text-[10px] uppercase tracking-[0.14em] font-semibold text-[#8793A1] mb-1.5"
               >
                 Adicionar Treinador
               </label>
@@ -625,12 +626,12 @@ export const AmigosPage: React.FC = () => {
                       if (requestFeedback) setRequestFeedback(null);
                     }}
                     placeholder="Nome de usuário (ex.: cynthia, red)"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-xs text-white placeholder:text-slate-500"
+                    className="w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] focus:border-[#38C8E8] focus:outline-none text-xs text-[#F0F2F5] placeholder:text-[#8793A1]/60"
                   />
 
                   {/* Autocomplete de treinadores cadastrados */}
                   {trainerSuggestions.length > 0 && (
-                    <div className="absolute left-0 right-0 top-full mt-1 z-20 rounded-xl bg-slate-950 border border-slate-700 shadow-xl overflow-hidden">
+                    <div className="absolute left-0 right-0 top-full mt-1 z-20 rounded-sm bg-[#080A0E] border border-[#28313C] shadow-xl overflow-hidden">
                       {trainerSuggestions.map((u) => (
                         <button
                           key={u.id}
@@ -651,10 +652,10 @@ export const AmigosPage: React.FC = () => {
                               });
                             }
                           }}
-                          className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-indigo-600/20 flex items-center justify-between"
+                          className="w-full px-3 py-2 text-left text-xs text-[#F0F2F5] hover:bg-[#38C8E8]/15 flex items-center justify-between"
                         >
                           <span className="font-semibold">{u.username}</span>
-                          <span className="text-[11px] text-indigo-400">+ Adicionar</span>
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#38C8E8]">+ Adicionar</span>
                         </button>
                       ))}
                     </div>
@@ -664,7 +665,7 @@ export const AmigosPage: React.FC = () => {
                 <button
                   type="submit"
                   title="Enviar solicitação de amizade"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shrink-0 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5CD6F0] font-mono text-[11px] uppercase tracking-wider font-bold text-[#080A0E] shrink-0 transition-colors"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>Adicionar</span>
@@ -674,7 +675,7 @@ export const AmigosPage: React.FC = () => {
 
             {requestFeedback && (
               <div
-                className={`px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-2 ${
+                className={`px-3 py-2 rounded-sm text-xs flex items-center justify-between gap-2 ${
                   requestFeedback.type === 'success'
                     ? 'bg-emerald-950/60 border border-emerald-800/70 text-emerald-200'
                     : 'bg-rose-950/60 border border-rose-800/70 text-rose-200'
@@ -696,10 +697,10 @@ export const AmigosPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSidebarTab('friends')}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-sm font-mono text-[11px] uppercase tracking-wider font-semibold transition-colors border ${
                   sidebarTab === 'friends'
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-950 text-slate-400 hover:text-white'
+                    ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
@@ -709,16 +710,16 @@ export const AmigosPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSidebarTab('requests')}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-sm font-mono text-[11px] uppercase tracking-wider font-semibold transition-colors border ${
                   sidebarTab === 'requests'
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-950 text-slate-400 hover:text-white'
+                    ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" />
                 <span>Solicitações</span>
                 {incomingRequests.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                  <span className="px-1.5 py-0.2 rounded-sm bg-rose-500 text-white text-[10px] font-bold tabular-nums">
                     {incomingRequests.length}
                   </span>
                 )}
@@ -730,30 +731,30 @@ export const AmigosPage: React.FC = () => {
           {sidebarTab === 'friends' ? (
             <div className="flex-1 flex flex-col overflow-hidden">
               {friendsList.length > 3 && (
-                <div className="p-3 border-b border-slate-800/80">
+                <div className="p-3 border-b border-[#28313C]">
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-3.5 h-3.5 text-[#8793A1] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={friendFilter}
                       onChange={(e) => setFriendFilter(e.target.value)}
                       placeholder="Filtrar amigos..."
-                      className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      className="w-full pl-8 pr-3 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:outline-none focus:border-[#38C8E8]"
                     />
                   </div>
                 </div>
               )}
 
-              <div className="flex-1 overflow-y-auto divide-y divide-slate-800/60">
+              <div className="flex-1 overflow-y-auto divide-y divide-[#28313C]/60">
                 {filteredFriends.length === 0 ? (
                   <div className="p-8 text-center space-y-2">
-                    <Users className="w-9 h-9 text-slate-600 mx-auto" />
-                    <p className="text-xs font-semibold text-slate-300">
+                    <Users className="w-9 h-9 text-[#8793A1]/50 mx-auto" />
+                    <p className="text-xs font-semibold text-[#F0F2F5]/85">
                       {friendsList.length === 0
                         ? 'Nenhum amigo na lista ainda'
                         : 'Nenhum amigo encontrado'}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-[#8793A1]">
                       Use o campo acima para enviar uma solicitação pelo nome de usuário.
                     </p>
                   </div>
@@ -780,12 +781,12 @@ export const AmigosPage: React.FC = () => {
                         onClick={() => handleSelectFriend(friend.friendUserId)}
                         className={`w-full p-3.5 text-left transition-colors flex items-center gap-3 ${
                           isSelected
-                            ? 'bg-indigo-600/15 border-l-2 border-indigo-500'
-                            : 'hover:bg-slate-800/50'
+                            ? 'bg-[#38C8E8]/10 border-l-2 border-[#38C8E8]'
+                            : 'hover:bg-[#1A2029]/70'
                         }`}
                       >
                         <div className="relative shrink-0">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center font-bold text-xs text-white shadow">
+                          <div className="w-10 h-10 rounded-sm bg-[#1A2029] border border-[#38C8E8]/40 flex items-center justify-center font-mono font-bold text-xs text-[#38C8E8]">
                             {getInitials(friend.friendUsername)}
                           </div>
                           <span
@@ -795,8 +796,8 @@ export const AmigosPage: React.FC = () => {
                                 ? `${friend.friendUsername} online`
                                 : `${friend.friendUsername} offline`
                             }
-                            className={`w-2.5 h-2.5 rounded-full ring-2 ring-slate-900 absolute bottom-0 right-0 ${
-                              friendIsOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                            className={`w-2.5 h-2.5 ring-2 ring-[#11151B] absolute -bottom-0.5 -right-0.5 ${
+                              friendIsOnline ? 'bg-emerald-400' : 'bg-[#8793A1]/60'
                             }`}
                           />
                         </div>
@@ -804,26 +805,26 @@ export const AmigosPage: React.FC = () => {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-semibold text-sm text-white truncate">
+                              <span className="font-semibold text-sm text-[#F0F2F5] truncate">
                                 {friend.friendUsername}
                               </span>
                               {spectatableByFriendId.has(friend.friendUserId) && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 shrink-0">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-emerald-500/15 border border-emerald-500/40 font-mono text-[10px] uppercase font-bold text-emerald-300 shrink-0">
                                   <Eye className="w-2.5 h-2.5" />
                                   Ao vivo
                                 </span>
                               )}
                             </div>
                             {friend.lastMessage && (
-                              <span className="text-[10px] text-slate-500 shrink-0">
+                              <span className="font-mono text-[10px] text-[#8793A1] shrink-0 tabular-nums">
                                 {formatMessageTime(friend.lastMessage.createdAt)}
                               </span>
                             )}
                           </div>
                           <div className="flex items-center justify-between gap-2 mt-0.5">
-                            <p className="text-xs text-slate-400 truncate">{lastPreview}</p>
+                            <p className="text-xs text-[#8793A1] truncate">{lastPreview}</p>
                             {friend.unreadCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-[10px] font-bold text-white shrink-0">
+                              <span className="px-1.5 py-0.5 rounded-sm bg-[#38C8E8] font-mono text-[10px] font-bold text-[#080A0E] shrink-0 tabular-nums">
                                 {friend.unreadCount}
                               </span>
                             )}
@@ -839,12 +840,12 @@ export const AmigosPage: React.FC = () => {
             /* Aba de Solicitações */
             <div className="flex-1 overflow-y-auto p-4 space-y-5">
               <div className="space-y-2.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <h4 className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8793A1]">
                   Recebidas ({incomingRequests.length})
                 </h4>
 
                 {incomingRequests.length === 0 ? (
-                  <p className="text-xs text-slate-500 bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                  <p className="text-xs text-[#8793A1] bg-[#080A0E] border border-[#28313C] rounded-sm p-3">
                     Nenhuma solicitação pendente recebida.
                   </p>
                 ) : (
@@ -852,17 +853,17 @@ export const AmigosPage: React.FC = () => {
                     {incomingRequests.map((req) => (
                       <div
                         key={req.id}
-                        className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2"
+                        className="p-3 rounded-sm bg-[#080A0E] border border-[#28313C] flex items-center justify-between gap-2"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">
+                          <div className="w-8 h-8 rounded-sm bg-[#38C8E8]/15 border border-[#38C8E8]/40 flex items-center justify-center font-mono text-xs font-bold text-[#38C8E8] shrink-0">
                             {getInitials(req.requesterUsername)}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-white truncate">
+                            <p className="text-xs font-bold text-[#F0F2F5] truncate">
                               {req.requesterUsername}
                             </p>
-                            <p className="text-[11px] text-slate-400">Quer ser seu amigo</p>
+                            <p className="text-[11px] text-[#8793A1]">Quer ser seu amigo</p>
                           </div>
                         </div>
 
@@ -875,7 +876,7 @@ export const AmigosPage: React.FC = () => {
                               setSidebarTab('friends');
                             }}
                             title="Aceitar"
-                            className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+                            className="p-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
                           >
                             <Check className="w-3.5 h-3.5" />
                           </button>
@@ -883,7 +884,7 @@ export const AmigosPage: React.FC = () => {
                             type="button"
                             onClick={() => declineFriendRequest(req.id)}
                             title="Recusar"
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-slate-300 hover:text-rose-300 transition-colors"
+                            className="p-1.5 rounded-sm bg-[#1A2029] border border-[#28313C] hover:bg-rose-950 text-[#8793A1] hover:text-rose-300 transition-colors"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -895,12 +896,12 @@ export const AmigosPage: React.FC = () => {
               </div>
 
               <div className="space-y-2.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <h4 className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8793A1]">
                   Enviadas ({outgoingRequests.length})
                 </h4>
 
                 {outgoingRequests.length === 0 ? (
-                  <p className="text-xs text-slate-500 bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                  <p className="text-xs text-[#8793A1] bg-[#080A0E] border border-[#28313C] rounded-sm p-3">
                     Você não possui solicitações enviadas aguardando resposta.
                   </p>
                 ) : (
@@ -908,18 +909,18 @@ export const AmigosPage: React.FC = () => {
                     {outgoingRequests.map((req) => (
                       <div
                         key={req.id}
-                        className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2"
+                        className="p-3 rounded-sm bg-[#080A0E] border border-[#28313C] flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-white truncate">
+                          <p className="text-xs font-bold text-[#F0F2F5] truncate">
                             {req.addresseeUsername}
                           </p>
-                          <p className="text-[11px] text-amber-400">Aguardando aceitação</p>
+                          <p className="font-mono text-[10px] text-amber-400">Aguardando aceitação</p>
                         </div>
                         <button
                           type="button"
                           onClick={() => cancelFriendRequest(req.id)}
-                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-[11px] font-medium text-slate-300 hover:text-rose-300"
+                          className="px-2.5 py-1 rounded-sm bg-[#1A2029] border border-[#28313C] hover:bg-rose-950 font-mono text-[11px] font-medium text-[#8793A1] hover:text-rose-300"
                         >
                           Cancelar
                         </button>
@@ -930,7 +931,7 @@ export const AmigosPage: React.FC = () => {
               </div>
 
               {totalPendingRequests === 0 && (
-                <p className="text-[11px] text-slate-500 text-center pt-2">
+                <p className="text-[11px] text-[#8793A1] text-center pt-2">
                   Dica: crie uma segunda conta na tela de login para testar o envio e resposta de solicitações entre abas!
                 </p>
               )}
@@ -940,23 +941,24 @@ export const AmigosPage: React.FC = () => {
 
         {/* COLUNA DIREITA: Janela de Chat Direto */}
         <section
-          className={`lg:col-span-8 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col overflow-hidden ${
+          className={`relative lg:col-span-8 rounded-sm bg-[#11151B] border border-[#28313C] flex flex-col overflow-hidden ${
             !mobileShowChat ? 'hidden lg:flex' : 'flex'
           }`}
         >
+          <GlsCornerTicks />
           {!activeFriend ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-indigo-600/15 border border-indigo-500/30 flex items-center justify-center">
-                <MessageSquare className="w-7 h-7 text-indigo-400" />
+              <div className="w-14 h-14 rounded-sm bg-[#38C8E8]/10 border border-[#38C8E8]/35 flex items-center justify-center">
+                <MessageSquare className="w-7 h-7 text-[#38C8E8]" />
               </div>
-              <h3 className="text-lg font-bold text-white">Selecione um amigo para conversar</h3>
-              <p className="text-xs text-slate-400 max-w-md">
+              <h3 className="font-display text-lg font-bold text-[#F0F2F5]">Selecione um amigo para conversar</h3>
+              <p className="text-xs text-[#8793A1] max-w-md">
                 Escolha um treinador na sua lista de amigos ao lado, envie uma solicitação de amizade ou convide qualquer treinador pelo nick para uma batalha amistosa.
               </p>
               <button
                 type="button"
                 onClick={() => openFriendlyInviteModal()}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5CD6F0] font-mono text-xs uppercase tracking-wider font-bold text-[#080A0E] transition-colors"
               >
                 <Swords className="w-4 h-4" />
                 <span>Desafiar Treinador por Nick</span>
@@ -965,33 +967,33 @@ export const AmigosPage: React.FC = () => {
           ) : (
             <>
               {/* Cabeçalho do Chat */}
-              <div className="px-4 py-3 border-b border-slate-800 bg-slate-900/95 flex items-center justify-between gap-3">
+              <div className="px-4 py-3 border-b border-[#28313C] bg-[#11151B] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"
                     onClick={() => setMobileShowChat(false)}
-                    className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                    className="lg:hidden p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
                     aria-label="Voltar para lista de amigos"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
 
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center font-bold text-xs text-white shrink-0">
+                  <div className="w-9 h-9 rounded-sm bg-[#1A2029] border border-[#38C8E8]/40 flex items-center justify-center font-mono font-bold text-xs text-[#38C8E8] shrink-0">
                     {getInitials(activeFriend.friendUsername)}
                   </div>
 
                   <div className="min-w-0">
-                    <h3 className="font-bold text-sm text-white truncate">
+                    <h3 className="font-display font-bold text-sm text-[#F0F2F5] truncate">
                       {activeFriend.friendUsername}
                     </h3>
                     <p
-                      className={`text-[11px] flex items-center gap-1.5 ${
-                        activeFriendOnline ? 'text-emerald-400' : 'text-slate-400'
+                      className={`font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 ${
+                        activeFriendOnline ? 'text-emerald-400' : 'text-[#8793A1]'
                       }`}
                     >
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          activeFriendOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                        className={`w-1.5 h-1.5 ${
+                          activeFriendOnline ? 'bg-emerald-400' : 'bg-[#8793A1]/60'
                         }`}
                       />
                       <span>{activeFriendOnline ? 'Online agora' : 'Offline'}</span>
@@ -1006,7 +1008,7 @@ export const AmigosPage: React.FC = () => {
                       disabled={busyFriendlyId === activeFriendLiveBattle.id}
                       onClick={() => void handleSpectateFriendlyFromList(activeFriendLiveBattle.id)}
                       title={`Assistir batalha amistosa de ${activeFriend.friendUsername}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white transition-colors shadow"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 font-mono text-[11px] uppercase tracking-wider font-bold text-white transition-colors"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>Assistir</span>
@@ -1027,7 +1029,7 @@ export const AmigosPage: React.FC = () => {
                         ? `Convidar ${activeFriend.friendUsername} para uma batalha amistosa`
                         : `${activeFriend.friendUsername} está offline — só é possível desafiar treinadores online`
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none text-xs font-bold text-white transition-colors shadow"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#38C8E8] hover:bg-[#5CD6F0] disabled:bg-[#1A2029] disabled:text-[#8793A1] disabled:border disabled:border-[#28313C] disabled:cursor-not-allowed disabled:opacity-60 font-mono text-[11px] uppercase tracking-wider font-bold text-[#080A0E] transition-colors"
                   >
                     <Swords className="w-3.5 h-3.5" />
                     <span>{activeFriendOnline ? 'Batalhar' : 'Offline'}</span>
@@ -1038,7 +1040,7 @@ export const AmigosPage: React.FC = () => {
                       type="button"
                       onClick={() => clearConversation(activeFriend.friendUserId)}
                       title="Limpar histórico desta conversa"
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-[#1A2029] border border-[#28313C] hover:border-[#38C8E8]/50 text-xs font-medium text-[#8793A1] hover:text-[#F0F2F5] transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">Limpar chat</span>
@@ -1049,7 +1051,7 @@ export const AmigosPage: React.FC = () => {
                     type="button"
                     onClick={() => removeFriend(activeFriend.friendshipId)}
                     title="Remover amigo"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-xs font-medium text-slate-300 hover:text-rose-200 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-[#1A2029] border border-[#28313C] hover:bg-rose-950 hover:border-rose-800/70 text-xs font-medium text-[#8793A1] hover:text-rose-200 transition-colors"
                   >
                     <UserMinus className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Remover</span>
@@ -1058,14 +1060,14 @@ export const AmigosPage: React.FC = () => {
               </div>
 
               {/* Área de Mensagens */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-950/50">
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#080A0E]/65">
                 {activeConversationMessages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center py-12 space-y-2">
-                    <MessageSquare className="w-8 h-8 text-slate-700" />
-                    <p className="text-xs font-medium text-slate-400">
-                      Nenhuma mensagem com <strong className="text-slate-200">{activeFriend.friendUsername}</strong> ainda.
+                    <MessageSquare className="w-8 h-8 text-[#8793A1]/40" />
+                    <p className="text-xs font-medium text-[#8793A1]">
+                      Nenhuma mensagem com <strong className="text-[#F0F2F5]">{activeFriend.friendUsername}</strong> ainda.
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-[#8793A1]/80">
                       Diga oi ou use o botão de anexo para enviar uma regulação ou convite de campeonato!
                     </p>
                   </div>
@@ -1082,7 +1084,7 @@ export const AmigosPage: React.FC = () => {
                       <React.Fragment key={msg.id}>
                         {showDateBadge && (
                           <div className="flex justify-center my-2">
-                            <span className="px-3 py-0.5 rounded-full bg-slate-800/90 border border-slate-700/70 text-[10px] font-medium text-slate-400">
+                            <span className="px-3 py-0.5 rounded-sm bg-[#1A2029] border border-[#28313C] font-mono text-[10px] uppercase tracking-wider font-medium text-[#8793A1]">
                               {formatMessageDateLabel(msg.createdAt)}
                             </span>
                           </div>
@@ -1094,10 +1096,10 @@ export const AmigosPage: React.FC = () => {
                           }`}
                         >
                           <div
-                            className={`max-w-[85%] sm:max-w-[72%] rounded-2xl px-3.5 py-2.5 shadow-sm space-y-2 ${
+                            className={`max-w-[85%] sm:max-w-[72%] rounded-sm px-3.5 py-2.5 space-y-2 border ${
                               isMine
-                                ? 'bg-indigo-600 text-white rounded-br-sm'
-                                : 'bg-slate-800 border border-slate-700/80 text-slate-100 rounded-bl-sm'
+                                ? 'bg-[#38C8E8]/15 border-[#38C8E8]/45 text-[#F0F2F5]'
+                                : 'bg-[#11151B] border-[#28313C] text-[#F0F2F5]'
                             }`}
                           >
                             {msg.text && (
@@ -1109,10 +1111,10 @@ export const AmigosPage: React.FC = () => {
                             {/* Card de Anexo: Regulação */}
                             {msg.attachment?.type === 'regulation' && (
                               <div
-                                className={`rounded-xl p-3 border space-y-2 ${
+                                className={`rounded-sm p-3 border space-y-2 ${
                                   isMine
-                                    ? 'bg-indigo-950/60 border-indigo-400/40'
-                                    : 'bg-slate-900 border-slate-700'
+                                    ? 'bg-[#080A0E]/80 border-[#38C8E8]/35'
+                                    : 'bg-[#080A0E] border-[#28313C]'
                                 }`}
                               >
                                 <div className="flex items-center gap-2 text-xs font-bold">
@@ -1121,7 +1123,7 @@ export const AmigosPage: React.FC = () => {
                                     {msg.attachment.regulation.name}
                                   </span>
                                 </div>
-                                <p className="text-[11px] opacity-85">
+                                <p className="font-mono text-[11px] text-[#8793A1]">
                                   {getVersionLabel(msg.attachment.regulation.versionGroup)} •{' '}
                                   <span className="uppercase font-semibold">
                                     {msg.attachment.regulation.battleFormat}
@@ -1140,7 +1142,7 @@ export const AmigosPage: React.FC = () => {
                                       )
                                     }
                                     disabled={Boolean(importedMsgIds[msg.id])}
-                                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-900/60 text-xs font-semibold text-white transition-colors"
+                                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-900/60 font-mono text-[11px] uppercase tracking-wider font-semibold text-white transition-colors"
                                   >
                                     {importedMsgIds[msg.id] ? (
                                       <>
@@ -1161,10 +1163,10 @@ export const AmigosPage: React.FC = () => {
                             {/* Card de Anexo: Convite de Campeonato */}
                             {msg.attachment?.type === 'tournament_invite' && (
                               <div
-                                className={`rounded-xl p-3 border space-y-2 ${
+                                className={`rounded-sm p-3 border space-y-2 ${
                                   isMine
-                                    ? 'bg-indigo-950/60 border-indigo-400/40'
-                                    : 'bg-slate-900 border-slate-700'
+                                    ? 'bg-[#080A0E]/80 border-[#38C8E8]/35'
+                                    : 'bg-[#080A0E] border-[#28313C]'
                                 }`}
                               >
                                 <div className="flex items-center gap-2 text-xs font-bold">
@@ -1173,13 +1175,13 @@ export const AmigosPage: React.FC = () => {
                                     {msg.attachment.tournamentName}
                                   </span>
                                 </div>
-                                <p className="text-[11px] opacity-85">
-                                  Código: <span className="font-mono font-semibold">{msg.attachment.inviteCode}</span> •{' '}
-                                  {msg.attachment.seriesFormat}
+                                <p className="text-[11px] text-[#8793A1]">
+                                  Código: <span className="font-mono font-semibold text-[#38C8E8]">{msg.attachment.inviteCode}</span> •{' '}
+                                  <span className="font-mono">{msg.attachment.seriesFormat}</span>
                                 </p>
                                 <Link
                                   to={`/campeonatos/convite/${msg.attachment.inviteCode}`}
-                                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white transition-colors"
+                                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm bg-amber-500 hover:bg-amber-400 font-mono text-[11px] uppercase tracking-wider font-bold text-[#080A0E] transition-colors"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />
                                   <span>Abrir Convite</span>
@@ -1188,8 +1190,8 @@ export const AmigosPage: React.FC = () => {
                             )}
 
                             <div
-                              className={`flex items-center justify-end gap-1 text-[10px] ${
-                                isMine ? 'text-indigo-200' : 'text-slate-400'
+                              className={`flex items-center justify-end gap-1 font-mono text-[10px] tabular-nums ${
+                                isMine ? 'text-[#38C8E8]' : 'text-[#8793A1]'
                               }`}
                             >
                               <span>{formatMessageTime(msg.createdAt)}</span>
@@ -1212,15 +1214,15 @@ export const AmigosPage: React.FC = () => {
 
               {/* Gaveta de Compartilhamento Rápido (Regulações / Campeonatos) */}
               {isShareMenuOpen && (
-                <div className="px-4 py-3 border-t border-slate-800 bg-slate-900 space-y-3">
+                <div className="px-4 py-3 border-t border-[#28313C] bg-[#11151B] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">
+                    <span className="font-mono text-[11px] uppercase tracking-wider font-bold text-[#F0F2F5]">
                       Compartilhar no chat com {activeFriend.friendUsername}
                     </span>
                     <button
                       type="button"
                       onClick={() => setIsShareMenuOpen(false)}
-                      className="p-1 rounded text-slate-400 hover:text-white"
+                      className="p-1 rounded-sm text-[#8793A1] hover:text-[#F0F2F5]"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1228,12 +1230,12 @@ export const AmigosPage: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-44 overflow-y-auto">
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-indigo-300 flex items-center gap-1">
+                      <p className="font-mono text-[10px] uppercase tracking-wider font-semibold text-[#38C8E8] flex items-center gap-1">
                         <ShieldCheck className="w-3.5 h-3.5" />
                         <span>Suas Regulações</span>
                       </p>
                       {userRegulations.length === 0 ? (
-                        <p className="text-[11px] text-slate-500">Nenhuma regulação criada.</p>
+                        <p className="text-[11px] text-[#8793A1]">Nenhuma regulação criada.</p>
                       ) : (
                         userRegulations.map((reg) => (
                           <button
@@ -1257,7 +1259,7 @@ export const AmigosPage: React.FC = () => {
                                 `Compartilhei a regulação "${reg.name}" com você!`
                               )
                             }
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-indigo-600/20 border border-slate-800 text-xs text-slate-200 truncate"
+                            className="w-full text-left px-2.5 py-1.5 rounded-sm bg-[#080A0E] hover:bg-[#38C8E8]/15 border border-[#28313C] text-xs text-[#F0F2F5] truncate"
                           >
                             {reg.name}
                           </button>
@@ -1266,12 +1268,12 @@ export const AmigosPage: React.FC = () => {
                     </div>
 
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-amber-300 flex items-center gap-1">
+                      <p className="font-mono text-[10px] uppercase tracking-wider font-semibold text-amber-300 flex items-center gap-1">
                         <Trophy className="w-3.5 h-3.5" />
                         <span>Convites de Campeonato</span>
                       </p>
                       {userTournaments.length === 0 ? (
-                        <p className="text-[11px] text-slate-500">Nenhum campeonato disponível.</p>
+                        <p className="text-[11px] text-[#8793A1]">Nenhum campeonato disponível.</p>
                       ) : (
                         userTournaments.map((t) => (
                           <button
@@ -1290,7 +1292,7 @@ export const AmigosPage: React.FC = () => {
                                 `Vem participar do campeonato "${t.name}"!`
                               )
                             }
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-amber-600/20 border border-slate-800 text-xs text-slate-200 truncate"
+                            className="w-full text-left px-2.5 py-1.5 rounded-sm bg-[#080A0E] hover:bg-amber-600/20 border border-[#28313C] text-xs text-[#F0F2F5] truncate"
                           >
                             {t.name} ({t.inviteCode})
                           </button>
@@ -1304,16 +1306,16 @@ export const AmigosPage: React.FC = () => {
               {/* Campo de Envio de Mensagem */}
               <form
                 onSubmit={handleSendTextMessage}
-                className="p-3 border-t border-slate-800 bg-slate-900 flex items-end gap-2"
+                className="p-3 border-t border-[#28313C] bg-[#11151B] flex items-end gap-2"
               >
                 <button
                   type="button"
                   onClick={() => setIsShareMenuOpen((prev) => !prev)}
                   title="Compartilhar regulação ou convite de campeonato"
-                  className={`p-2.5 rounded-xl border transition-colors shrink-0 ${
+                  className={`p-2.5 rounded-sm border transition-colors shrink-0 ${
                     isShareMenuOpen
-                      ? 'bg-indigo-600 border-indigo-500 text-white'
-                      : 'bg-slate-950 border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
+                      ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E]'
+                      : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5] hover:border-[#38C8E8]/50'
                   }`}
                 >
                   <Paperclip className="w-4 h-4" />
@@ -1325,14 +1327,14 @@ export const AmigosPage: React.FC = () => {
                   onChange={(e) => setDraftMessage(e.target.value)}
                   onKeyDown={handleKeyDownInput}
                   placeholder={`Enviar mensagem para ${activeFriend.friendUsername}...`}
-                  className="flex-1 max-h-28 resize-none rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500"
+                  className="flex-1 max-h-28 resize-none rounded-sm bg-[#080A0E] border border-[#28313C] focus:border-[#38C8E8] focus:outline-none px-3.5 py-2.5 text-xs sm:text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60"
                 />
 
                 <button
                   type="submit"
                   disabled={!draftMessage.trim()}
                   title="Enviar mensagem"
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs sm:text-sm font-semibold text-white transition-colors shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-sm bg-[#38C8E8] hover:bg-[#5CD6F0] disabled:opacity-40 disabled:cursor-not-allowed font-mono text-xs uppercase tracking-wider font-bold text-[#080A0E] transition-colors shrink-0"
                 >
                   <Send className="w-4 h-4" />
                   <span className="hidden sm:inline">Enviar</span>

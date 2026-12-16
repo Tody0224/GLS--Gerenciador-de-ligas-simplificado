@@ -685,11 +685,11 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
 
   if (activeMembers.length === 0) {
     return (
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center space-y-2">
-        <Calculator className="w-8 h-8 text-indigo-400 mx-auto" />
-        <h3 className="text-base font-bold text-white">Nenhum Pokémon na equipe</h3>
-        <p className="text-xs text-slate-400 max-w-md mx-auto">
-          Adicione pelo menos um Pokémon na aba <strong>Montar Equipe</strong> para simular cálculos de dano contra os Pokémon da regulation.
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-8 text-center space-y-2">
+        <Calculator className="w-8 h-8 text-[#38C8E8] mx-auto" />
+        <h3 className="text-base font-bold text-[#F0F2F5]">Nenhum Pokémon na equipe</h3>
+        <p className="text-xs text-[#8793A1] max-w-md mx-auto">
+          Adicione pelo menos um Pokémon na aba <strong className="text-[#F0F2F5]">Montar Equipe</strong> para simular cálculos de dano contra os Pokémon da regulation.
         </p>
       </div>
     );
@@ -702,23 +702,23 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Cabeçalho, Regulation ativa e seletor de direção */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Calculator className="w-5 h-5 text-indigo-400" />
-            <h2 className="text-base sm:text-lg font-bold text-white">
+            <Calculator className="w-5 h-5 text-[#38C8E8]" />
+            <h2 className="text-base sm:text-lg font-bold text-[#F0F2F5]">
               Calculadora de Dano Competitivo
             </h2>
             {currentRegulation && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-950/80 border border-indigo-700/60 text-[11px] font-semibold text-indigo-200">
-                <ShieldCheck className="w-3 h-3 text-indigo-400" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm bg-[#38C8E8]/10 border border-[#38C8E8]/40 text-[11px] font-mono font-semibold text-[#38C8E8] tabular-nums">
+                <ShieldCheck className="w-3 h-3 text-[#38C8E8]" />
                 <span>
                   {currentRegulation.name} ({allowedRegulationPokemon.length} permitidos)
                 </span>
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#8793A1]">
             Simule os 16 <em>damage rolls</em>, chances de KO e varredura multi-alvo contra os Pokémon da regulation.
           </p>
         </div>
@@ -729,7 +729,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               aria-label="Selecionar regulation da calculadora"
               value={currentRegulation?.id ?? ''}
               onChange={(e) => setSelectedRegulationId(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200"
+              className="px-3 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs font-mono font-semibold text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
             >
               {regulations.map((reg) => (
                 <option key={reg.id} value={reg.id}>
@@ -742,10 +742,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           <button
             type="button"
             onClick={() => setDirection('team-attacks')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-mono font-bold border transition-colors ${
               direction === 'team-attacks'
-                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
-                : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700'
+                ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E]'
+                : 'bg-[#080A0E] text-[#8793A1] border-[#28313C] hover:text-[#F0F2F5] hover:border-[#8793A1]'
             }`}
           >
             <Swords className="w-3.5 h-3.5" />
@@ -760,7 +760,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               )
             }
             title="Inverter atacante e defensor"
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200"
+            className="p-2 rounded-sm bg-[#080A0E] border border-[#28313C] hover:border-[#38C8E8] text-[#8793A1] hover:text-[#F0F2F5] transition-colors"
           >
             <ArrowLeftRight className="w-4 h-4" />
           </button>
@@ -768,10 +768,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           <button
             type="button"
             onClick={() => setDirection('team-defends')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-mono font-bold border transition-colors ${
               direction === 'team-defends'
-                ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/25'
-                : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700'
+                ? 'bg-emerald-500 border-emerald-400 text-[#080A0E]'
+                : 'bg-[#080A0E] text-[#8793A1] border-[#28313C] hover:text-[#F0F2F5] hover:border-[#8793A1]'
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
@@ -782,17 +782,17 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
 
       {/* Histórico Rápido dos Últimos Cálculos na Sessão */}
       {calcHistory.length > 0 && (
-        <div className="rounded-2xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 space-y-2">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] px-3.5 py-2.5 space-y-2">
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={() => setIsHistoryOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300 hover:text-white"
+              className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-[0.12em] text-[#8793A1] hover:text-[#F0F2F5]"
             >
-              <History className="w-3.5 h-3.5 text-indigo-400" />
+              <History className="w-3.5 h-3.5 text-[#38C8E8]" />
               <span>Histórico Rápido da Sessão ({calcHistory.length})</span>
               <ChevronDown
-                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                className={`w-3.5 h-3.5 text-[#8793A1] transition-transform ${
                   isHistoryOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -801,7 +801,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
             <button
               type="button"
               onClick={() => setCalcHistory([])}
-              className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-rose-300"
+              className="inline-flex items-center gap-1 text-[10px] font-mono text-[#8793A1] hover:text-rose-300"
             >
               <Trash2 className="w-3 h-3" />
               <span>Limpar</span>
@@ -826,10 +826,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       setOpponentPokemonId(item.opponentPokemonId);
                       setViewMode('single');
                     }}
-                    className={`shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-left transition-all ${
+                    className={`shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-sm border text-left transition-all ${
                       isActive
-                        ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                        : 'bg-slate-950 border-slate-800 hover:border-slate-700 text-slate-300'
+                        ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#F0F2F5]'
+                        : 'bg-[#080A0E] border-[#28313C] hover:border-[#8793A1] text-[#8793A1]'
                     }`}
                   >
                     <div className="flex items-center -space-x-1.5 shrink-0">
@@ -853,13 +853,13 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       />
                     </div>
                     <div className="text-[11px] leading-tight">
-                      <div className="font-semibold text-white capitalize">
+                      <div className="font-semibold text-[#F0F2F5] capitalize">
                         {item.moveName.replace(/-/g, ' ')}{' '}
-                        <span className="font-mono text-indigo-300">
+                        <span className="font-mono tabular-nums text-[#38C8E8]">
                           ({item.minPercent}–{item.maxPercent}%)
                         </span>
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] font-mono text-[#8793A1]">
                         {formatPokeApiSlugToShowdown(
                           item.direction === 'team-attacks'
                             ? item.teamSpeciesName
@@ -883,24 +883,24 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
       )}
 
       {/* Barra de condições de campo */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-3.5 space-y-2.5">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-3.5 space-y-2.5">
+        <div className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-[#8793A1]">
           Condições de Campo & Batalha
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+            <label className="block text-[11px] font-mono font-semibold text-[#8793A1] mb-1">
               Formato
             </label>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 onClick={() => setField((f) => ({ ...f, isDoubles: true }))}
-                className={`py-1.5 px-2 rounded-lg font-semibold border ${
+                className={`py-1.5 px-2 rounded-sm font-mono font-semibold border ${
                   field.isDoubles
-                    ? 'bg-indigo-600/25 border-indigo-500 text-indigo-200'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                    ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#38C8E8]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
                 }`}
               >
                 Doubles (VGC)
@@ -910,10 +910,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 onClick={() =>
                   setField((f) => ({ ...f, isDoubles: false, isSpreadMove: false }))
                 }
-                className={`py-1.5 px-2 rounded-lg font-semibold border ${
+                className={`py-1.5 px-2 rounded-sm font-mono font-semibold border ${
                   !field.isDoubles
-                    ? 'bg-indigo-600/25 border-indigo-500 text-indigo-200'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                    ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#38C8E8]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
                 }`}
               >
                 Singles
@@ -922,8 +922,8 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1 flex items-center gap-1">
-              <CloudRain className="w-3.5 h-3.5 text-sky-400" />
+            <label className="block text-[11px] font-mono font-semibold text-[#8793A1] mb-1 flex items-center gap-1">
+              <CloudRain className="w-3.5 h-3.5 text-[#38C8E8]" />
               <span>Clima</span>
             </label>
             <select
@@ -931,7 +931,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               onChange={(e) =>
                 setField((f) => ({ ...f, weather: e.target.value as BattleWeather }))
               }
-              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+              className="w-full px-2.5 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
             >
               <option value="none">Sem clima</option>
               <option value="sun">Sol (Harsh Sunlight)</option>
@@ -942,7 +942,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1 flex items-center gap-1">
+            <label className="block text-[11px] font-mono font-semibold text-[#8793A1] mb-1 flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
               <span>Terreno</span>
             </label>
@@ -951,7 +951,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               onChange={(e) =>
                 setField((f) => ({ ...f, terrain: e.target.value as BattleTerrain }))
               }
-              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
+              className="w-full px-2.5 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
             >
               <option value="none">Sem terreno</option>
               <option value="electric">Electric Terrain (1,3x Elétrico)</option>
@@ -962,17 +962,17 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+            <label className="block text-[11px] font-mono font-semibold text-[#8793A1] mb-1">
               Modificadores Táticos
             </label>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setField((f) => ({ ...f, isCriticalHit: !f.isCriticalHit }))}
-                className={`px-2 py-1 rounded-md font-semibold border ${
+                className={`px-2 py-1 rounded-sm font-mono font-semibold border ${
                   field.isCriticalHit
                     ? 'bg-rose-950/80 border-rose-600 text-rose-200'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1]'
                 }`}
               >
                 Crítico
@@ -983,10 +983,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   onClick={() =>
                     setField((f) => ({ ...f, isSpreadMove: !f.isSpreadMove }))
                   }
-                  className={`px-2 py-1 rounded-md font-semibold border ${
+                  className={`px-2 py-1 rounded-sm font-mono font-semibold border ${
                     field.isSpreadMove
                       ? 'bg-amber-950/80 border-amber-600 text-amber-200'
-                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                      : 'bg-[#080A0E] border-[#28313C] text-[#8793A1]'
                   }`}
                 >
                   Spread (0,75x)
@@ -995,10 +995,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               <button
                 type="button"
                 onClick={() => setField((f) => ({ ...f, reflect: !f.reflect }))}
-                className={`px-2 py-1 rounded-md font-semibold border ${
+                className={`px-2 py-1 rounded-sm font-mono font-semibold border ${
                   field.reflect
-                    ? 'bg-sky-950/80 border-sky-600 text-sky-200'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                    ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#38C8E8]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1]'
                 }`}
               >
                 Reflect
@@ -1006,10 +1006,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               <button
                 type="button"
                 onClick={() => setField((f) => ({ ...f, lightScreen: !f.lightScreen }))}
-                className={`px-2 py-1 rounded-md font-semibold border ${
+                className={`px-2 py-1 rounded-sm font-mono font-semibold border ${
                   field.lightScreen
-                    ? 'bg-sky-950/80 border-sky-600 text-sky-200'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                    ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#38C8E8]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1]'
                 }`}
               >
                 Light Screen
@@ -1022,13 +1022,13 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
       {/* Painéis lado a lado: Pokémon da Equipe vs Pokémon da Regulation */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Card do Pokémon da Equipe */}
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3.5">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4 space-y-3.5">
           <div className="flex items-center justify-between">
             <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+              className={`px-2.5 py-0.5 rounded-sm text-[11px] font-mono font-bold uppercase tracking-wider border ${
                 direction === 'team-attacks'
-                  ? 'bg-indigo-950 text-indigo-300 border border-indigo-700/60'
-                  : 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
+                  ? 'bg-[#38C8E8]/15 text-[#38C8E8] border-[#38C8E8]/50'
+                  : 'bg-emerald-950 text-emerald-300 border-emerald-700/60'
               }`}
             >
               {direction === 'team-attacks' ? 'Atacante • Sua Equipe' : 'Defensor • Sua Equipe'}
@@ -1044,10 +1044,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   key={m.slot}
                   type="button"
                   onClick={() => setSelectedTeamSlot(m.slot)}
-                  className={`p-2 rounded-xl border flex flex-col items-center gap-1 transition-all ${
+                  className={`p-2 rounded-sm border flex flex-col items-center gap-1 transition-all ${
                     isSelected
-                      ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                      ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#F0F2F5]'
+                      : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-[#8793A1]'
                   }`}
                 >
                   <img
@@ -1064,7 +1064,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           </div>
 
           {selectedMember && (
-            <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-3">
+            <div className="rounded-sm bg-[#080A0E] border border-[#28313C] p-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <img
@@ -1073,7 +1073,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                     className="w-12 h-12 object-contain"
                   />
                   <div>
-                    <div className="text-sm font-bold text-white">
+                    <div className="text-sm font-bold text-[#F0F2F5]">
                       {formatPokeApiSlugToShowdown(selectedMember.speciesName)} (Nv. {selectedMember.level})
                     </div>
                     <div className="flex items-center gap-1.5 mt-1">
@@ -1084,19 +1084,19 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   </div>
                 </div>
 
-                <div className="text-right text-[11px] text-slate-400 space-y-0.5">
+                <div className="text-right text-[11px] font-mono text-[#8793A1] space-y-0.5">
                   <div>
-                    Natureza: <strong className="text-slate-200">{selectedMember.nature}</strong>
+                    Natureza: <strong className="text-[#F0F2F5]">{selectedMember.nature}</strong>
                   </div>
                   <div>
                     Item:{' '}
-                    <strong className="text-indigo-300 capitalize">
+                    <strong className="text-[#38C8E8] capitalize">
                       {selectedMember.heldItem?.replace(/-/g, ' ') || 'Nenhum'}
                     </strong>
                   </div>
                   <div>
                     Habilidade:{' '}
-                    <strong className="text-slate-200 capitalize">
+                    <strong className="text-[#F0F2F5] capitalize">
                       {selectedMember.ability.replace(/-/g, ' ') || '—'}
                     </strong>
                   </div>
@@ -1104,13 +1104,13 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               </div>
 
               {/* Estágios e Status do membro */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800/80 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#28313C] text-xs">
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-0.5">Estágio ATQ</label>
+                  <label className="block text-[10px] font-mono text-[#8793A1] mb-0.5">Estágio ATQ</label>
                   <select
                     value={teamStageAtk}
                     onChange={(e) => setTeamStageAtk(Number(e.target.value))}
-                    className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
+                    className="w-full px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5] font-mono"
                   >
                     {STAGE_OPTIONS.map((s) => (
                       <option key={s} value={s}>
@@ -1121,11 +1121,11 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-0.5">Estágio DEF</label>
+                  <label className="block text-[10px] font-mono text-[#8793A1] mb-0.5">Estágio DEF</label>
                   <select
                     value={teamStageDef}
                     onChange={(e) => setTeamStageDef(Number(e.target.value))}
-                    className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
+                    className="w-full px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5] font-mono"
                   >
                     {STAGE_OPTIONS.map((s) => (
                       <option key={s} value={s}>
@@ -1136,11 +1136,11 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-0.5">Estágio ATQ.ESP</label>
+                  <label className="block text-[10px] font-mono text-[#8793A1] mb-0.5">Estágio ATQ.ESP</label>
                   <select
                     value={teamStageSpA}
                     onChange={(e) => setTeamStageSpA(Number(e.target.value))}
-                    className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
+                    className="w-full px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5] font-mono"
                   >
                     {STAGE_OPTIONS.map((s) => (
                       <option key={s} value={s}>
@@ -1151,11 +1151,11 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-0.5">Estágio DEF.ESP</label>
+                  <label className="block text-[10px] font-mono text-[#8793A1] mb-0.5">Estágio DEF.ESP</label>
                   <select
                     value={teamStageSpD}
                     onChange={(e) => setTeamStageSpD(Number(e.target.value))}
-                    className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
+                    className="w-full px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5] font-mono"
                   >
                     {STAGE_OPTIONS.map((s) => (
                       <option key={s} value={s}>
@@ -1172,7 +1172,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   <select
                     value={teamStatus}
                     onChange={(e) => setTeamStatus(e.target.value as NonVolatileStatus)}
-                    className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
+                    className="px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5]"
                   >
                     <option value="none">Sem status</option>
                     <option value="burn">Queimadura (Burn)</option>
@@ -1181,12 +1181,12 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   </select>
                 </div>
 
-                <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-[#F0F2F5] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={teamFullHp}
                     onChange={(e) => setTeamFullHp(e.target.checked)}
-                    className="rounded border-slate-700 bg-slate-900 text-indigo-600"
+                    className="rounded-sm border-[#28313C] bg-[#11151B] accent-[#38C8E8]"
                   />
                   <span>PS Cheio (100% HP / Multiscale)</span>
                 </label>
@@ -1196,20 +1196,20 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
         </div>
 
         {/* Card do Pokémon da Regulation com Seletor Visual Customizado */}
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3.5">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+              className={`px-2.5 py-0.5 rounded-sm text-[11px] font-mono font-bold uppercase tracking-wider border ${
                 direction === 'team-attacks'
-                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
-                  : 'bg-indigo-950 text-indigo-300 border border-indigo-700/60'
+                  ? 'bg-emerald-950 text-emerald-300 border-emerald-700/60'
+                  : 'bg-[#38C8E8]/15 text-[#38C8E8] border-[#38C8E8]/50'
               }`}
             >
               {direction === 'team-attacks'
                 ? 'Defensor • Pokémon da Regulation'
                 : 'Atacante • Pokémon da Regulation'}
             </span>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] font-mono text-[#8793A1] tabular-nums">
               {allowedRegulationPokemon.length} permitidos
             </span>
           </div>
@@ -1222,7 +1222,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               onClick={() => setIsOpponentDropdownOpen((prev) => !prev)}
               aria-expanded={isOpponentDropdownOpen}
               aria-label="Selecionar Pokémon da regulation"
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-950/90 border border-slate-700 hover:border-indigo-500 flex items-center justify-between gap-2 text-left transition-colors disabled:opacity-50"
+              className="w-full px-3 py-2 rounded-sm bg-[#080A0E] hover:bg-[#1A2029] border border-[#28313C] hover:border-[#38C8E8] flex items-center justify-between gap-2 text-left transition-colors disabled:opacity-50"
             >
               {selectedOpponentListItem ? (
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -1233,10 +1233,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-mono text-slate-400">
+                      <span className="text-[11px] font-mono text-[#8793A1] tabular-nums">
                         #{String(selectedOpponentListItem.id).padStart(4, '0')}
                       </span>
-                      <span className="text-xs sm:text-sm font-bold text-white truncate">
+                      <span className="text-xs sm:text-sm font-bold text-[#F0F2F5] truncate">
                         {formatPokeApiSlugToShowdown(selectedOpponentListItem.name)}
                       </span>
                     </div>
@@ -1250,7 +1250,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   )}
                 </div>
               ) : (
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-[#8793A1]">
                   {isLoadingPokemonIndex
                     ? 'Carregando catálogo da regulation...'
                     : 'Nenhum Pokémon permitido na regulation'}
@@ -1258,17 +1258,17 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               )}
 
               <ChevronDown
-                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-                  isOpponentDropdownOpen ? 'rotate-180 text-indigo-400' : ''
+                className={`w-4 h-4 text-[#8793A1] shrink-0 transition-transform ${
+                  isOpponentDropdownOpen ? 'rotate-180 text-[#38C8E8]' : ''
                 }`}
               />
             </button>
 
             {isOpponentDropdownOpen && (
-              <div className="absolute z-30 mt-1.5 w-full rounded-2xl bg-slate-950 border border-slate-700 shadow-2xl overflow-hidden">
-                <div className="p-2 border-b border-slate-800 bg-slate-900/90">
-                  <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 focus-within:border-indigo-500">
-                    <Search className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <div className="absolute z-30 mt-1.5 w-full rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl overflow-hidden">
+                <div className="p-2 border-b border-[#28313C] bg-[#080A0E]">
+                  <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-sm bg-[#11151B] border border-[#28313C] focus-within:border-[#38C8E8]">
+                    <Search className="w-3.5 h-3.5 text-[#38C8E8] shrink-0" />
                     <input
                       ref={opponentSearchInputRef}
                       type="text"
@@ -1279,13 +1279,13 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                           ? `Buscar entre ${allowedRegulationPokemon.length} Pokémon de ${currentRegulation.name}...`
                           : 'Buscar por nome ou #ID...'
                       }
-                      className="w-full bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none"
+                      className="w-full bg-transparent text-xs text-[#F0F2F5] placeholder-[#8793A1]/70 focus:outline-none"
                     />
                     {opponentSearch && (
                       <button
                         type="button"
                         onClick={() => setOpponentSearch('')}
-                        className="text-slate-400 hover:text-white"
+                        className="text-[#8793A1] hover:text-[#F0F2F5]"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -1296,13 +1296,13 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   </div>
                 </div>
 
-                <div className="max-h-60 overflow-y-auto divide-y divide-slate-900">
+                <div className="max-h-60 overflow-y-auto divide-y divide-[#28313C]/60">
                   {isOpponentStatsError ? (
                     <AsyncStateNotice state="error" message="Não foi possível carregar os atributos base dos Pokémon." onRetry={() => void refetchOpponentStats()} />
                   ) : isLoadingOpponentStats ? (
                     <AsyncStateNotice state="loading" message="Carregando atributos base para ordenar..." />
                   ) : filteredDropdownPokemon.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-xs text-slate-400">
+                    <div className="px-3 py-4 text-center text-xs text-[#8793A1]">
                       Nenhum Pokémon permitido nesta regulation corresponde a "{opponentSearch}".
                     </div>
                   ) : (
@@ -1319,8 +1319,8 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                           }}
                           className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs transition-colors ${
                             isCurrent
-                              ? 'bg-indigo-600/25 text-white'
-                              : 'text-slate-200 hover:bg-slate-900'
+                              ? 'bg-[#38C8E8]/15 text-[#F0F2F5]'
+                              : 'text-[#F0F2F5] hover:bg-[#1A2029]'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -1335,10 +1335,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                             </span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-[10px] font-mono text-slate-400">
+                            <span className="text-[10px] font-mono text-[#8793A1] tabular-nums">
                               #{String(item.id).padStart(4, '0')}
                             </span>
-                            {isCurrent && <Check className="w-3.5 h-3.5 text-indigo-400" />}
+                            {isCurrent && <Check className="w-3.5 h-3.5 text-[#38C8E8]" />}
                           </div>
                         </button>
                       );
@@ -1350,12 +1350,12 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
           </div>
 
           {isLoadingOpponentDetail ? (
-            <div className="rounded-xl bg-slate-950 border border-slate-800 p-4 flex items-center gap-2 text-xs text-slate-400">
-              <LoaderCircle className="w-4 h-4 animate-spin text-indigo-400" />
+            <div className="rounded-sm bg-[#080A0E] border border-[#28313C] p-4 flex items-center gap-2 text-xs text-[#8793A1]">
+              <LoaderCircle className="w-4 h-4 animate-spin text-[#38C8E8]" />
               <span>Carregando dados do Pokémon da regulation...</span>
             </div>
           ) : opponentPokemonDetail ? (
-            <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-3">
+            <div className="rounded-sm bg-[#080A0E] border border-[#28313C] p-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <img
@@ -1364,7 +1364,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                     className="w-12 h-12 object-contain"
                   />
                   <div>
-                    <div className="text-sm font-bold text-white">
+                    <div className="text-sm font-bold text-[#F0F2F5]">
                       {formatPokeApiSlugToShowdown(opponentPokemonDetail.name)} (Nv.{' '}
                       {selectedMember?.level ?? 50})
                     </div>
@@ -1377,14 +1377,14 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 </div>
 
                 {/* Atalhos rápidos de distribuição de EVs */}
-                <div className="flex flex-wrap gap-1 justify-end text-[10px]">
+                <div className="flex flex-wrap gap-1 justify-end text-[10px] font-mono">
                   <button
                     type="button"
                     onClick={() => {
                       setOpponentNature('Serious');
                       setOpponentEvs({ ...ZERO_EVS });
                     }}
-                    className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300"
+                    className="px-2 py-1 rounded-sm bg-[#11151B] hover:bg-[#1A2029] border border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]"
                   >
                     0 EV
                   </button>
@@ -1394,7 +1394,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       setOpponentNature('Adamant');
                       setOpponentEvs({ ...ZERO_EVS, hp: 4, attack: 252, speed: 252 });
                     }}
-                    className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200"
+                    className="px-2 py-1 rounded-sm bg-[#11151B] hover:bg-[#1A2029] border border-[#28313C] text-[#F0F2F5]"
                   >
                     252+ Atk
                   </button>
@@ -1404,7 +1404,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       setOpponentNature('Modest');
                       setOpponentEvs({ ...ZERO_EVS, hp: 4, specialAttack: 252, speed: 252 });
                     }}
-                    className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200"
+                    className="px-2 py-1 rounded-sm bg-[#11151B] hover:bg-[#1A2029] border border-[#28313C] text-[#F0F2F5]"
                   >
                     252+ SpA
                   </button>
@@ -1414,7 +1414,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       setOpponentNature('Impish');
                       setOpponentEvs({ ...ZERO_EVS, hp: 252, defense: 252, specialDefense: 4 });
                     }}
-                    className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200"
+                    className="px-2 py-1 rounded-sm bg-[#11151B] hover:bg-[#1A2029] border border-[#28313C] text-[#F0F2F5]"
                   >
                     252+ Def
                   </button>
@@ -1424,7 +1424,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       setOpponentNature('Careful');
                       setOpponentEvs({ ...ZERO_EVS, hp: 252, defense: 4, specialDefense: 252 });
                     }}
-                    className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200"
+                    className="px-2 py-1 rounded-sm bg-[#11151B] hover:bg-[#1A2029] border border-[#28313C] text-[#F0F2F5]"
                   >
                     252+ SpD
                   </button>
@@ -1434,20 +1434,20 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               {/* Nature, Habilidade e Item */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-0.5">Natureza</label>
+                  <label className="block text-[10px] font-mono text-[#8793A1] mb-0.5">Natureza</label>
                   <NatureSelect
                     value={opponentNature}
                     onChange={setOpponentNature}
-                    className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
+                    className="w-full px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-0.5">Habilidade</label>
+                  <label className="block text-[10px] font-mono text-[#8793A1] mb-0.5">Habilidade</label>
                   <select
                     value={opponentAbility}
                     onChange={(e) => setOpponentAbility(e.target.value)}
-                    className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white capitalize"
+                    className="w-full px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5] capitalize"
                   >
                     {opponentPokemonDetail.abilities.map((ab) => (
                       <option key={ab.name} value={ab.name}>
@@ -1458,14 +1458,14 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-0.5">Item</label>
+                  <label className="block text-[10px] font-mono text-[#8793A1] mb-0.5">Item</label>
                   <input
                     type="text"
                     list="gls-competitive-items-list"
                     value={opponentItem}
                     onChange={(e) => setOpponentItem(e.target.value)}
                     placeholder="ex: assault-vest, life-orb"
-                    className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
+                    className="w-full px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5]"
                   />
                   <datalist id="gls-competitive-items-list">
                     {Array.from(COMPETITIVE_ITEM_SLUGS).sort().map((slug) => (
@@ -1479,8 +1479,8 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               <div className="grid grid-cols-5 gap-1.5 text-[11px]">
                 {(['hp', 'attack', 'defense', 'specialAttack', 'specialDefense'] as StatKey[]).map(
                   (key) => (
-                    <div key={key} className="bg-slate-900/90 p-1.5 rounded border border-slate-800">
-                      <div className="text-[10px] font-bold text-slate-400">
+                    <div key={key} className="bg-[#11151B] p-1.5 rounded-sm border border-[#28313C]">
+                      <div className="text-[10px] font-mono font-bold text-[#8793A1]">
                         {STAT_SHORT_LABELS[key]} EV
                       </div>
                       <input
@@ -1493,7 +1493,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                           const val = Math.max(0, Math.min(252, Number(e.target.value) || 0));
                           setOpponentEvs((prev) => ({ ...prev, [key]: val }));
                         }}
-                        className="w-full mt-0.5 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-white text-xs"
+                        className="w-full mt-0.5 bg-[#080A0E] border border-[#28313C] rounded-sm px-1.5 py-0.5 text-[#F0F2F5] font-mono text-xs"
                       />
                       {key !== 'hp' && (
                         <select
@@ -1505,7 +1505,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                               [key]: Number(e.target.value),
                             }))
                           }
-                          className="w-full mt-1 bg-slate-950 border border-slate-800 rounded px-1 py-0.5 text-[10px] text-slate-300"
+                          className="w-full mt-1 bg-[#080A0E] border border-[#28313C] rounded-sm px-1 py-0.5 text-[10px] font-mono text-[#8793A1]"
                         >
                           {STAGE_OPTIONS.map((s) => (
                             <option key={s} value={s}>
@@ -1521,8 +1521,8 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
 
               {/* Golpes do Pokémon da regulation */}
               {direction === 'team-defends' && (
-                <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="pt-2 border-t border-[#28313C] space-y-1.5">
+                  <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#8793A1]">
                     Golpes de {formatPokeApiSlugToShowdown(opponentPokemonDetail.name)} na Regulation
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
@@ -1539,7 +1539,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                             return next;
                           });
                         }}
-                        className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-200 capitalize"
+                        className="px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5] capitalize"
                       >
                         <option value="">— Vazio —</option>
                         {opponentLearnableMoves.map((mv) => (
@@ -1557,7 +1557,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 <select
                   value={opponentStatus}
                   onChange={(e) => setOpponentStatus(e.target.value as NonVolatileStatus)}
-                  className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white"
+                  className="px-2 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[#F0F2F5]"
                 >
                   <option value="none">Sem status</option>
                   <option value="burn">Queimadura (Burn)</option>
@@ -1565,12 +1565,12 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   <option value="poison">Envenenado</option>
                 </select>
 
-                <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-[#F0F2F5] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={opponentFullHp}
                     onChange={(e) => setOpponentFullHp(e.target.checked)}
-                    className="rounded border-slate-700 bg-slate-900 text-indigo-600"
+                    className="rounded-sm border-[#28313C] bg-[#11151B] accent-[#38C8E8]"
                   />
                   <span>PS Cheio (100% HP)</span>
                 </label>
@@ -1581,11 +1581,11 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
       </div>
 
       {/* Resultados dos golpes: Modo 1v1 Detalhado vs Modo Varredura Multi-Alvo */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-bold text-white">
+              <h3 className="text-sm font-bold text-[#F0F2F5]">
                 {viewMode === 'sweep'
                   ? `Varredura Multi-Alvo • ${
                       direction === 'team-attacks'
@@ -1618,14 +1618,14 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               </h3>
 
               {/* Alternador 1v1 vs Varredura Multi-Alvo */}
-              <div className="inline-flex rounded-xl bg-slate-950 border border-slate-800 p-0.5 text-[11px]">
+              <div className="inline-flex rounded-sm bg-[#080A0E] border border-[#28313C] p-0.5 text-[11px] font-mono">
                 <button
                   type="button"
                   onClick={() => setViewMode('single')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm font-bold transition-colors ${
                     viewMode === 'single'
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-[#38C8E8] text-[#080A0E]'
+                      : 'text-[#8793A1] hover:text-[#F0F2F5]'
                   }`}
                 >
                   <Layers className="w-3 h-3" />
@@ -1634,10 +1634,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewMode('sweep')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm font-bold transition-colors ${
                     viewMode === 'sweep'
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-[#38C8E8] text-[#080A0E]'
+                      : 'text-[#8793A1] hover:text-[#F0F2F5]'
                   }`}
                 >
                   <Radar className="w-3 h-3" />
@@ -1646,7 +1646,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               </div>
             </div>
 
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#8793A1]">
               {viewMode === 'sweep'
                 ? 'Compare o dano de um golpe contra múltiplos alvos simultaneamente e clique em qualquer linha para abrir o 1v1.'
                 : 'Inclui os golpes selecionados e qualquer golpe adicional pesquisado abaixo.'}
@@ -1655,13 +1655,13 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             {selectedCustomMove && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-950/70 border border-indigo-700/60 text-[11px] font-semibold text-indigo-200 capitalize">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-[#38C8E8]/15 border border-[#38C8E8]/50 text-[11px] font-mono font-semibold text-[#38C8E8] capitalize">
                 <span>Extra: {selectedCustomMove.replace(/-/g, ' ')}</span>
                 <button
                   type="button"
                   onClick={() => setSelectedCustomMove(null)}
                   title="Remover golpe extra"
-                  className="text-indigo-300 hover:text-white"
+                  className="text-[#38C8E8] hover:text-[#F0F2F5]"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -1674,10 +1674,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                 value={customMoveInput}
                 onChange={(e) => setCustomMoveInput(e.target.value)}
                 placeholder="Testar golpe extra (ex: icy-wind)..."
-                className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#F0F2F5] placeholder-[#8793A1]/70 focus:outline-none focus:border-[#38C8E8]"
               />
               {filteredMoveSuggestions.length > 0 && (
-                <div className="absolute right-0 z-20 mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 shadow-xl max-h-44 overflow-y-auto">
+                <div className="absolute right-0 z-20 mt-1 w-full rounded-sm bg-[#11151B] border border-[#28313C] shadow-xl max-h-44 overflow-y-auto divide-y divide-[#28313C]/60">
                   {filteredMoveSuggestions.map((mv) => (
                     <button
                       key={mv.id}
@@ -1687,7 +1687,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                         setSweepMoveSlug(mv.name);
                         setCustomMoveInput('');
                       }}
-                      className="w-full px-3 py-1.5 text-left text-xs text-slate-200 hover:bg-slate-800 capitalize"
+                      className="w-full px-3 py-1.5 text-left text-xs text-[#F0F2F5] hover:bg-[#1A2029] capitalize"
                     >
                       {mv.name.replace(/-/g, ' ')}
                     </button>
@@ -1701,11 +1701,11 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
         {viewMode === 'sweep' ? (
           <div className="space-y-3">
             {/* Controles da Varredura Multi-Alvo */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase text-slate-400">Golpe:</span>
+                <span className="text-[11px] font-mono font-bold uppercase text-[#8793A1]">Golpe:</span>
                 {moveDetailsList.length === 0 ? (
-                  <span className="text-slate-500">Selecione um golpe no Pokémon ou no campo extra</span>
+                  <span className="text-[#8793A1]">Selecione um golpe no Pokémon ou no campo extra</span>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {moveDetailsList.map((mv) => (
@@ -1713,10 +1713,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                         key={mv.name}
                         type="button"
                         onClick={() => setSweepMoveSlug(mv.name)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold capitalize transition-colors ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border font-semibold capitalize transition-colors ${
                           activeSweepMove?.name === mv.name
-                            ? 'bg-indigo-600/25 border-indigo-500 text-white'
-                            : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                            ? 'bg-[#38C8E8]/15 border-[#38C8E8] text-[#F0F2F5]'
+                            : 'bg-[#11151B] border-[#28313C] text-[#8793A1] hover:border-[#8793A1]'
                         }`}
                       >
                         <span>{mv.name.replace(/-/g, ' ')}</span>
@@ -1728,14 +1728,14 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-0.5 text-[11px]">
+                <div className="inline-flex rounded-sm bg-[#11151B] border border-[#28313C] p-0.5 text-[11px] font-mono">
                   <button
                     type="button"
                     onClick={() => setSweepScope('regulation-meta')}
-                    className={`px-2 py-1 rounded font-semibold ${
+                    className={`px-2 py-1 rounded-sm font-semibold ${
                       sweepScope === 'regulation-meta'
-                        ? 'bg-indigo-600 text-white'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-[#38C8E8] text-[#080A0E]'
+                        : 'text-[#8793A1] hover:text-[#F0F2F5]'
                     }`}
                   >
                     Meta da Regulation ({metaSweepSample.length})
@@ -1743,10 +1743,10 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setSweepScope('team')}
-                    className={`px-2 py-1 rounded font-semibold ${
+                    className={`px-2 py-1 rounded-sm font-semibold ${
                       sweepScope === 'team'
-                        ? 'bg-indigo-600 text-white'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-[#38C8E8] text-[#080A0E]'
+                        : 'text-[#8793A1] hover:text-[#F0F2F5]'
                     }`}
                   >
                     Minha Equipe ({activeMembers.length})
@@ -1758,7 +1758,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                     aria-label="Spread defensivo dos alvos na varredura"
                     value={sweepBulkPreset}
                     onChange={(e) => setSweepBulkPreset(e.target.value as SweepBulkPreset)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-semibold text-slate-200"
+                    className="px-2.5 py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-[11px] font-mono font-semibold text-[#F0F2F5]"
                   >
                     <option value="neutral-0">Alvos: 0 EV Neutro</option>
                     <option value="hp-252">Alvos: 252 HP</option>
@@ -1770,18 +1770,18 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
             </div>
 
             {sweepDetailQueries.some((q) => q.isLoading) && sweepRows.length === 0 ? (
-              <div className="flex items-center gap-2 text-xs text-slate-400 py-4">
-                <LoaderCircle className="w-4 h-4 animate-spin text-indigo-400" />
+              <div className="flex items-center gap-2 text-xs text-[#8793A1] py-4">
+                <LoaderCircle className="w-4 h-4 animate-spin text-[#38C8E8]" />
                 <span>Carregando alvos para varredura simultânea...</span>
               </div>
             ) : sweepRows.length === 0 ? (
-              <div className="rounded-xl bg-slate-950 border border-slate-800 p-4 text-xs text-slate-400">
+              <div className="rounded-sm bg-[#080A0E] border border-[#28313C] p-4 text-xs text-[#8793A1]">
                 Selecione um golpe ofensivo acima para visualizar a tabela de varredura multi-alvo.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-800">
+              <div className="overflow-x-auto rounded-sm border border-[#28313C]">
                 <table className="w-full text-xs">
-                  <thead className="bg-slate-950 text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                  <thead className="bg-[#080A0E] text-[10px] font-mono uppercase tracking-wider text-[#8793A1] border-b border-[#28313C]">
                     <tr>
                       <th className="text-left py-2.5 px-3">Alvo</th>
                       <th className="text-left py-2.5 px-2 hidden sm:table-cell">Tipos</th>
@@ -1791,7 +1791,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       <th className="text-right py-2.5 px-3">Veredito KO</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/80 bg-slate-950/60">
+                  <tbody className="divide-y divide-[#28313C]/70 bg-[#080A0E]">
                     {sweepRows.map((row) => {
                       const isGuaranteedOhko =
                         row.calc.koHits === 1 && row.calc.koChancePercent === 100;
@@ -1808,7 +1808,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                             }
                             setViewMode('single');
                           }}
-                          className="cursor-pointer hover:bg-slate-900/90 transition-colors"
+                          className="cursor-pointer hover:bg-[#1A2029] transition-colors"
                         >
                           <td className="py-2 px-3">
                             <div className="flex items-center gap-2">
@@ -1817,7 +1817,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                                 alt={row.speciesName}
                                 className="w-7 h-7 object-contain shrink-0"
                               />
-                              <span className="font-bold text-white capitalize">
+                              <span className="font-bold text-[#F0F2F5] capitalize">
                                 {formatPokeApiSlugToShowdown(row.speciesName)}
                               </span>
                             </div>
@@ -1829,35 +1829,35 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                               ))}
                             </div>
                           </td>
-                          <td className="py-2 px-2 text-slate-400 hidden md:table-cell">
+                          <td className="py-2 px-2 font-mono text-[#8793A1] hidden md:table-cell">
                             {row.spreadLabel}
                           </td>
-                          <td className="py-2 px-2 text-center font-mono font-bold">
+                          <td className="py-2 px-2 text-center font-mono tabular-nums font-bold">
                             <span
                               className={
                                 row.calc.typeEffectiveness === 0
-                                  ? 'text-slate-500'
+                                  ? 'text-[#8793A1]/50'
                                   : row.calc.typeEffectiveness > 1
                                   ? 'text-emerald-300'
                                   : row.calc.typeEffectiveness < 1
                                   ? 'text-amber-300'
-                                  : 'text-slate-300'
+                                  : 'text-[#F0F2F5]'
                               }
                             >
                               {row.calc.typeEffectiveness}x
                             </span>
                           </td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-slate-100">
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-[#F0F2F5]">
                             {row.calc.minPercent}% – {row.calc.maxPercent}%
                           </td>
                           <td className="py-2 px-3 text-right">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              className={`inline-block px-2 py-0.5 rounded-sm text-[10px] font-mono font-bold ${
                                 isGuaranteedOhko
                                   ? 'bg-rose-950 text-rose-300 border border-rose-700/70'
                                   : isTwoHit
                                   ? 'bg-amber-950 text-amber-300 border border-amber-700/60'
-                                  : 'bg-slate-900 text-slate-300 border border-slate-700'
+                                  : 'bg-[#11151B] text-[#8793A1] border border-[#28313C]'
                               }`}
                             >
                               {row.calc.koVerdict}
@@ -1872,12 +1872,12 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
             )}
           </div>
         ) : moveQueries.some((q) => q.isLoading) ? (
-          <div className="flex items-center gap-2 text-xs text-slate-400 py-4">
-            <LoaderCircle className="w-4 h-4 animate-spin text-indigo-400" />
+          <div className="flex items-center gap-2 text-xs text-[#8793A1] py-4">
+            <LoaderCircle className="w-4 h-4 animate-spin text-[#38C8E8]" />
             <span>Carregando dados dos golpes...</span>
           </div>
         ) : calculatedResults.length === 0 ? (
-          <div className="rounded-xl bg-slate-950 border border-slate-800 p-4 text-xs text-slate-400">
+          <div className="rounded-sm bg-[#080A0E] border border-[#28313C] p-4 text-xs text-[#8793A1]">
             Nenhum golpe equipado neste Pokémon. Selecione golpes acima ou use o campo de golpe extra para simular.
           </div>
         ) : (
@@ -1890,19 +1890,19 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
               return (
                 <div
                   key={`${res.moveName}-${idx}`}
-                  className="rounded-xl bg-slate-950 border border-slate-800 p-3.5 space-y-2.5"
+                  className="rounded-sm bg-[#080A0E] border border-[#28313C] p-3.5 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-white capitalize">
+                      <span className="text-sm font-bold text-[#F0F2F5] capitalize">
                         {res.moveName.replace(/-/g, ' ')}
                       </span>
                       <TypeBadge type={res.moveType} size="sm" />
                       {res.typeEffectiveness !== 1 && (
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono font-bold ${
                             res.typeEffectiveness === 0
-                              ? 'bg-slate-800 text-slate-400'
+                              ? 'bg-[#11151B] text-[#8793A1] border border-[#28313C]'
                               : res.typeEffectiveness > 1
                               ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
                               : 'bg-amber-950 text-amber-300 border border-amber-700/60'
@@ -1926,7 +1926,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                         window.setTimeout(() => setCopiedIndex(null), 1800);
                       }}
                       title="Copiar linha de resultado no formato Showdown"
-                      className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white"
+                      className="p-1.5 rounded-sm bg-[#11151B] border border-[#28313C] hover:border-[#38C8E8] text-[#8793A1] hover:text-[#F0F2F5]"
                     >
                       {copiedIndex === idx ? (
                         <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -1939,24 +1939,24 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   {/* Barra visual de HP restante */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono font-bold text-slate-100">
+                      <span className="font-mono tabular-nums font-bold text-[#F0F2F5]">
                         {res.minDamage} – {res.maxDamage} / {res.defenderMaxHp} PS ({res.minPercent}% –{' '}
                         {res.maxPercent}%)
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        className={`px-2 py-0.5 rounded-sm text-[11px] font-mono font-bold ${
                           isGuaranteedOhko
                             ? 'bg-rose-950 text-rose-300 border border-rose-700/70'
                             : isDangerous
                             ? 'bg-amber-950 text-amber-300 border border-amber-700/60'
-                            : 'bg-slate-900 text-slate-300 border border-slate-700'
+                            : 'bg-[#11151B] text-[#8793A1] border border-[#28313C]'
                         }`}
                       >
                         {res.koVerdict}
                       </span>
                     </div>
 
-                    <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+                    <div className="w-full h-2 rounded-sm bg-[#11151B] overflow-hidden border border-[#28313C]">
                       <div
                         className={`h-full transition-all ${
                           remainingMaxHpPct <= 20
@@ -1971,7 +1971,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                   </div>
 
                   {/* 16 rolls detalhados */}
-                  <div className="text-[11px] text-slate-400 font-mono bg-slate-900/70 px-2.5 py-1.5 rounded-lg overflow-x-auto">
+                  <div className="text-[11px] text-[#8793A1] font-mono bg-[#11151B] border border-[#28313C] px-2.5 py-1.5 rounded-sm overflow-x-auto tabular-nums">
                     Rolls: ({res.rolls.join(', ')})
                   </div>
 
@@ -1980,7 +1980,7 @@ export const DamageCalculatorView: React.FC<DamageCalculatorViewProps> = ({
                       {res.appliedModifiers.map((mod, mIdx) => (
                         <span
                           key={mIdx}
-                          className="px-2 py-0.5 rounded bg-indigo-950/50 border border-indigo-800/50 text-[10px] text-indigo-200"
+                          className="px-2 py-0.5 rounded-sm bg-[#38C8E8]/10 border border-[#38C8E8]/40 text-[10px] font-mono text-[#38C8E8]"
                         >
                           {mod}
                         </span>

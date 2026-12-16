@@ -89,35 +89,35 @@ const MoveSlotRow: React.FC<{
       <button
         type="button"
         onClick={onOpenPicker}
-        className="w-full h-full min-h-[64px] lg:min-h-[44px] px-3 py-2.5 lg:py-1.5 rounded-lg border border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 hover:bg-slate-950 flex items-center justify-between text-sm text-slate-400 hover:text-indigo-300 transition-colors"
+        className="w-full h-full min-h-[64px] lg:min-h-[44px] px-3 py-2.5 lg:py-1.5 rounded-sm border border-dashed border-[#28313C] hover:border-[#38C8E8] bg-[#080A0E] hover:bg-[#1A2029]/40 flex items-center justify-between text-sm text-[#8793A1] hover:text-[#38C8E8] transition-colors"
       >
         <span className="flex items-center gap-1.5 font-medium truncate">
           <Plus className="w-3.5 h-3.5 shrink-0" />
           <span>Golpe {index + 1}</span>
         </span>
-        <span className="text-[10px] text-slate-500 shrink-0">Escolher</span>
+        <span className="text-[10px] font-mono uppercase text-[#8793A1] shrink-0">Escolher</span>
       </button>
     );
   }
 
   return (
-    <div className="h-full min-h-[64px] lg:min-h-[44px] px-3 py-2 lg:py-1 rounded-lg bg-slate-950 border border-slate-800 hover:border-slate-700 flex items-center justify-between gap-2 min-w-0">
+    <div className="h-full min-h-[64px] lg:min-h-[44px] px-3 py-2 lg:py-1 rounded-sm bg-[#080A0E] border border-[#28313C] hover:border-[#38C8E8]/60 flex items-center justify-between gap-2 min-w-0 transition-colors">
       <button
         type="button"
         onClick={onOpenPicker}
         className="flex-1 text-left min-w-0"
       >
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-sm font-bold text-white capitalize truncate">
+          <span className="text-sm font-bold text-[#F0F2F5] capitalize truncate">
             {moveName.replace(/-/g, ' ')}
           </span>
           {moveDetail && <TypeBadge type={moveDetail.type} size="sm" />}
         </div>
         {moveDetail && (
-          <p className="text-[10px] text-slate-400 truncate leading-tight mt-0.5">
+          <p className="text-[10px] font-mono text-[#8793A1] truncate leading-tight mt-0.5">
             {moveDetail.damageClass.toUpperCase()} • Pod:{' '}
-            <strong className="text-slate-200">{moveDetail.power ?? '—'}</strong> • Acc:{' '}
-            <strong className="text-slate-200">
+            <strong className="text-[#F0F2F5] tabular-nums">{moveDetail.power ?? '—'}</strong> • Acc:{' '}
+            <strong className="text-[#F0F2F5] tabular-nums">
               {moveDetail.accuracy !== null ? `${moveDetail.accuracy}%` : '—'}
             </strong>
           </p>
@@ -128,7 +128,7 @@ const MoveSlotRow: React.FC<{
         type="button"
         onClick={onClear}
         title="Limpar golpe"
-        className="p-1 rounded text-slate-500 hover:text-rose-400 hover:bg-slate-900 shrink-0"
+        className="p-1 rounded-sm text-[#8793A1] hover:text-rose-400 hover:bg-[#1A2029] shrink-0"
       >
         <Trash2 className="w-3 h-3" />
       </button>
@@ -256,7 +256,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
 
   if (isError) {
     return (
-      <div className="rounded-2xl bg-slate-900 border border-rose-800 p-6 text-center text-xs text-rose-300 lg:h-full">
+      <div className="rounded-sm bg-[#11151B] border border-rose-800 p-6 text-center text-xs text-rose-300 lg:h-full">
         Não foi possível carregar os dados do Pokémon.{' '}
         <button type="button" onClick={() => void refetch()} className="underline">Tentar novamente</button>
       </div>
@@ -265,7 +265,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
 
   if (isLoading || !detail || !finalStats || !speedAnalysis) {
     return (
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 text-center text-xs text-slate-400 lg:h-full">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-6 text-center text-xs font-mono text-[#8793A1] lg:h-full">
         Carregando dados competitivos do Pokémon selecionado...
       </div>
     );
@@ -275,20 +275,20 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
   const selectedGender = member.gender ?? (availableGenders.length === 1 ? availableGenders[0] : undefined);
 
   return (
-    <div className="showdown-editor rounded-2xl bg-slate-900 border border-indigo-500/50 shadow-xl lg:min-h-full lg:flex lg:flex-col">
-      <div className="showdown-editor-header flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
+    <div className="showdown-editor rounded-sm bg-[#11151B] border border-[#28313C] lg:min-h-full lg:flex lg:flex-col">
+      <div className="showdown-editor-header flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#28313C]">
         <div className="flex items-center gap-4 min-w-0 lg:h-full lg:min-h-0">
           <div className="flex flex-col items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => onOpenDetail?.(member.pokemonId)}
               title={`Ver detalhes de ${detail.name.replace(/-/g, ' ')} na Pokédex`}
-              className="group/artwork relative cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-xl"
+              className="group/artwork relative cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#38C8E8] rounded-sm"
             >
               <img
                 src={member.shiny && detail.shinyArtworkUrl ? detail.shinyArtworkUrl : detail.artworkUrl}
                 alt={`${detail.name}${member.shiny && detail.shinyArtworkUrl ? ' shiny' : ''}`}
-                className="showdown-pokemon-artwork w-20 h-20 object-contain bg-slate-950 rounded-xl p-1 border border-slate-800 group-hover/artwork:scale-105 group-hover/artwork:border-indigo-500 transition-all"
+                className="showdown-pokemon-artwork w-20 h-20 object-contain bg-[#080A0E] rounded-sm p-1 border border-[#28313C] group-hover/artwork:scale-105 group-hover/artwork:border-[#38C8E8] transition-all"
               />
             </button>
             <button
@@ -297,10 +297,10 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               disabled={!detail.shinyArtworkUrl && !member.shiny}
               aria-pressed={Boolean(member.shiny)}
               title={detail.shinyArtworkUrl ? 'Alternar imagem shiny' : 'Imagem shiny indisponível na PokéAPI'}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm border text-[11px] font-mono transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                 member.shiny
-                  ? 'bg-amber-950/70 border-amber-500 text-amber-200'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500'
+                  ? 'bg-amber-950/60 border-amber-500 text-amber-200'
+                  : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:border-amber-500 hover:text-[#F0F2F5]'
               }`}
             >
               <Sparkles className="w-3 h-3" />
@@ -309,20 +309,20 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
           </div>
           <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:flex lg:flex-col">
             <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-[#1A2029] text-[#38C8E8] border border-[#38C8E8]/40">
                 Slot #{slotIndex + 1}
               </span>
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[11px] font-mono tabular-nums text-[#8793A1]">
                 #{String(detail.id).padStart(4, '0')}
               </span>
-              <h3 className="text-lg font-bold text-white capitalize truncate">
+              <h3 className="text-lg font-display font-bold text-[#F0F2F5] capitalize truncate">
                 {detail.name.replace(/-/g, ' ')}
               </h3>
               {detail.types.map((t) => (
                 <TypeBadge key={t} type={t} size="sm" />
               ))}
               <span
-                className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${speedAnalysis.tier.badgeClasses}`}
+                className={`inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-sm border ${speedAnalysis.tier.badgeClasses}`}
                 title={speedAnalysis.tier.description}
               >
                 <Gauge className="w-3 h-3" />
@@ -335,9 +335,9 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                   role="region"
                   aria-label="Fraquezas"
                   tabIndex={0}
-                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-lg bg-rose-950/20 border border-rose-900/40 lg:h-14 lg:overflow-y-auto"
+                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-sm bg-rose-950/15 border border-rose-900/40 lg:h-14 lg:overflow-y-auto"
                 >
-                  <p className="text-[11px] font-semibold text-rose-300 flex items-center gap-1">
+                  <p className="text-[11px] font-mono font-semibold text-rose-300 flex items-center gap-1">
                     <ShieldAlert className="w-3 h-3" />
                     <span>Fraquezas</span>
                   </p>
@@ -350,7 +350,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                     ))}
                     {defensiveMatchups.weak.map((type) => <TypeBadge key={type} type={type} size="sm" />)}
                     {defensiveMatchups.quadWeak.length === 0 && defensiveMatchups.weak.length === 0 && (
-                      <span className="text-[11px] text-slate-500">Nenhuma</span>
+                      <span className="text-[11px] text-[#8793A1]">Nenhuma</span>
                     )}
                   </div>
                 </div>
@@ -358,9 +358,9 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                   role="region"
                   aria-label="Resistências"
                   tabIndex={0}
-                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-lg bg-emerald-950/20 border border-emerald-900/40 lg:h-14 lg:overflow-y-auto"
+                  className="showdown-matchup-panel space-y-1 p-2 lg:p-1 rounded-sm bg-emerald-950/15 border border-emerald-900/40 lg:h-14 lg:overflow-y-auto"
                 >
-                  <p className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1">
+                  <p className="text-[11px] font-mono font-semibold text-emerald-300 flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3" />
                     <span>Resistências</span>
                   </p>
@@ -381,7 +381,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                     {defensiveMatchups.immune.length === 0 &&
                       defensiveMatchups.quadResistant.length === 0 &&
                       defensiveMatchups.resistant.length === 0 && (
-                        <span className="text-[11px] text-slate-500">Nenhuma</span>
+                        <span className="text-[11px] text-[#8793A1]">Nenhuma</span>
                       )}
                   </div>
                 </div>
@@ -392,19 +392,19 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
 
         <div className="showdown-header-controls w-full min-w-0 flex flex-wrap items-center gap-2">
           <div className="grid flex-1 min-w-[10rem] max-w-[22rem] grid-cols-[minmax(0,1fr)_4.5rem] gap-2">
-            <label className="flex min-w-0 items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+            <label className="flex min-w-0 items-center gap-1.5 bg-[#080A0E] border border-[#28313C] focus-within:border-[#38C8E8] rounded-sm px-2 py-1">
               <span className="sr-only">Apelido</span>
               <input
                 type="text"
                 value={member.nickname ?? ''}
                 onChange={(e) => onUpdate({ nickname: e.target.value })}
                 placeholder="Apelido"
-                className="w-full min-w-0 bg-transparent text-xs text-white focus:placeholder-transparent focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-xs text-[#F0F2F5] focus:placeholder-transparent focus:outline-none"
               />
             </label>
 
-            <label className="flex min-w-0 items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
-              <span className="text-[10px] font-bold uppercase text-slate-500">Nv.</span>
+            <label className="flex min-w-0 items-center gap-1.5 bg-[#080A0E] border border-[#28313C] focus-within:border-[#38C8E8] rounded-sm px-2 py-1">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#8793A1]">Nv.</span>
               <input
                 type="number"
                 min={1}
@@ -415,16 +415,16 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                     level: Math.max(1, Math.min(100, Number(e.target.value) || 50)),
                   })
                 }
-                className="w-full min-w-0 bg-transparent text-xs font-mono text-white text-right focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-xs font-mono tabular-nums text-[#F0F2F5] text-right focus:outline-none"
               />
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">Gênero:</span>
+            <span className="text-[10px] font-mono font-bold uppercase text-[#8793A1] shrink-0">Gênero:</span>
             {([
-              { id: 'M', label: 'Macho', color: 'text-blue-300' },
+              { id: 'M', label: 'Macho', color: 'text-[#38C8E8]' },
               { id: 'F', label: 'Fêmea', color: 'text-rose-300' },
-              { id: 'N', label: 'Sem gênero', color: 'text-slate-200' },
+              { id: 'N', label: 'Sem gênero', color: 'text-[#F0F2F5]' },
             ] as const).filter((g) => availableGenders.includes(g.id)).map((g) => (
               <button
                 key={g.id}
@@ -432,10 +432,10 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 aria-label={g.label}
                 aria-pressed={selectedGender === g.id}
                 onClick={() => onUpdate({ gender: g.id })}
-                className={`min-h-[36px] px-3 rounded border text-xs font-semibold transition-all ${
+                className={`min-h-[36px] px-3 rounded-sm border text-xs font-semibold transition-colors ${
                   selectedGender === g.id
-                    ? `bg-indigo-950 border-indigo-500 ${g.color}`
-                    : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
+                    ? `bg-[#1A2029] border-[#38C8E8] ${g.color}`
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
                 }`}
               >
                 {g.label}
@@ -447,10 +447,10 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 onClick={() => onUpdate({ gender: undefined })}
                 aria-label="Gênero não informado"
                 aria-pressed={selectedGender === undefined}
-                className={`px-3 h-9 rounded border text-xs ${
+                className={`px-3 h-9 rounded-sm border text-xs font-mono ${
                   selectedGender === undefined
-                    ? 'bg-indigo-950 border-indigo-500 text-indigo-200'
-                    : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
+                    ? 'bg-[#1A2029] border-[#38C8E8] text-[#38C8E8]'
+                    : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
                 }`}
               >
                 —
@@ -464,9 +464,9 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             <button
               type="button"
               onClick={onRequestReplacePokemon}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-xs font-medium text-[#F0F2F5] transition-colors"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-3.5 h-3.5 text-[#38C8E8]" />
               <span>Trocar</span>
             </button>
 
@@ -474,7 +474,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               type="button"
               onClick={onRemove}
               aria-label="Remover Pokémon do slot"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/70 text-xs font-medium text-rose-200"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#080A0E] hover:bg-rose-950/70 border border-rose-800/70 text-xs font-medium text-rose-300 transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -483,9 +483,9 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
       </div>
 
       <div className="showdown-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:flex-1">
-          <div className="showdown-ability-panel p-4 lg:p-2 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3 lg:space-y-1 flex flex-col justify-between">
+          <div className="showdown-ability-panel p-4 lg:p-2 rounded-sm bg-[#080A0E] border border-[#28313C] space-y-3 lg:space-y-1 flex flex-col justify-between">
             <div className="space-y-1.5 lg:space-y-1">
-              <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+              <label className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#F0F2F5]">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                 <span>Habilidade</span>
               </label>
@@ -503,20 +503,20 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                           isHiddenAbility: ab.isHidden,
                         })
                       }
-                      className={`px-2.5 py-1.5 lg:py-0.5 rounded-lg border text-left transition-all flex items-center justify-between gap-1.5 ${
+                      className={`px-2.5 py-1.5 lg:py-0.5 rounded-sm border text-left transition-colors flex items-center justify-between gap-1.5 ${
                         isSelected
-                          ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                          : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                          ? 'bg-[#1A2029] border-[#38C8E8] text-[#F0F2F5]'
+                          : 'bg-[#11151B] border-[#28313C] text-[#8793A1] hover:border-[#38C8E8]/50 hover:text-[#F0F2F5]'
                       }`}
                     >
                       <span className="text-xs font-semibold capitalize truncate">
                         {ab.name.replace(/-/g, ' ')}
                       </span>
                       <span
-                        className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                        className={`text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded-sm shrink-0 ${
                           ab.isHidden
-                            ? 'bg-amber-950/70 text-amber-300 border border-amber-700/60'
-                            : 'bg-slate-800 text-slate-400'
+                            ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60'
+                            : 'bg-[#1A2029] text-[#8793A1]'
                         }`}
                       >
                         {ab.isHidden ? 'Oculta' : 'Normal'}
@@ -528,23 +528,23 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             </div>
 
             {abilityDetail && (
-              <p className="text-[11px] text-slate-400 bg-slate-900/90 p-2 lg:p-1 rounded-lg border border-slate-800/80 line-clamp-3 leading-snug">
+              <p className="text-[11px] text-[#8793A1] bg-[#11151B] p-2 lg:p-1 rounded-sm border border-[#28313C] line-clamp-3 leading-snug">
                 {abilityDetail.description}
               </p>
             )}
           </div>
 
-          <div className="showdown-item-panel p-4 lg:p-2 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3 lg:space-y-1.5">
+          <div className="showdown-item-panel p-4 lg:p-2 rounded-sm bg-[#080A0E] border border-[#28313C] space-y-3 lg:space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                <Backpack className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#F0F2F5]">
+                <Backpack className="w-3.5 h-3.5 text-[#38C8E8]" />
                 <span>Item Competitivo</span>
               </span>
               {isItemLocked ? (
                 <span
                   data-testid="mega-stone-lock-badge"
                   title="Slot travado na Mega Stone obrigatória enquanto esta forma Mega estiver selecionada"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-950/70 border border-amber-700/60 text-[10px] font-bold text-amber-200"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-amber-950/60 border border-amber-700/60 text-[10px] font-mono font-bold text-amber-200"
                 >
                   <Lock className="w-3 h-3 shrink-0" />
                   <span>Bloqueado (Mega)</span>
@@ -553,7 +553,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                 <button
                   type="button"
                   onClick={() => setIsItemPickerOpen(true)}
-                  className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+                  className="text-[11px] font-mono font-semibold text-[#38C8E8] hover:text-[#5bd4ef]"
                 >
                   {effectiveHeldItem ? 'Alterar' : '+ Escolher'}
                 </button>
@@ -566,15 +566,15 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                   data-testid="locked-mega-item-slot"
                   aria-disabled="true"
                   title="Item travado na Mega Stone desta forma Mega"
-                  className="h-12 cursor-not-allowed p-2 rounded-lg bg-slate-900/90 border border-amber-700/50 flex items-center gap-2.5 select-none"
+                  className="h-12 cursor-not-allowed p-2 rounded-sm bg-[#11151B] border border-amber-700/50 flex items-center gap-2.5 select-none"
                 >
                   <ItemSprite
                     name={effectiveHeldItem}
                     spriteUrl={itemDetail?.spriteUrl}
-                    className="w-8 h-8 object-contain bg-slate-950 rounded-md p-0.5 border border-slate-800 shrink-0"
+                    className="w-8 h-8 object-contain bg-[#080A0E] rounded-sm p-0.5 border border-[#28313C] shrink-0"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-white capitalize truncate">
+                    <p className="text-xs font-bold text-[#F0F2F5] capitalize truncate">
                       {effectiveHeldItem.replace(/-/g, ' ')}
                     </p>
                     <p className="text-[10px] text-amber-300/90 truncate">
@@ -586,14 +586,14 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               ) : (
                 <div
                   onClick={() => setIsItemPickerOpen(true)}
-                  className="h-12 cursor-pointer p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/60 flex items-center gap-2.5"
+                  className="h-12 cursor-pointer p-2 rounded-sm bg-[#11151B] border border-[#28313C] hover:border-[#38C8E8] flex items-center gap-2.5 transition-colors"
                 >
                   <ItemSprite
                     name={effectiveHeldItem}
                     spriteUrl={itemDetail?.spriteUrl}
-                    className="w-8 h-8 object-contain bg-slate-950 rounded-md p-0.5 border border-slate-800 shrink-0"
+                    className="w-8 h-8 object-contain bg-[#080A0E] rounded-sm p-0.5 border border-[#28313C] shrink-0"
                   />
-                  <p className="min-w-0 flex-1 text-xs font-bold text-white capitalize truncate">
+                  <p className="min-w-0 flex-1 text-xs font-bold text-[#F0F2F5] capitalize truncate">
                     {effectiveHeldItem.replace(/-/g, ' ')}
                   </p>
                 </div>
@@ -602,20 +602,20 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               <button
                 type="button"
                 onClick={() => setIsItemPickerOpen(true)}
-                className="h-12 w-full py-2 px-2.5 rounded-lg border border-dashed border-slate-700 hover:border-indigo-500 text-[11px] text-slate-400 hover:text-indigo-300 text-left"
+                className="h-12 w-full py-2 px-2.5 rounded-sm border border-dashed border-[#28313C] hover:border-[#38C8E8] text-[11px] text-[#8793A1] hover:text-[#38C8E8] text-left transition-colors"
               >
                 Nenhum item (Clique para equipar)
               </button>
             )}
           </div>
 
-          <div className="showdown-moves-panel p-4 lg:p-2 rounded-xl bg-slate-950/70 border border-slate-800 flex min-h-0 flex-col gap-3 lg:gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                <Swords className="w-3.5 h-3.5 text-indigo-400" />
+          <div className="showdown-moves-panel p-4 lg:p-2 rounded-sm bg-[#080A0E] border border-[#28313C] flex min-h-0 flex-col gap-3 lg:gap-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-1.5 shrink-0 text-[11px] font-mono font-bold uppercase tracking-wider text-[#F0F2F5]">
+                <Swords className="w-3.5 h-3.5 text-[#38C8E8]" />
                 <span>Golpes ({member.moves.filter(Boolean).length} / 4)</span>
               </span>
-              <span className="min-w-0 truncate text-right text-[10px] text-slate-500">{getVersionLabel(versionGroup)}</span>
+              <span className="min-w-0 truncate text-right text-[10px] font-mono text-[#8793A1]">{getVersionLabel(versionGroup)}</span>
             </div>
 
             <div className="grid min-h-0 grid-cols-1 auto-rows-fr flex-1 gap-2 overflow-y-auto lg:gap-1">
@@ -650,11 +650,11 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                     [nextMoves[from], nextMoves[idx]] = [nextMoves[idx] ?? null, nextMoves[from] ?? null];
                     onUpdate({ moves: nextMoves });
                   }}
-                  className={`h-full rounded-lg transition-shadow ${
+                  className={`h-full rounded-sm transition-shadow ${
                     draggedMoveSlot === idx ? 'opacity-50' : ''
                   } ${
                     dragOverMoveSlot === idx && draggedMoveSlot !== idx
-                      ? 'ring-2 ring-indigo-500'
+                      ? 'ring-1 ring-[#38C8E8]'
                       : ''
                   }`}
                 >
@@ -674,46 +674,46 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
           </div>
 
         {/* Natureza, velocidade e distribuição de EVs */}
-        <div className="showdown-stat-editor min-h-0 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 lg:space-y-1 flex flex-col overflow-y-auto">
+        <div className="showdown-stat-editor min-h-0 rounded-sm bg-[#080A0E] border border-[#28313C] space-y-2 lg:space-y-1 flex flex-col overflow-y-auto">
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">
+            <span className="text-[10px] font-mono font-bold uppercase text-[#8793A1] shrink-0">
               Natureza:
             </span>
             <NatureSelect
               value={member.nature}
               onChange={(nature) => onUpdate({ nature })}
-              className="w-full max-w-xs min-w-0 px-3 py-1.5 lg:py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+              className="w-full max-w-xs min-w-0 px-3 py-1.5 lg:py-1 rounded-sm bg-[#11151B] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
             />
           </div>
 
-          <div className="px-2.5 py-1.5 lg:py-1 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+          <div className="px-2.5 py-1.5 lg:py-1 rounded-sm bg-[#11151B] border border-[#28313C] flex items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-1.5 min-w-0">
-              <Gauge className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-              <span className="font-bold text-white shrink-0">
-                Vel. Efetiva: <span className="font-mono text-indigo-300">{speedAnalysis.effectiveSpeed}</span>
+              <Gauge className="w-3.5 h-3.5 text-[#38C8E8] shrink-0" />
+              <span className="font-bold text-[#F0F2F5] shrink-0">
+                Vel. Efetiva: <span className="font-mono tabular-nums text-[#38C8E8]">{speedAnalysis.effectiveSpeed}</span>
               </span>
               {speedAnalysis.itemModifierLabel && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-200 border border-indigo-700/60 truncate">
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-sm bg-[#1A2029] text-[#38C8E8] border border-[#38C8E8]/40 truncate">
                   {speedAnalysis.itemModifierLabel}
                 </span>
               )}
             </div>
-            <span className="text-[10px] text-slate-400 truncate">{speedAnalysis.benchmarkText}</span>
+            <span className="text-[10px] font-mono text-[#8793A1] truncate">{speedAnalysis.benchmarkText}</span>
           </div>
 
           <div className="space-y-2 lg:space-y-1">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-slate-300 flex items-center gap-1">
-                <BarChart3 className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="font-mono font-semibold text-[#F0F2F5] flex items-center gap-1">
+                <BarChart3 className="w-3.5 h-3.5 text-[#38C8E8]" />
                 <span>EVs & Status Final</span>
               </span>
               <span
-                className={`font-mono font-bold ${
+                className={`font-mono tabular-nums font-bold ${
                   totalEvs > MAX_TOTAL_EVS
                     ? 'text-rose-400'
                     : totalEvs === MAX_TOTAL_EVS
                     ? 'text-emerald-400'
-                    : 'text-indigo-300'
+                    : 'text-[#38C8E8]'
                 }`}
               >
                 {totalEvs} / {MAX_TOTAL_EVS} EVs ({remainingEvs} rest.)
@@ -721,7 +721,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
             </div>
 
             {/* Barra Visual Segmentada de Orçamento de 510 EVs */}
-            <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden flex">
+            <div className="w-full h-1.5 rounded-none bg-[#1A2029] overflow-hidden flex">
               {STAT_KEYS.map((stat) => {
                 const pct = ((member.evs[stat] ?? 0) / MAX_TOTAL_EVS) * 100;
                 if (pct <= 0) return null;
@@ -739,12 +739,12 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
           </div>
 
           <div className="overflow-x-auto space-y-1 lg:flex lg:flex-col lg:flex-1">
-            <div className="min-w-[420px] grid grid-cols-[3.5rem_2.75rem_minmax(9rem,1fr)_4.5rem_3rem] gap-1 sm:gap-2 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 px-2 sm:px-3">
+            <div className="min-w-[420px] grid grid-cols-[3.5rem_2.75rem_minmax(9rem,1fr)_4.5rem_3rem] gap-1 sm:gap-2 text-[10px] sm:text-xs font-mono font-bold uppercase tracking-wider text-[#8793A1] px-2 sm:px-3">
               <span>Stat</span>
               <span className="text-right">Base</span>
               <span className="text-center">EVs (0–252)</span>
               <span className="text-center">IV</span>
-              <span className="text-right text-indigo-300">Nv.{member.level}</span>
+              <span className="text-right text-[#38C8E8]">Nv.{member.level}</span>
             </div>
 
             {STAT_KEYS.map((stat) => {
@@ -758,17 +758,17 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
               return (
                 <div
                   key={stat}
-                  className="min-w-[420px] grid grid-cols-[3.5rem_2.75rem_minmax(9rem,1fr)_4.5rem_3rem] items-center gap-1 sm:gap-2 bg-slate-900/90 px-2 sm:px-3 py-2 rounded-lg border border-slate-800/80 lg:flex-1"
+                  className="min-w-[420px] grid grid-cols-[3.5rem_2.75rem_minmax(9rem,1fr)_4.5rem_3rem] items-center gap-1 sm:gap-2 bg-[#11151B] px-2 sm:px-3 py-2 rounded-sm border border-[#28313C] lg:flex-1"
                 >
                   <div className="flex items-center gap-1">
-                    <span className={`w-1.5 h-1.5 rounded-full ${STAT_BAR_COLORS[stat]} shrink-0`} />
+                    <span className={`w-1.5 h-1.5 rounded-none ${STAT_BAR_COLORS[stat]} shrink-0`} />
                     <span
-                      className={`text-xs font-bold ${
+                      className={`text-xs font-mono font-bold ${
                         mult > 1
                           ? 'text-emerald-400'
                           : mult < 1
                           ? 'text-rose-400'
-                          : 'text-slate-300'
+                          : 'text-[#F0F2F5]'
                       }`}
                     >
                       {STAT_SHORT_LABELS[stat]}
@@ -776,7 +776,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                     </span>
                   </div>
 
-                  <div className="text-right font-mono text-xs text-slate-400">
+                  <div className="text-right font-mono tabular-nums text-xs text-[#8793A1]">
                     {baseVal}
                   </div>
 
@@ -788,7 +788,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                       step={4}
                       value={evVal}
                       onChange={(e) => handleEvChange(stat, Number(e.target.value))}
-                      className="w-full min-w-0 accent-indigo-500 cursor-pointer h-1.5"
+                      className="w-full min-w-0 accent-[#38C8E8] cursor-pointer h-1.5"
                     />
                     <input
                       type="number"
@@ -804,7 +804,7 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                         if (nextNature && nextNature !== member.nature) onUpdate({ nature: nextNature });
                       }}
                       title={stat === 'hp' ? undefined : 'Digite + ou - para alterar a natureza'}
-                      className="w-[4.5rem] shrink-0 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-right font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
+                      className="w-[4.5rem] shrink-0 px-2 py-1 rounded-sm bg-[#080A0E] border border-[#28313C] text-right font-mono tabular-nums text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                     />
                   </div>
 
@@ -815,22 +815,22 @@ export const PokemonCompetitiveEditor: React.FC<PokemonCompetitiveEditorProps> =
                       max={maxIv}
                       value={ivVal}
                       onChange={(e) => handleIvChange(stat, Number(e.target.value))}
-                      className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-right font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full px-2 py-1 rounded-sm bg-[#080A0E] border border-[#28313C] text-right font-mono tabular-nums text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
                     />
                   </div>
 
                   <div className="text-right space-y-0.5">
-                    <span className="font-mono text-xs font-extrabold text-white block leading-none">
+                    <span className="font-mono tabular-nums text-xs font-extrabold text-[#F0F2F5] block leading-none">
                       {finalVal}
                     </span>
-                    <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+                    <div className="w-full h-1 bg-[#1A2029] rounded-none overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${
+                        className={`h-full rounded-none ${
                           mult > 1
                             ? 'bg-emerald-400'
                             : mult < 1
                             ? 'bg-rose-400'
-                            : 'bg-indigo-400'
+                            : 'bg-[#38C8E8]'
                         }`}
                         style={{ width: `${barPercent}%` }}
                       />

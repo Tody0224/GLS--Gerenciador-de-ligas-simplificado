@@ -80,22 +80,22 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
       : undefined;
 
     return (
-      <div key={proposal.id} className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2">
+      <div key={proposal.id} className="rounded-sm border border-[#28313C] bg-[#080A0E] p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#F0F2F5]">
             {pokemon?.spriteUrl && (
               <img src={pokemon.spriteUrl} alt="" className="h-10 w-10 object-contain" loading="lazy" />
             )}
             <span>
-              <span className={proposal.action === 'ban' ? 'text-rose-400' : 'text-emerald-400'}>
+              <span className={proposal.action === 'ban' ? 'text-rose-400 font-mono uppercase text-xs' : 'text-emerald-400 font-mono uppercase text-xs'}>
                 {proposal.action === 'ban' ? 'Banir' : 'Desbanir'}
               </span>{' '}
-              <span className="capitalize">{pokemon?.name.replace(/-/g, ' ') ?? `Pokémon #${proposal.pokemonId}`}</span>
+              <span className="capitalize font-display">{pokemon?.name.replace(/-/g, ' ') ?? `Pokémon #${proposal.pokemonId}`}</span>
             </span>
           </div>
-          <span className="text-xs font-semibold text-indigo-300">{status}</span>
+          <span className="font-mono text-[11px] uppercase tracking-wider font-semibold text-[#38C8E8]">{status}</span>
         </div>
-        <p className="text-xs text-slate-400">
+        <p className="font-mono text-[11px] text-[#8793A1] tabular-nums">
           Proposta por {proposer?.username ?? 'participante'} • A favor: {yes} • Contra: {no} • Necessários: {majority} de {proposal.eligibleUserIds.length}
         </p>
         {proposal.status === 'cancelled' && (
@@ -103,39 +103,41 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
             {cancellationMessage ?? 'Motivo não registrado: esta proposta foi cancelada antes do sistema guardar explicações.'}
           </p>
         )}
-        {myVote && <p className="text-xs text-slate-300">Seu voto: {myVote === 'yes' ? 'a favor' : 'contra'}</p>}
-        {proposal.status === 'open' && proposal.proposedByUserId === currentUserId && (
-          <button
-            type="button"
-            disabled={working}
-            onClick={() => {
-              if (window.confirm('Cancelar sua sugestão? A votação será encerrada.')) {
-                void run(() => onCancel(proposal.id));
-              }
-            }}
-            className="rounded-lg border border-amber-700 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-950/60 disabled:opacity-40"
-          >
-            Cancelar minha sugestão
-          </button>
-        )}
-        {isOrganizer && (
-          <button
-            type="button"
-            disabled={working}
-            onClick={() => {
-              if (window.confirm('Excluir esta sugestão? Uma decisão já aprovada será mantida na regulação.')) {
-                void run(() => onDelete(proposal.id));
-              }
-            }}
-            className="rounded-lg border border-rose-800 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-950/60 disabled:opacity-40"
-          >
-            Excluir sugestão
-          </button>
-        )}
+        {myVote && <p className="font-mono text-[11px] text-[#F0F2F5]/80">Seu voto: {myVote === 'yes' ? 'a favor' : 'contra'}</p>}
+        <div className="flex flex-wrap gap-2">
+          {proposal.status === 'open' && proposal.proposedByUserId === currentUserId && (
+            <button
+              type="button"
+              disabled={working}
+              onClick={() => {
+                if (window.confirm('Cancelar sua sugestão? A votação será encerrada.')) {
+                  void run(() => onCancel(proposal.id));
+                }
+              }}
+              className="rounded-sm border border-amber-700/70 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-amber-300 hover:bg-amber-950/60 disabled:opacity-40 transition-colors"
+            >
+              Cancelar minha sugestão
+            </button>
+          )}
+          {isOrganizer && (
+            <button
+              type="button"
+              disabled={working}
+              onClick={() => {
+                if (window.confirm('Excluir esta sugestão? Uma decisão já aprovada será mantida na regulação.')) {
+                  void run(() => onDelete(proposal.id));
+                }
+              }}
+              className="rounded-sm border border-rose-800/80 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-rose-300 hover:bg-rose-950/60 disabled:opacity-40 transition-colors"
+            >
+              Excluir sugestão
+            </button>
+          )}
+        </div>
         {proposal.status === 'open' && canVote && proposal.eligibleUserIds.includes(currentUserId) && isParticipant && (
           <div className="flex gap-2">
-            <button type="button" disabled={working || myVote === 'yes'} aria-pressed={myVote === 'yes'} onClick={() => void run(() => onVote(proposal.id, 'yes'))} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">A favor</button>
-            <button type="button" disabled={working || myVote === 'no'} aria-pressed={myVote === 'no'} onClick={() => void run(() => onVote(proposal.id, 'no'))} className="rounded-lg bg-rose-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Contra</button>
+            <button type="button" disabled={working || myVote === 'yes'} aria-pressed={myVote === 'yes'} onClick={() => void run(() => onVote(proposal.id, 'yes'))} className="rounded-sm bg-emerald-600/20 border border-emerald-600/60 hover:bg-emerald-600 hover:text-white px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-emerald-300 disabled:opacity-40 transition-colors">A favor</button>
+            <button type="button" disabled={working || myVote === 'no'} aria-pressed={myVote === 'no'} onClick={() => void run(() => onVote(proposal.id, 'no'))} className="rounded-sm bg-rose-600/20 border border-rose-700/60 hover:bg-rose-700 hover:text-white px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-rose-300 disabled:opacity-40 transition-colors">Contra</button>
           </div>
         )}
       </div>
@@ -150,9 +152,9 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
       ]).map(({ action, title }) => {
         const matching = items.filter((proposal) => proposal.action === action);
         return (
-          <div key={action} className={`space-y-2 rounded-xl border p-3 ${action === 'ban' ? 'border-rose-900/70 bg-rose-950/20' : 'border-emerald-900/70 bg-emerald-950/20'}`}>
-            <h5 className={`text-xs font-bold ${action === 'ban' ? 'text-rose-300' : 'text-emerald-300'}`}>{title}</h5>
-            {matching.length ? matching.map(renderProposal) : <p className="text-xs text-slate-400">Nenhuma sugestão nesta coluna.</p>}
+          <div key={action} className={`space-y-2 rounded-sm border p-3 ${action === 'ban' ? 'border-rose-900/60 bg-rose-950/15' : 'border-emerald-900/60 bg-emerald-950/15'}`}>
+            <h5 className={`font-mono text-[11px] uppercase tracking-wider font-bold ${action === 'ban' ? 'text-rose-300' : 'text-emerald-300'}`}>{title}</h5>
+            {matching.length ? matching.map(renderProposal) : <p className="text-xs text-[#8793A1]">Nenhuma sugestão nesta coluna.</p>}
           </div>
         );
       })}
@@ -160,20 +162,20 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
   );
 
   return (
-    <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+    <section className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-4">
       <div>
-        <h3 className="text-base font-bold text-white">Votação de Pokémon</h3>
-        <p className="mt-1 text-xs text-slate-400">
+        <h3 className="font-display text-base font-bold text-[#F0F2F5]">Votação de Pokémon</h3>
+        <p className="mt-1 text-xs text-[#8793A1] leading-relaxed">
           Participantes podem propor banimento ou desbanimento antes do início do campeonato, draft ou leilão.
           A aprovação exige maioria dos participantes atuais; é possível mudar o voto enquanto a votação estiver aberta.
           Se alguém entrar no campeonato, os votos necessários são recalculados sem cancelar votações abertas.
           O início do campeonato cancela as votações abertas.
         </p>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-[#8793A1]">
           Um banimento aprovado pode exigir que os participantes reenviem suas equipes.
         </p>
       </div>
-      {error && <div role="alert" className="rounded-lg border border-rose-800 bg-rose-950/60 p-3 text-xs text-rose-200">{error}</div>}
+      {error && <div role="alert" className="rounded-sm border border-rose-800/80 bg-rose-950/60 p-3 text-xs text-rose-200">{error}</div>}
       {isParticipant && canVote && (
         isLoading ? (
           <AsyncStateNotice state="loading" message="Carregando Pokémon..." />
@@ -181,19 +183,19 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
           <AsyncStateNotice state="error" message="Não foi possível carregar os Pokémon." onRetry={async () => { await refetch(); }} />
         ) : (
             <div className="space-y-2">
-              <label htmlFor="ban-vote-search" className="block text-xs font-semibold text-slate-300">Propor votação</label>
+              <label htmlFor="ban-vote-search" className="block font-mono text-[11px] uppercase tracking-wider font-semibold text-[#8793A1]">Propor votação</label>
               <input
                 id="ban-vote-search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Pesquisar Pokémon por nome ou número"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="w-full rounded-sm border border-[#28313C] bg-[#080A0E] px-3 py-2 text-sm text-[#F0F2F5] placeholder:text-[#8793A1]/60 focus:border-[#38C8E8] focus:outline-none"
               />
               {tournament.participants.length < 2 && (
                 <p className="text-xs text-amber-300">São necessários pelo menos dois participantes.</p>
               )}
               {normalizedSearch && results.length === 0 && (
-                <p className="text-xs text-slate-400">Nenhum Pokémon encontrado.</p>
+                <p className="text-xs text-[#8793A1]">Nenhum Pokémon encontrado.</p>
               )}
               {normalizedSearch && results.length > 0 && (
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -201,16 +203,16 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
                     { action: 'ban' as const, title: 'Banir Pokémon permitidos', items: banResults },
                     { action: 'unban' as const, title: 'Desbanir Pokémon banidos', items: unbanResults },
                   ]).map(({ action, title, items }) => (
-                    <div key={action} className={`space-y-2 rounded-xl border p-3 ${action === 'ban' ? 'border-rose-900/70 bg-rose-950/20' : 'border-emerald-900/70 bg-emerald-950/20'}`}>
-                      <h4 className={`text-xs font-bold ${action === 'ban' ? 'text-rose-300' : 'text-emerald-300'}`}>{title}</h4>
-                      {items.length === 0 && <p className="text-xs text-slate-400">Nenhum Pokémon encontrado nesta coluna.</p>}
+                    <div key={action} className={`space-y-2 rounded-sm border p-3 ${action === 'ban' ? 'border-rose-900/60 bg-rose-950/15' : 'border-emerald-900/60 bg-emerald-950/15'}`}>
+                      <h4 className={`font-mono text-[11px] uppercase tracking-wider font-bold ${action === 'ban' ? 'text-rose-300' : 'text-emerald-300'}`}>{title}</h4>
+                      {items.length === 0 && <p className="text-xs text-[#8793A1]">Nenhum Pokémon encontrado nesta coluna.</p>}
                       {items.map((pokemon) => {
                         const hasOpenProposal = proposals.some((proposal) => proposal.pokemonId === pokemon.id && proposal.status === 'open');
                         return (
-                          <div key={pokemon.id} className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950 p-2">
+                          <div key={pokemon.id} className="flex items-center gap-2 rounded-sm border border-[#28313C] bg-[#080A0E] p-2">
                             <img src={pokemon.spriteUrl} alt="" className="h-10 w-10 object-contain" loading="lazy" />
-                            <span className="min-w-0 flex-1 truncate text-xs font-semibold capitalize text-white">
-                              {pokemon.name.replace(/-/g, ' ')} <span className="text-slate-500">#{pokemon.id}</span>
+                            <span className="min-w-0 flex-1 truncate text-xs font-semibold capitalize text-[#F0F2F5]">
+                              {pokemon.name.replace(/-/g, ' ')} <span className="font-mono text-[#8793A1]">#{pokemon.id}</span>
                             </span>
                             <button
                               type="button"
@@ -220,7 +222,7 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
                                 if (result.ok) setSearch('');
                                 return result;
                               })}
-                              className={`rounded-lg px-2 py-1.5 text-xs font-semibold text-white disabled:opacity-40 ${action === 'ban' ? 'bg-rose-700' : 'bg-emerald-700'}`}
+                              className={`rounded-sm px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider font-semibold text-white disabled:opacity-40 transition-colors ${action === 'ban' ? 'bg-rose-700 hover:bg-rose-600' : 'bg-emerald-700 hover:bg-emerald-600'}`}
                             >
                               {hasOpenProposal ? 'Em votação' : action === 'ban' ? 'Propor banir' : 'Propor desbanir'}
                             </button>
@@ -234,18 +236,18 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
             </div>
         )
       )}
-          {!isParticipant && <p className="text-xs text-slate-400">Somente participantes inscritos podem propor e votar.</p>}
+          {!isParticipant && <p className="text-xs text-[#8793A1]">Somente participantes inscritos podem propor e votar.</p>}
           {!canVote && <p className="text-xs text-amber-300">As votações estão encerradas nesta fase.</p>}
           <div className="space-y-2">
-            <h4 className="text-sm font-bold text-white">Votações abertas</h4>
+            <h4 className="font-display text-sm font-bold text-[#F0F2F5]">Votações abertas</h4>
             {renderProposalColumns(openProposals)}
           </div>
           {proposalHistory.length > 0 && (
-            <details className="rounded-lg border border-slate-800 bg-slate-950/60">
-              <summary className="cursor-pointer px-3 py-2.5 text-xs font-semibold text-slate-300">
+            <details className="rounded-sm border border-[#28313C] bg-[#080A0E]/80">
+              <summary className="cursor-pointer px-3 py-2.5 font-mono text-xs uppercase tracking-wider font-semibold text-[#8793A1] hover:text-[#F0F2F5]">
                 Histórico de propostas ({proposalHistory.length})
               </summary>
-              <div className="space-y-2 border-t border-slate-800 p-3">
+              <div className="space-y-2 border-t border-[#28313C] p-3">
                 {isOrganizer && (
                   <button
                     type="button"
@@ -255,7 +257,7 @@ export const PokemonBanVotingPanel: React.FC<PokemonBanVotingPanelProps> = ({
                         void run(onClearHistory);
                       }
                     }}
-                    className="rounded-lg border border-rose-800 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-950/60 disabled:opacity-40"
+                    className="rounded-sm border border-rose-800/80 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-rose-300 hover:bg-rose-950/60 disabled:opacity-40"
                   >
                     Apagar histórico
                   </button>

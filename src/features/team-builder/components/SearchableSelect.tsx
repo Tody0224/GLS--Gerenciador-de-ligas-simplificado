@@ -217,7 +217,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               event.preventDefault();
               commitValue('');
             }}
-            className="p-0.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-0.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029] transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -238,7 +238,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               return next;
             });
           }}
-          className="p-0.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          className="p-0.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029] transition-colors"
         >
           <ChevronDown
             className={`w-3.5 h-3.5 transition-transform ${isOpen ? 'rotate-180' : ''}`}
@@ -252,7 +252,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
           id={listboxId}
           role="listbox"
           aria-label={label}
-          className="absolute left-0 right-0 top-full mt-1 z-40 max-h-60 overflow-y-auto rounded-xl bg-slate-950 border border-slate-700 shadow-2xl py-1"
+          className="absolute left-0 right-0 top-full mt-1 z-40 max-h-60 overflow-y-auto rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl py-1"
         >
           {allowEmpty && (!hasTyped || !text.trim()) && (
             <li role="option" aria-selected={value === ''}>
@@ -264,18 +264,18 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                 }}
                 className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between transition-colors ${
                   value === ''
-                    ? 'bg-indigo-600/25 text-indigo-200 font-semibold'
-                    : 'text-slate-300 hover:bg-slate-800/80'
+                    ? 'bg-[#38C8E8]/15 text-[#38C8E8] font-semibold'
+                    : 'text-[#8793A1] hover:bg-[#1A2029] hover:text-[#F0F2F5]'
                 }`}
               >
                 <span>{label}</span>
-                {value === '' && <span className="text-[10px] text-indigo-300">Ativo</span>}
+                {value === '' && <span className="text-[10px] font-mono text-[#38C8E8]">Ativo</span>}
               </button>
             </li>
           )}
 
           {filteredOptions.length === 0 ? (
-            <li className="px-3 py-2 text-xs text-slate-500">
+            <li className="px-3 py-2 text-xs text-[#8793A1]">
               Nenhuma opção encontrada para "{text}".
             </li>
           ) : (
@@ -297,22 +297,22 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
                       isHighlighted
-                        ? 'bg-indigo-600/30 text-white'
+                        ? 'bg-[#38C8E8]/20 text-[#F0F2F5]'
                         : isSelected
-                          ? 'bg-slate-800/70 text-indigo-200'
-                          : 'text-slate-200 hover:bg-slate-800/70'
+                          ? 'bg-[#1A2029] text-[#38C8E8]'
+                          : 'text-[#F0F2F5] hover:bg-[#1A2029]'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0 truncate">
                       {option.badgeClassName && (
                         <span
-                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${option.badgeClassName}`}
+                          className={`w-2.5 h-2.5 rounded-sm shrink-0 ${option.badgeClassName}`}
                         />
                       )}
                       <span className="font-medium truncate">{option.label}</span>
                     </span>
                     {showEnglish && (
-                      <span className="text-[11px] text-slate-400 capitalize shrink-0">
+                      <span className="text-[11px] font-mono text-[#8793A1] capitalize shrink-0">
                         {englishAlias}
                       </span>
                     )}

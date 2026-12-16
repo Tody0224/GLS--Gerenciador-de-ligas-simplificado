@@ -170,23 +170,24 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl h-[90vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-4xl h-[90vh] rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0 gap-3">
+        <div className="gls-rainbow-line w-full shrink-0" />
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#28313C] shrink-0 gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Swords className="w-5 h-5 text-indigo-400 shrink-0" />
+            <Swords className="w-5 h-5 text-[#38C8E8] shrink-0" />
             <div className="min-w-0">
-              <h3 className="text-base sm:text-lg font-bold text-white capitalize truncate">
+              <h3 className="text-base sm:text-lg font-display font-bold text-[#F0F2F5] capitalize truncate">
                 Selecionar Golpe {targetMoveIndex + 1} — {speciesName.replace(/-/g, ' ')}
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs font-mono text-[#8793A1]">
                 Jogo de referência:{' '}
-                <strong className="text-indigo-300">{getVersionLabel(versionGroup)}</strong> (
+                <strong className="text-[#38C8E8]">{getVersionLabel(versionGroup)}</strong> (
                 {activeMoveNames.length} golpes disponíveis)
               </p>
             </div>
@@ -197,7 +198,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIncludeAllGames(true)}
-                className="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300"
+                className="hidden sm:inline-flex px-2.5 py-1.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-[11px] font-medium text-[#F0F2F5]"
               >
                 Mostrar todas as gerações ({allVersionsMoveNames.length})
               </button>
@@ -206,7 +207,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIncludeAllGames(false)}
-                className="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg bg-indigo-950 hover:bg-indigo-900 border border-indigo-700/60 text-[11px] font-medium text-indigo-200"
+                className="hidden sm:inline-flex px-2.5 py-1.5 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#38C8E8]/50 text-[11px] font-medium text-[#38C8E8]"
               >
                 Voltar ao filtro da regulação
               </button>
@@ -214,7 +215,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+              className="p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
             >
               <X className="w-5 h-5" />
             </button>
@@ -222,7 +223,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
         </div>
 
         {fallbackMode === 'national_dex_latest' && latestMainlineVersionGroup && (
-          <div className="px-6 py-2.5 bg-emerald-950/50 border-b border-emerald-800/60 text-xs text-emerald-200 flex items-center gap-2">
+          <div className="px-6 py-2.5 bg-emerald-950/40 border-b border-emerald-800/60 text-xs text-emerald-200 flex items-center gap-2">
             <Info className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
               <strong>Pokédex Nacional (lista de golpes mais recente):</strong> carregada a partir do jogo elegível mais recente com golpes cadastrados para este Pokémon (
@@ -232,14 +233,14 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
         )}
 
         {fallbackMode === 'national_dex_unavailable' && (
-          <div className="px-6 py-2.5 bg-amber-950/50 border-b border-amber-800/60 text-xs text-amber-200">
+          <div className="px-6 py-2.5 bg-amber-950/40 border-b border-amber-800/60 text-xs text-amber-200">
             Nenhuma lista de golpes de um jogo elegível está disponível para este Pokémon na PokéAPI.
           </div>
         )}
 
         {fallbackMode === 'champions_to_sv' && (
-          <div className="px-6 py-2.5 bg-indigo-950/60 border-b border-indigo-800/60 text-xs text-indigo-200 flex items-center gap-2">
-            <Info className="w-4 h-4 text-indigo-400 shrink-0" />
+          <div className="px-6 py-2.5 bg-[#1A2029] border-b border-[#38C8E8]/30 text-xs text-[#F0F2F5] flex items-center gap-2">
+            <Info className="w-4 h-4 text-[#38C8E8] shrink-0" />
             <span>
               <strong>Alternativa de Pokémon Champions ativa:</strong> exibindo a lista completa de golpes da 9ª geração (<strong>Scarlet & Violet</strong>) para este Pokémon.
             </span>
@@ -247,38 +248,38 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
         )}
 
         {fallbackMode === 'unavailable' && (
-            <div className="px-6 py-2.5 bg-amber-950/50 border-b border-amber-800/60 text-xs text-amber-200">
+            <div className="px-6 py-2.5 bg-amber-950/40 border-b border-amber-800/60 text-xs text-amber-200">
               Este Pokémon não possui uma lista exclusiva de golpes registrada em{' '}
               <strong>{getVersionLabel(versionGroup)}</strong> na PokéAPI. A legalidade dos golpes não pode ser verificada.
             </div>
           )}
 
-        <div className="p-4 bg-slate-950/60 border-b border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 shrink-0">
+        <div className="p-4 bg-[#080A0E]/80 border-b border-[#28313C] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 shrink-0">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#8793A1] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Pesquisar golpe..."
-              className="w-full pl-8 pr-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full pl-8 pr-2.5 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-xs text-[#F0F2F5] placeholder:text-[#8793A1] focus:outline-none focus:border-[#38C8E8]"
             />
           </div>
 
           <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 z-10 pointer-events-none" />
+            <Filter className="w-3.5 h-3.5 text-[#8793A1] absolute left-3 z-10 pointer-events-none" />
             <PokemonTypeFilter
               value={typeFilter}
               onChange={setTypeFilter}
               label="Todos os tipos"
-              className="w-full pl-8 pr-12 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+              className="w-full pl-8 pr-12 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
             />
           </div>
 
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as typeof categoryFilter)}
-            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+            className="w-full px-3 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
           >
             <option value="">Todas Categorias</option>
             <option value="physical">Físico</option>
@@ -294,7 +295,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
             value={minPower}
             onChange={(e) => setMinPower(e.target.value)}
             placeholder="Poder mín. (ex: 80)"
-            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+            className="w-full px-3 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-xs text-[#F0F2F5] placeholder:text-[#8793A1] focus:outline-none focus:border-[#38C8E8]"
           />
 
           <input
@@ -305,13 +306,13 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
             value={minAccuracy}
             onChange={(e) => setMinAccuracy(e.target.value)}
             placeholder="Precisão mín. (ex: 90)"
-            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+            className="w-full px-3 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-xs text-[#F0F2F5] placeholder:text-[#8793A1] focus:outline-none focus:border-[#38C8E8]"
           />
           <select
             aria-label="Filtrar por prioridade"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value as MovePriorityFilter)}
-            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+            className="w-full px-3 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
           >
             <option value="all">Todas as prioridades</option>
             <option value="positive">Prioridade positiva</option>
@@ -323,7 +324,7 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
             aria-label="Ordenar golpes"
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value as MoveSort)}
-            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+            className="w-full px-3 py-2 rounded-sm bg-[#11151B] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
           >
             <option value="name">Ordenar por nome</option>
             <option value="type">Separar por tipo</option>
@@ -336,11 +337,11 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-2">
           {isLoadingMoves ? (
-            <div className="py-16 text-center text-sm text-slate-400">
+            <div className="py-16 text-center text-sm text-[#8793A1]">
               Carregando golpes compatíveis com {getVersionLabel(versionGroup)}...
             </div>
           ) : filteredMoves.length === 0 ? (
-            <div className="py-14 text-center text-sm text-slate-400">
+            <div className="py-14 text-center text-sm text-[#8793A1]">
               Nenhum golpe encontrado com esses filtros.
             </div>
           ) : (
@@ -355,10 +356,10 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
                   {startsTypeGroup && (
                     <div className="flex items-center gap-2 pb-1 pt-3 first:pt-0">
                       <TypeBadge type={move.type} size="sm" />
-                      <span className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                      <span className="text-xs font-mono font-bold uppercase tracking-wide text-[#8793A1]">
                         Golpes do tipo {getPokemonTypeLabel(move.type)}
                       </span>
-                      <div className="h-px flex-1 bg-slate-800" />
+                      <div className="h-px flex-1 bg-[#28313C]" />
                     </div>
                   )}
                   <button
@@ -367,56 +368,56 @@ export const MoveSelectorModal: React.FC<MoveSelectorModalProps> = ({
                       onSelectMove(move.name);
                       onClose();
                     }}
-                    className={`w-full text-left p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    className={`w-full text-left p-3 rounded-sm border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                       isAlreadyEquipped
-                        ? 'bg-indigo-950/30 border-indigo-600/60'
-                        : 'bg-slate-950/80 border-slate-800 hover:border-indigo-500/70 hover:bg-slate-950'
+                        ? 'bg-[#1A2029] border-[#38C8E8]'
+                        : 'bg-[#080A0E] border-[#28313C] hover:border-[#38C8E8]/70 hover:bg-[#1A2029]/40'
                     }`}
                   >
                     <div className="space-y-1 flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-sm text-white capitalize">
+                        <span className="font-bold text-sm text-[#F0F2F5] capitalize">
                           {move.name.replace(/-/g, ' ')}
                         </span>
                         <TypeBadge type={move.type} size="sm" />
                         <span
-                          className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded border ${
+                          className={`text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-sm border ${
                             move.damageClass === 'physical'
                               ? 'bg-orange-950/60 text-orange-300 border-orange-700/60'
                               : move.damageClass === 'special'
                               ? 'bg-sky-950/60 text-sky-300 border-sky-700/60'
-                              : 'bg-slate-800 text-slate-300 border-slate-700'
+                              : 'bg-[#1A2029] text-[#8793A1] border-[#28313C]'
                           }`}
                         >
                           {move.damageClass}
                         </span>
                         {isAlreadyEquipped && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-300">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-[#38C8E8]">
                             <Check className="w-3 h-3" /> Equipado
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-400 line-clamp-2">{move.description}</p>
+                      <p className="text-xs text-[#8793A1] line-clamp-2">{move.description}</p>
                     </div>
 
-                    <div className="flex items-center gap-4 shrink-0 text-xs font-mono bg-slate-900 px-3 py-2 rounded-lg border border-slate-800">
+                    <div className="flex items-center gap-4 shrink-0 text-xs font-mono tabular-nums bg-[#11151B] px-3 py-2 rounded-sm border border-[#28313C]">
                       <div>
-                        <span className="text-slate-500 block text-[10px]">PODER</span>
-                        <span className="font-bold text-slate-100">{move.power ?? '—'}</span>
+                        <span className="text-[#8793A1] block text-[10px]">PODER</span>
+                        <span className="font-bold text-[#F0F2F5]">{move.power ?? '—'}</span>
                       </div>
                       <div>
-                        <span className="text-slate-500 block text-[10px]">PREC.</span>
-                        <span className="font-bold text-slate-100">
+                        <span className="text-[#8793A1] block text-[10px]">PREC.</span>
+                        <span className="font-bold text-[#F0F2F5]">
                           {move.accuracy !== null ? `${move.accuracy}%` : '—'}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-500 block text-[10px]">PRIOR.</span>
-                        <span className="font-bold text-slate-100">{move.priority > 0 ? `+${move.priority}` : move.priority}</span>
+                        <span className="text-[#8793A1] block text-[10px]">PRIOR.</span>
+                        <span className="font-bold text-[#F0F2F5]">{move.priority > 0 ? `+${move.priority}` : move.priority}</span>
                       </div>
                       <div>
-                        <span className="text-slate-500 block text-[10px]">PP</span>
-                        <span className="font-bold text-slate-100">{move.pp ?? '—'}</span>
+                        <span className="text-[#8793A1] block text-[10px]">PP</span>
+                        <span className="font-bold text-[#F0F2F5]">{move.pp ?? '—'}</span>
                       </div>
                     </div>
                   </button>

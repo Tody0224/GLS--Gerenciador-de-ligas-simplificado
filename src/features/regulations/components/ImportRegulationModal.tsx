@@ -7,6 +7,7 @@ import {
 import { getVersionLabel } from '../../../domain/constants/versionGroups';
 import { getRuleTypeLabel } from '../../../domain/validators/regulationValidator';
 import { useEscapeKey } from '../../../hooks/useEscapeKey';
+import { GlsCornerTicks } from '../../../components/gls';
 
 interface ImportRegulationModalProps {
   isOpen: boolean;
@@ -92,20 +93,22 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={handleResetAndClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-regulation-title"
     >
       <div
-        className="w-full max-w-xl h-[88vh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden flex flex-col"
+        className="relative w-full max-w-xl h-[88vh] rounded-sm bg-[#11151B] border border-[#28313C] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
+        <GlsCornerTicks active />
+        <div className="h-[2px] w-full gls-rainbow-line opacity-80 shrink-0" />
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#28313C] shrink-0">
           <div className="flex items-center gap-2.5">
-            <FileJson className="w-5 h-5 text-indigo-400" />
-            <h3 id="import-regulation-title" className="text-lg font-bold text-white">
+            <FileJson className="w-5 h-5 text-[#38C8E8]" />
+            <h3 id="import-regulation-title" className="font-display text-lg font-bold text-[#F0F2F5]">
               Importar Regulação
             </h3>
           </div>
@@ -113,14 +116,13 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
             type="button"
             onClick={handleResetAndClose}
             aria-label="Fechar modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="p-1.5 rounded-sm text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="min-h-0 flex-1 p-6 space-y-4 overflow-y-auto">
-          {/* Upload / Drag & Drop de arquivo .json */}
           <div>
             <input
               ref={fileInputRef}
@@ -138,29 +140,28 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              className={`w-full py-4 px-4 rounded-xl border-2 border-dashed transition-colors flex flex-col items-center justify-center gap-1.5 text-center ${
+              className={`w-full py-4 px-4 rounded-sm border border-dashed transition-colors flex flex-col items-center justify-center gap-1.5 text-center ${
                 isDragging
-                  ? 'border-indigo-400 bg-indigo-950/30'
-                  : 'border-slate-700 hover:border-indigo-500 bg-slate-950/60 hover:bg-slate-950'
+                  ? 'border-[#38C8E8] bg-[#1A2029]'
+                  : 'border-[#28313C] hover:border-[#38C8E8]/70 bg-[#080A0E]'
               }`}
             >
-              <Upload className="w-6 h-6 text-indigo-400" />
-              <span className="text-sm font-medium text-white">
+              <Upload className="w-6 h-6 text-[#38C8E8]" />
+              <span className="text-sm font-medium text-[#F0F2F5]">
                 {fileName
                   ? `Arquivo: ${fileName}`
                   : 'Clique ou arraste um arquivo .json aqui'}
               </span>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-[#8793A1]">
                 Suporta arquivos de regulação única ou pacotes exportados
               </span>
             </button>
           </div>
 
-          {/* Ou colar JSON diretamente */}
           <div className="space-y-1.5">
             <label
               htmlFor="regulation-json-textarea"
-              className="block text-xs font-medium text-slate-300"
+              className="block font-mono text-[11px] uppercase tracking-wider font-medium text-[#8793A1]"
             >
               Ou cole o código JSON da regulação abaixo:
             </label>
@@ -170,21 +171,19 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
               value={rawJson}
               onChange={(e) => handleValidateText(e.target.value)}
               placeholder='{"schema": "pokerules-regulation-v1", "regulations": [...]}'
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:outline-none p-3 text-xs font-mono text-slate-200 placeholder:text-slate-600"
+              className="w-full rounded-sm bg-[#080A0E] border border-[#28313C] focus:border-[#38C8E8] focus:outline-none p-3 text-xs font-mono text-[#F0F2F5] placeholder:text-[#8793A1]/50"
             />
           </div>
 
-          {/* Feedback de erro */}
           {error && (
-            <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-800/70 flex items-start gap-2.5 text-xs text-rose-200">
+            <div className="p-3 rounded-sm bg-rose-950/40 border border-rose-800/70 flex items-start gap-2.5 text-xs text-rose-200">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Pré-visualização validada */}
           {previewList.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-800/60 space-y-2">
+            <div className="p-3.5 rounded-sm bg-emerald-950/30 border border-emerald-800/60 space-y-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 <span>
@@ -202,15 +201,15 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
                   return (
                     <li
                       key={idx}
-                      className="text-xs bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1"
+                      className="text-xs bg-[#080A0E] border border-[#28313C] rounded-sm px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1"
                     >
                       <div className="min-w-0">
-                        <p className="font-semibold text-white truncate">{reg.name}</p>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="font-semibold text-[#F0F2F5] truncate">{reg.name}</p>
+                        <p className="text-[11px] text-[#8793A1]">
                           {getRuleTypeLabel(reg.ruleType)}
                         </p>
                       </div>
-                      <span className="text-slate-300 shrink-0 text-[11px]">
+                      <span className="font-mono text-[#F0F2F5] shrink-0 text-[11px]">
                         {getVersionLabel(reg.versionGroup)} • {reg.battleFormat.toUpperCase()} • {count}
                       </span>
                     </li>
@@ -221,11 +220,11 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-800 bg-slate-950/50 shrink-0">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#28313C] bg-[#080A0E]/60 shrink-0">
           <button
             type="button"
             onClick={handleResetAndClose}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800"
+            className="px-4 py-2 rounded-sm text-sm font-medium text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]"
           >
             Cancelar
           </button>
@@ -233,7 +232,7 @@ export const ImportRegulationModal: React.FC<ImportRegulationModalProps> = ({
             type="button"
             disabled={previewList.length === 0}
             onClick={handleConfirmImport}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium text-white transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#38C8E8] hover:bg-[#5cd4ef] disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold text-[#080A0E] transition-colors"
           >
             <Upload className="w-4 h-4" />
             <span>

@@ -72,7 +72,7 @@ function formatMultiplierBadge(multiplier: number): {
   }
   return {
     label: '1x',
-    className: 'bg-slate-900/60 text-slate-500 border border-slate-800/60',
+    className: 'bg-[#080A0E] text-[#8793A1] border border-[#28313C]',
   };
 }
 
@@ -160,14 +160,14 @@ export const TeamCoverageAndSynergyView: React.FC<
 
   if (activeMembers.length === 0) {
     return (
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-10 text-center space-y-2">
-        <ShieldAlert className="w-10 h-10 text-indigo-400 mx-auto" />
-        <h3 className="text-base font-bold text-white">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-10 text-center space-y-2">
+        <ShieldAlert className="w-10 h-10 text-[#38C8E8] mx-auto" />
+        <h3 className="text-base font-bold text-[#F0F2F5]">
           Adicione Pokémon à equipe para analisar cobertura e sinergias
         </h3>
-        <p className="text-xs text-slate-400 max-w-md mx-auto">
+        <p className="text-xs text-[#8793A1] max-w-md mx-auto">
           Assim que você adicionar membros e configurar golpes ou habilidades na aba{' '}
-          <strong>Montar Equipe</strong>, o painel calculará automaticamente fraquezas coletivas,
+          <strong className="text-[#F0F2F5]">Montar Equipe</strong>, o painel calculará automaticamente fraquezas coletivas,
           cobertura ofensiva e núcleos competitivos.
         </p>
       </div>
@@ -183,8 +183,8 @@ export const TeamCoverageAndSynergyView: React.FC<
   return (
     <div className="space-y-6">
       {isLoadingData && (
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-950/40 border border-indigo-700/50 text-xs text-indigo-200">
-          <LoaderCircle className="w-4 h-4 animate-spin text-indigo-400 shrink-0" />
+        <div className="flex items-center gap-2 px-4 py-2.5 rounded-sm bg-[#38C8E8]/10 border border-[#38C8E8]/40 text-xs font-mono text-[#38C8E8]">
+          <LoaderCircle className="w-4 h-4 animate-spin text-[#38C8E8] shrink-0" />
           <span>
             Sincronizando tipagens e propriedades dos golpes equipados na PokéAPI...
           </span>
@@ -193,40 +193,40 @@ export const TeamCoverageAndSynergyView: React.FC<
 
       {/* KPIs Resumo */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl bg-slate-900 border border-slate-800 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4">
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
             Sinergias Ativas
           </p>
-          <p className="text-2xl font-extrabold text-emerald-400 mt-1">
+          <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-400 mt-1">
             {report.synergies.length}
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-[#8793A1]/80 mt-0.5">
             Núcleos de clima, terreno, velocidade e suporte
           </p>
         </div>
 
-        <div className="rounded-xl bg-slate-900 border border-slate-800 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4">
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
             Alertas & Redundâncias
           </p>
           <p
-            className={`text-2xl font-extrabold mt-1 ${
+            className={`text-2xl font-extrabold font-mono tabular-nums mt-1 ${
               report.warnings.length > 0 ? 'text-amber-400' : 'text-emerald-400'
             }`}
           >
             {report.warnings.length}
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-[#8793A1]/80 mt-0.5">
             Riscos defensivos, itens ou tipagem repetida
           </p>
         </div>
 
-        <div className="rounded-xl bg-slate-900 border border-slate-800 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4">
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
             Fraquezas Críticas
           </p>
           <p
-            className={`text-2xl font-extrabold mt-1 ${
+            className={`text-2xl font-extrabold font-mono tabular-nums mt-1 ${
               report.criticalWeaknesses.length > 0
                 ? 'text-rose-400'
                 : 'text-emerald-400'
@@ -234,19 +234,19 @@ export const TeamCoverageAndSynergyView: React.FC<
           >
             {report.criticalWeaknesses.length}
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-[#8793A1]/80 mt-0.5">
             Tipos com múltiplos aliados vulneráveis
           </p>
         </div>
 
-        <div className="rounded-xl bg-slate-900 border border-slate-800 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4">
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#8793A1]">
             Cobertura Super-Efetiva
           </p>
-          <p className="text-2xl font-extrabold text-indigo-400 mt-1">
+          <p className="text-2xl font-extrabold font-mono tabular-nums text-[#38C8E8] mt-1">
             {coveredCount}/18
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-[#8793A1]/80 mt-0.5">
             Tipos atingidos por 2x com golpes equipados
           </p>
         </div>
@@ -255,22 +255,22 @@ export const TeamCoverageAndSynergyView: React.FC<
       {/* Detector de Sinergias & Redundâncias */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Sinergias */}
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3.5">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-emerald-400" />
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-sm font-mono font-bold uppercase tracking-[0.12em] text-[#F0F2F5]">
                 Sinergias Detectadas ({report.synergies.length})
               </h3>
             </div>
           </div>
 
           {report.synergies.length === 0 ? (
-            <div className="rounded-xl bg-slate-950/70 border border-dashed border-slate-800 p-5 text-center space-y-1">
-              <p className="text-xs font-medium text-slate-300">
+            <div className="rounded-sm bg-[#080A0E] border border-dashed border-[#28313C] p-5 text-center space-y-1">
+              <p className="text-xs font-medium text-[#F0F2F5]">
                 Nenhuma sinergia automática detectada ainda
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#8793A1]">
                 Experimente combinar controle de velocidade (Tailwind/Trick Room), clima, terreno,
                 Fake Out + Intimidate ou núcleos Fogo/Água/Planta.
               </p>
@@ -280,17 +280,17 @@ export const TeamCoverageAndSynergyView: React.FC<
               {report.synergies.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-xl bg-emerald-950/20 border border-emerald-800/50 p-3.5 space-y-2"
+                  className="rounded-sm bg-emerald-950/20 border border-emerald-800/50 p-3.5 space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="text-xs sm:text-sm font-bold text-emerald-200">
                       {item.title}
                     </h4>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-900/60 text-emerald-300 text-[10px] font-semibold uppercase tracking-wider shrink-0">
+                    <span className="px-2 py-0.5 rounded-sm bg-emerald-950 border border-emerald-700/60 text-emerald-300 text-[10px] font-mono font-semibold uppercase tracking-wider shrink-0">
                       Sinergia
                     </span>
                   </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-xs text-[#F0F2F5]/80 leading-relaxed">
                     {item.description}
                   </p>
                   {item.involvedMembers.length > 0 && (
@@ -298,7 +298,7 @@ export const TeamCoverageAndSynergyView: React.FC<
                       {item.involvedMembers.map((m) => (
                         <span
                           key={`${item.id}-${m.slotIndex}`}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-950/90 border border-slate-800 text-[11px] text-slate-200"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-[11px] text-[#F0F2F5]"
                         >
                           <img
                             src={getOfficialSpriteUrl(m.pokemonId)}
@@ -317,23 +317,23 @@ export const TeamCoverageAndSynergyView: React.FC<
         </div>
 
         {/* Alertas & Redundâncias */}
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3.5">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-amber-400" />
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-sm font-mono font-bold uppercase tracking-[0.12em] text-[#F0F2F5]">
                 Redundâncias & Riscos ({report.warnings.length})
               </h3>
             </div>
           </div>
 
           {report.warnings.length === 0 ? (
-            <div className="rounded-xl bg-emerald-950/20 border border-emerald-800/50 p-5 text-center space-y-1">
+            <div className="rounded-sm bg-emerald-950/20 border border-emerald-800/50 p-5 text-center space-y-1">
               <CheckCircle2 className="w-6 h-6 text-emerald-400 mx-auto" />
               <p className="text-xs font-semibold text-emerald-200">
                 Nenhuma redundância crítica ou fraqueza descoberta!
               </p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#8793A1]">
                 A composição apresenta bom equilíbrio defensivo e estrutural.
               </p>
             </div>
@@ -344,7 +344,7 @@ export const TeamCoverageAndSynergyView: React.FC<
                 return (
                   <div
                     key={item.id}
-                    className={`rounded-xl p-3.5 space-y-2 border ${
+                    className={`rounded-sm p-3.5 space-y-2 border ${
                       isCritical
                         ? 'bg-rose-950/25 border-rose-800/60'
                         : 'bg-amber-950/25 border-amber-800/50'
@@ -359,16 +359,16 @@ export const TeamCoverageAndSynergyView: React.FC<
                         {item.title}
                       </h4>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider shrink-0 ${
+                        className={`px-2 py-0.5 rounded-sm text-[10px] font-mono font-semibold uppercase tracking-wider shrink-0 border ${
                           isCritical
-                            ? 'bg-rose-900/70 text-rose-200'
-                            : 'bg-amber-900/60 text-amber-200'
+                            ? 'bg-rose-950 border-rose-700/60 text-rose-200'
+                            : 'bg-amber-950 border-amber-700/60 text-amber-200'
                         }`}
                       >
                         {isCritical ? 'Crítico' : 'Alerta'}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300 leading-relaxed">
+                    <p className="text-xs text-[#F0F2F5]/80 leading-relaxed">
                       {item.description}
                     </p>
                     {item.involvedMembers.length > 0 && (
@@ -376,7 +376,7 @@ export const TeamCoverageAndSynergyView: React.FC<
                         {item.involvedMembers.map((m) => (
                           <span
                             key={`${item.id}-${m.slotIndex}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-950/90 border border-slate-800 text-[11px] text-slate-200"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-[11px] text-[#F0F2F5]"
                           >
                             <img
                               src={getOfficialSpriteUrl(m.pokemonId)}
@@ -397,40 +397,40 @@ export const TeamCoverageAndSynergyView: React.FC<
       </div>
 
       {/* Matriz Defensiva da Equipe */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-indigo-400" />
-              <h3 className="text-base font-bold text-white">
+              <ShieldCheck className="w-5 h-5 text-[#38C8E8]" />
+              <h3 className="text-sm font-mono font-bold uppercase tracking-[0.12em] text-[#F0F2F5]">
                 Matriz Defensiva da Equipe (18 Tipos)
               </h3>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#8793A1] mt-0.5">
               Considera dupla tipagem e habilidades de imunidade/redução (Levitate, Flash Fire, Water Absorb, Thick Fat, etc.).
             </p>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none bg-slate-950 border border-slate-800 px-3 py-2 rounded-xl">
+          <label className="inline-flex items-center gap-2 text-xs text-[#F0F2F5] cursor-pointer select-none bg-[#080A0E] border border-[#28313C] px-3 py-2 rounded-sm">
             <input
               type="checkbox"
               checked={onlyCriticalDefense}
               onChange={(e) => setOnlyCriticalDefense(e.target.checked)}
-              className="rounded border-slate-700 bg-slate-900 text-indigo-500 focus:ring-indigo-500"
+              className="rounded-sm border-[#28313C] bg-[#11151B] accent-[#38C8E8]"
             />
             <span>Mostrar apenas fraquezas críticas ({report.criticalWeaknesses.length})</span>
           </label>
         </div>
 
         {displayedDefensiveRows.length === 0 ? (
-          <div className="py-6 text-center text-xs text-emerald-300 bg-emerald-950/20 border border-emerald-800/40 rounded-xl">
+          <div className="py-6 text-center text-xs text-emerald-300 bg-emerald-950/20 border border-emerald-800/40 rounded-sm">
             Nenhuma fraqueza crítica encontrada na matriz defensiva!
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-[#28313C] text-[11px] font-mono uppercase tracking-wider text-[#8793A1]">
                   <th className="py-2.5 pr-3 font-semibold">Tipo Atacante</th>
                   {report.entries.map((entry) => (
                     <th
@@ -443,7 +443,7 @@ export const TeamCoverageAndSynergyView: React.FC<
                           alt={entry.displayName}
                           className="w-8 h-8 object-contain"
                         />
-                        <span className="text-[10px] text-slate-300 truncate max-w-[76px]">
+                        <span className="text-[10px] text-[#F0F2F5] truncate max-w-[76px]">
                           {entry.displayName}
                         </span>
                       </div>
@@ -458,14 +458,14 @@ export const TeamCoverageAndSynergyView: React.FC<
                   <th className="py-2.5 pl-2 text-center font-semibold">Saldo</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-[#28313C]/70">
                 {displayedDefensiveRows.map((row) => (
                   <tr
                     key={row.attackingType}
                     className={
                       row.isCriticalWeakness
                         ? 'bg-rose-950/15 hover:bg-rose-950/25'
-                        : 'hover:bg-slate-800/40'
+                        : 'hover:bg-[#1A2029]'
                     }
                   >
                     <td className="py-2 pr-3">
@@ -474,7 +474,7 @@ export const TeamCoverageAndSynergyView: React.FC<
                         {row.isCriticalWeakness && (
                           <span
                             title="Fraqueza coletiva descoberta"
-                            className="text-[10px] font-bold text-rose-400"
+                            className="text-[10px] font-mono font-bold text-rose-400"
                           >
                             !
                           </span>
@@ -487,7 +487,7 @@ export const TeamCoverageAndSynergyView: React.FC<
                       return (
                         <td key={cell.slotIndex} className="py-2 px-2 text-center">
                           <span
-                            className={`inline-flex items-center justify-center w-10 py-0.5 rounded text-[11px] font-mono ${badge.className}`}
+                            className={`inline-flex items-center justify-center w-10 py-0.5 rounded-sm text-[11px] font-mono tabular-nums ${badge.className}`}
                           >
                             {badge.label}
                           </span>
@@ -495,32 +495,32 @@ export const TeamCoverageAndSynergyView: React.FC<
                       );
                     })}
 
-                    <td className="py-2 px-2 text-center font-mono font-bold">
+                    <td className="py-2 px-2 text-center font-mono tabular-nums font-bold">
                       {row.totalWeakCount > 0 ? (
                         <span className="text-rose-400">{row.totalWeakCount}</span>
                       ) : (
-                        <span className="text-slate-600">0</span>
+                        <span className="text-[#8793A1]/50">0</span>
                       )}
                     </td>
 
-                    <td className="py-2 px-2 text-center font-mono font-bold">
+                    <td className="py-2 px-2 text-center font-mono tabular-nums font-bold">
                       {row.totalResistOrImmuneCount > 0 ? (
                         <span className="text-emerald-400">
                           {row.totalResistOrImmuneCount}
                         </span>
                       ) : (
-                        <span className="text-slate-600">0</span>
+                        <span className="text-[#8793A1]/50">0</span>
                       )}
                     </td>
 
-                    <td className="py-2 pl-2 text-center font-mono font-bold">
+                    <td className="py-2 pl-2 text-center font-mono tabular-nums font-bold">
                       <span
                         className={
                           row.netBalance > 0
                             ? 'text-emerald-400'
                             : row.netBalance < 0
                             ? 'text-rose-400'
-                            : 'text-slate-400'
+                            : 'text-[#8793A1]'
                         }
                       >
                         {row.netBalance > 0 ? `+${row.netBalance}` : row.netBalance}
@@ -535,16 +535,16 @@ export const TeamCoverageAndSynergyView: React.FC<
       </div>
 
       {/* Cobertura Ofensiva */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <Swords className="w-5 h-5 text-indigo-400" />
-              <h3 className="text-base font-bold text-white">
+              <Swords className="w-5 h-5 text-[#38C8E8]" />
+              <h3 className="text-sm font-mono font-bold uppercase tracking-[0.12em] text-[#F0F2F5]">
                 Cobertura Ofensiva dos Golpes Equipados
               </h3>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#8793A1] mt-0.5">
               Analisa todos os golpes de dano físico/especial equipados nos membros da equipe contra cada tipo defensivo.
             </p>
           </div>
@@ -566,28 +566,28 @@ export const TeamCoverageAndSynergyView: React.FC<
             return (
               <div
                 key={row.defendingType}
-                className={`rounded-xl border p-3 flex flex-col justify-between gap-2 ${
+                className={`rounded-sm border p-3 flex flex-col justify-between gap-2 ${
                   row.isCompletelyWalled
                     ? 'bg-rose-950/25 border-rose-800/60'
                     : row.hasSuperEffective
-                    ? 'bg-slate-950/80 border-slate-800'
+                    ? 'bg-[#080A0E] border-[#28313C]'
                     : 'bg-amber-950/15 border-amber-800/40'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <TypeBadge type={row.defendingType} size="sm" />
                   {row.hasSuperEffective ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-emerald-400">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{row.superEffectiveSources.length}x Super-Efetivo</span>
                     </span>
                   ) : row.isCompletelyWalled ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-rose-400">
                       <XCircle className="w-3.5 h-3.5" />
                       <span>Totalmente Resistido</span>
                     </span>
                   ) : (
-                    <span className="text-[11px] font-medium text-amber-300">
+                    <span className="text-[11px] font-mono font-medium text-amber-300">
                       Apenas Dano Neutro ({row.neutralSourcesCount})
                     </span>
                   )}
@@ -598,21 +598,21 @@ export const TeamCoverageAndSynergyView: React.FC<
                     {row.superEffectiveSources.slice(0, 4).map((src, idx) => (
                       <span
                         key={`${row.defendingType}-${src.slotIndex}-${src.moveName}-${idx}`}
-                        className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-300"
+                        className="px-2 py-0.5 rounded-sm bg-[#11151B] border border-[#28313C] text-[10px] text-[#F0F2F5]/80"
                       >
-                        <strong className="text-white">{src.displayName}</strong>:{' '}
+                        <strong className="text-[#F0F2F5]">{src.displayName}</strong>:{' '}
                         {formatPokeApiSlugToShowdown(src.moveName)}
                         {src.isStab ? ' (STAB)' : ''}
                       </span>
                     ))}
                     {row.superEffectiveSources.length > 4 && (
-                      <span className="px-1.5 py-0.5 text-[10px] text-slate-400">
+                      <span className="px-1.5 py-0.5 text-[10px] font-mono text-[#8793A1]">
                         +{row.superEffectiveSources.length - 4}
                       </span>
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-[#8793A1]">
                     Nenhum golpe equipado causa 2x neste tipo.
                   </p>
                 )}

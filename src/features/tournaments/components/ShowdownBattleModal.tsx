@@ -19,6 +19,7 @@ import {
   getBattleEndSyncDelayMs,
   shouldShowBattleWaitingLobby,
 } from './battleEndTiming';
+import { GlsGeoLoader } from '../../../components/gls';
 
 interface BattleStatusSnapshot {
   isCompleted: boolean;
@@ -445,7 +446,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm ${
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-[#080A0E]/90 backdrop-blur-sm ${
         isExpanded ? 'p-0' : 'p-1 sm:p-1.5'
       }`}
       role="dialog"
@@ -453,48 +454,49 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
       aria-label={`Arena Showdown: ${playerAName} vs ${playerBName}`}
     >
       <div
-        className={`relative flex flex-col bg-slate-900 shadow-2xl overflow-hidden transition-all ${
+        className={`relative flex flex-col bg-[#11151B] shadow-2xl overflow-hidden transition-all ${
           isExpanded
             ? 'w-screen h-screen max-w-none rounded-none border-0'
-            : 'w-[99vw] max-w-none h-[96vh] rounded-2xl border border-slate-700'
+            : 'w-[99vw] max-w-none h-[96vh] rounded-sm border border-[#28313C]'
         }`}
       >
+        <div className="h-[2px] w-full gls-rainbow-line opacity-85 shrink-0" />
         {/* Cabeçalho da Arena */}
-        <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-950 border-b border-slate-800">
+        <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[#080A0E] border-b border-[#28313C]">
           <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
+              className={`w-8 h-8 rounded-sm flex items-center justify-center shrink-0 border ${
                 mode === 'spectator'
-                  ? 'bg-emerald-600/20 border-emerald-500/40'
-                  : 'bg-indigo-600/20 border-indigo-500/40'
+                  ? 'bg-emerald-600/15 border-emerald-500/40'
+                  : 'bg-[#38C8E8]/10 border-[#38C8E8]/40'
               }`}
             >
               {mode === 'spectator' ? (
                 <Eye className="w-4 h-4 text-emerald-400" />
               ) : (
-                <Swords className="w-4 h-4 text-indigo-400" />
+                <Swords className="w-4 h-4 text-[#38C8E8]" />
               )}
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-white">
-                <span className="truncate">{playerAName}</span>
-                <span className="px-2 py-0.5 rounded bg-slate-800 font-mono text-indigo-300">
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-[#F0F2F5]">
+                <span className="truncate font-display">{playerAName}</span>
+                <span className="px-2 py-0.5 rounded-sm bg-[#11151B] border border-[#28313C] font-mono tabular-nums text-[#38C8E8]">
                   {scoreA} × {scoreB}
                 </span>
-                <span className="truncate">{playerBName}</span>
-                <span className="text-[11px] font-semibold text-slate-400">
+                <span className="truncate font-display">{playerBName}</span>
+                <span className="font-mono text-[11px] font-semibold text-[#8793A1]">
                   {isFriendly
                     ? `(Amistoso • ${formatLabel || 'Doubles Custom'})`
                     : `(${seriesFormat} • Game ${gameNumber})`}
                 </span>
                 {mode === 'spectator' && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-600/60 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-emerald-950 border border-emerald-600/60 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
                     <Eye className="w-3 h-3" />
                     Modo Espectador
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-[#8793A1] truncate">
                 {mode === 'spectator'
                   ? 'Assistindo partida ao vivo • O placar é sincronizado automaticamente'
                   : isFriendly
@@ -512,7 +514,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                 <button
                   type="button"
                   onClick={() => void onNextGameReady()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Próximo Game ({seriesFormat})</span>
@@ -523,16 +525,16 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
               type="button"
               onClick={handleToggleMute}
               title={isMuted ? 'Ativar som da arena' : 'Silenciar som da arena'}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-xs font-semibold border transition-colors ${
                 isMuted
-                  ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
-                  : 'bg-indigo-600/20 border-indigo-500/60 text-indigo-200'
+                  ? 'bg-[#11151B] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5] hover:bg-[#1A2029]'
+                  : 'bg-[#38C8E8]/15 border-[#38C8E8]/60 text-[#38C8E8]'
               }`}
             >
               {isMuted ? (
-                <VolumeX className="w-4 h-4 text-slate-400" />
+                <VolumeX className="w-4 h-4 text-[#8793A1]" />
               ) : (
-                <Volume2 className="w-4 h-4 text-indigo-300" />
+                <Volume2 className="w-4 h-4 text-[#38C8E8]" />
               )}
               <span className="hidden sm:inline">
                 {isMuted ? 'Sem Som' : 'Com Som'}
@@ -543,7 +545,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
               type="button"
               onClick={() => setIsExpanded((prev) => !prev)}
               title={isExpanded ? 'Restaurar tamanho da janela' : 'Expandir para tela inteira'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-[#11151B] hover:bg-[#1A2029] border border-[#28313C] text-xs font-semibold text-[#F0F2F5] transition-colors"
             >
               {isExpanded ? (
                 <Minimize2 className="w-4 h-4" />
@@ -558,7 +560,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
             <button
               type="button"
               onClick={handleCloseModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#11151B] hover:bg-[#1A2029] border border-[#28313C] text-xs font-semibold text-[#F0F2F5] transition-colors"
             >
               <X className="w-4 h-4" />
               <span>{seriesFinished ? 'Concluir e Fechar' : 'Minimizar'}</span>
@@ -574,7 +576,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                 ? 'bg-rose-950/90 border-rose-700 text-rose-200'
                 : seriesFinished
                   ? 'bg-emerald-950/90 border-emerald-700 text-emerald-200'
-                  : 'bg-indigo-950/90 border-indigo-700 text-indigo-200'
+                  : 'bg-[#38C8E8]/10 border-[#38C8E8]/40 text-[#F0F2F5]'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -585,7 +587,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
               <button
                 type="button"
                 onClick={handleCloseModal}
-                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+                className="px-3 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
               >
                 {isFriendly ? 'Fechar Arena' : 'Voltar ao Torneio'}
               </button>
@@ -594,31 +596,31 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
         )}
 
         {/* Viewport da Arena em Largura Total */}
-        <div className="relative flex-1 min-h-0 w-full h-full bg-slate-950">
+        <div className="relative flex-1 min-h-0 w-full h-full bg-[#080A0E]">
           {isLoadingFrame && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 text-xs text-slate-400 bg-slate-950">
-              <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
-              <span>Conectando à arena do Pokémon Showdown...</span>
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 text-xs text-[#8793A1] bg-[#080A0E]">
+              <GlsGeoLoader className="w-7 h-7" />
+              <span className="font-mono">Conectando à arena do Pokémon Showdown...</span>
             </div>
           )}
 
           {/* Tela de Espera até os DOIS participantes clicarem para jogar */}
           {!isLoadingFrame && showWaitingLobby && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/95">
-              <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 p-6 space-y-5 shadow-2xl">
+            <div className="absolute inset-0 z-20 flex items-center justify-center p-4 bg-[#080A0E]/95">
+              <div className="w-full max-w-lg rounded-sm bg-[#11151B] border border-[#28313C] p-6 space-y-5 shadow-2xl">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center shrink-0">
-                    <Users className="w-5 h-5 text-indigo-400" />
+                  <div className="w-10 h-10 rounded-sm bg-[#38C8E8]/10 border border-[#38C8E8]/40 flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5 text-[#38C8E8]" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-white">
+                    <h3 className="font-display text-base font-bold text-[#F0F2F5]">
                       {mode === 'spectator'
                         ? 'Aguardando Início da Batalha'
                         : isFriendly
                           ? 'Aguardando Oponente Aceitar o Amistoso'
                           : 'Sala de Preparação da Partida'}
                     </h3>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-[#8793A1]">
                       {isFriendly
                         ? 'Assim que o treinador convidado escolher a equipe e aceitar o convite, a batalha inicia automaticamente.'
                         : 'A batalha começa automaticamente quando os dois participantes clicarem para jogar.'}
@@ -628,13 +630,13 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div
-                    className={`rounded-xl border p-3.5 space-y-1.5 ${
+                    className={`rounded-sm border p-3.5 space-y-1.5 ${
                       playerAReady
                         ? 'bg-emerald-950/30 border-emerald-600/60'
-                        : 'bg-slate-950 border-slate-800'
+                        : 'bg-[#080A0E] border-[#28313C]'
                     }`}
                   >
-                    <div className="text-xs font-bold text-white truncate">
+                    <div className="text-xs font-bold text-[#F0F2F5] truncate">
                       {playerAName}
                     </div>
                     {playerAReady ? (
@@ -651,13 +653,13 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                   </div>
 
                   <div
-                    className={`rounded-xl border p-3.5 space-y-1.5 ${
+                    className={`rounded-sm border p-3.5 space-y-1.5 ${
                       playerBReady
                         ? 'bg-emerald-950/30 border-emerald-600/60'
-                        : 'bg-slate-950 border-slate-800'
+                        : 'bg-[#080A0E] border-[#28313C]'
                     }`}
                   >
-                    <div className="text-xs font-bold text-white truncate">
+                    <div className="text-xs font-bold text-[#F0F2F5] truncate">
                       {playerBName}
                     </div>
                     {playerBReady ? (
@@ -674,8 +676,8 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 text-[11px] text-slate-400 flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 text-indigo-400 animate-spin shrink-0" />
+                <div className="rounded-sm bg-[#080A0E] border border-[#28313C] p-3 text-[11px] text-[#8793A1] flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 text-[#38C8E8] animate-spin shrink-0" />
                   <span>
                     {bothPlayersReady
                       ? 'Ambos prontos! Iniciando sala de batalha...'
@@ -702,7 +704,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
                 '*'
               );
             }}
-            className="w-full h-full border-0 bg-slate-950"
+            className="w-full h-full border-0 bg-[#080A0E]"
           />
         </div>
       </div>

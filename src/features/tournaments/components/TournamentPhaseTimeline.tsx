@@ -70,7 +70,7 @@ export const TournamentPhaseTimeline: React.FC<TournamentPhaseTimelineProps> = (
   return (
     <section
       aria-label="Progresso das fases do campeonato"
-      className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/75 px-3 py-4 sm:px-5"
+      className="overflow-x-auto rounded-sm border border-[#28313C] bg-[#080A0E] px-3 py-3.5 sm:px-5"
     >
       <ol className="flex min-w-max items-center">
         {phases.map((phase, index) => {
@@ -79,33 +79,33 @@ export const TournamentPhaseTimeline: React.FC<TournamentPhaseTimelineProps> = (
             <li key={phase.id} className="flex items-center">
               {index > 0 && (
                 <div
-                  className={`mx-1.5 h-0.5 w-7 sm:w-14 ${
-                    phases[index - 1].complete ? 'bg-emerald-500/80' : 'bg-slate-700'
+                  className={`mx-1.5 h-px w-7 sm:w-14 ${
+                    phases[index - 1].complete ? 'bg-emerald-500/80' : 'bg-[#28313C]'
                   }`}
                   aria-hidden="true"
                 />
               )}
               <div
-                className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${
+                className={`flex items-center gap-2 rounded-sm border px-3 py-2 ${
                   phase.complete
-                    ? 'border-emerald-700/60 bg-emerald-950/35 text-emerald-200'
+                    ? 'border-emerald-700/60 bg-emerald-950/30 text-emerald-200'
                     : phase.active
-                    ? 'border-indigo-500 bg-indigo-950/70 text-indigo-100 shadow-lg shadow-indigo-950/40'
-                    : 'border-slate-800 bg-slate-900 text-slate-500'
+                    ? 'border-[#38C8E8] bg-[#38C8E8]/10 text-[#F0F2F5]'
+                    : 'border-[#28313C] bg-[#11151B] text-[#8793A1]'
                 }`}
               >
                 <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full ${
+                  className={`flex h-6 w-6 items-center justify-center rounded-sm border ${
                     phase.complete
-                      ? 'bg-emerald-500/20'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                       : phase.active
-                      ? 'bg-indigo-500/20'
-                      : 'bg-slate-800'
+                      ? 'border-[#38C8E8]/50 bg-[#38C8E8]/15 text-[#38C8E8]'
+                      : 'border-[#28313C] bg-[#080A0E] text-[#8793A1]'
                   }`}
                 >
                   {phase.complete ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
                 </span>
-                <span className="whitespace-nowrap text-xs font-bold">{phase.label}</span>
+                <span className="whitespace-nowrap font-mono text-xs font-bold">{phase.label}</span>
               </div>
             </li>
           );

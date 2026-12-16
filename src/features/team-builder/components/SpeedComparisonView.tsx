@@ -458,29 +458,29 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Gauge className="w-5 h-5 text-indigo-400" />
-              <h2 className="text-lg sm:text-xl font-bold text-white">
+              <Gauge className="w-5 h-5 text-[#38C8E8]" />
+              <h2 className="text-lg sm:text-xl font-display font-bold text-[#F0F2F5]">
                 Comparador de Faixas de Velocidade
               </h2>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#8793A1]">
               Visualize na régua horizontal quem ultrapassa quem sob Tailwind, Choice Scarf, Trick Room e Paralisia.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl bg-slate-950 border border-slate-800 p-1">
+            <div className="inline-flex rounded-sm bg-[#080A0E] border border-[#28313C] p-1">
               <button
                 type="button"
                 onClick={() => setLevelMode('50')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-sm text-xs font-mono font-semibold transition-colors ${
                   levelMode === '50'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#38C8E8] text-[#080A0E]'
+                    : 'text-[#8793A1] hover:text-[#F0F2F5]'
                 }`}
               >
                 Nv. 50 (VGC)
@@ -488,10 +488,10 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               <button
                 type="button"
                 onClick={() => setLevelMode('100')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-sm text-xs font-mono font-semibold transition-colors ${
                   levelMode === '100'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#38C8E8] text-[#080A0E]'
+                    : 'text-[#8793A1] hover:text-[#F0F2F5]'
                 }`}
               >
                 Nv. 100
@@ -499,10 +499,10 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               <button
                 type="button"
                 onClick={() => setLevelMode('team')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-sm text-xs font-mono font-semibold transition-colors ${
                   levelMode === 'team'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#38C8E8] text-[#080A0E]'
+                    : 'text-[#8793A1] hover:text-[#F0F2F5]'
                 }`}
               >
                 Nível da Equipe
@@ -512,23 +512,23 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
             <button
               type="button"
               onClick={() => { setSortBy('default'); setReverseOrder((prev) => !prev); }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#1A2029] hover:border-[#38C8E8] border border-[#28313C] text-xs font-semibold text-[#F0F2F5] transition-colors"
             >
-              <ArrowUpDown className="w-3.5 h-3.5 text-indigo-400" />
+              <ArrowUpDown className="w-3.5 h-3.5 text-[#38C8E8]" />
               <span>{reverseOrder ? 'Mais Lento → Mais Rápido' : 'Mais Rápido → Mais Lento'}</span>
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-[#28313C]">
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+            <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#8793A1] mb-1">
               Sua Equipe
             </label>
             {teams.length === 0 ? (
               <Link
                 to="/team-builder"
-                className="block w-full px-3 py-2 rounded-xl bg-indigo-950/60 border border-indigo-700 text-xs font-semibold text-indigo-200"
+                className="block w-full px-3 py-2 rounded-sm bg-[#1A2029] border border-[#38C8E8]/50 text-xs font-semibold text-[#38C8E8]"
               >
                 + Criar uma equipe no Montador de Equipes
               </Link>
@@ -536,7 +536,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               <select
                 value={activeTeam?.id ?? ''}
                 onChange={(e) => onSelectTeam(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs sm:text-sm font-semibold text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
               >
                 {teams.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -548,13 +548,13 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+            <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#8793A1] mb-1">
               Regulação Comparada
             </label>
             {regulations.length === 0 ? (
               <Link
                 to="/regulacoes"
-                className="block w-full px-3 py-2 rounded-xl bg-amber-950/60 border border-amber-700 text-xs text-amber-200"
+                className="block w-full px-3 py-2 rounded-sm bg-amber-950/50 border border-amber-700 text-xs text-amber-200"
               >
                 + Criar uma regulação
               </Link>
@@ -562,7 +562,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               <select
                 value={currentRegulation?.id ?? ''}
                 onChange={(e) => setSelectedRegulationId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs sm:text-sm font-semibold text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
               >
                 {regulations.map((reg) => (
                   <option key={reg.id} value={reg.id}>
@@ -574,7 +574,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+            <label className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#8793A1] mb-1">
               Treino / Spread dos Outros Pokémon
             </label>
             <select
@@ -590,7 +590,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                   if (reverseOrder) setReverseOrder(false);
                 }
               }}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs sm:text-sm font-semibold text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
             >
               {OPPONENT_SPEED_BENCHMARKS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -602,9 +602,9 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         </div>
 
         {/* Modificadores de Campo em Tempo Real: Tailwind, Choice Scarf, Trick Room e Paralisia */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/80 text-xs">
-          <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-1">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 pt-2 border-t border-[#28313C] text-xs">
+          <div className="p-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] space-y-1.5">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#38C8E8] flex items-center gap-1">
               <Wind className="w-3.5 h-3.5" />
               <span>Condição da Sua Equipe</span>
             </div>
@@ -621,10 +621,10 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setTeamCondition(opt.id)}
-                  className={`px-2 py-1 rounded-lg font-semibold border transition-colors ${
+                  className={`px-2 py-1 rounded-sm font-semibold border transition-colors ${
                     teamCondition === opt.id
-                      ? 'bg-indigo-600 border-indigo-400 text-white'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E]'
+                      : 'bg-[#11151B] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
                   }`}
                 >
                   {opt.label}
@@ -633,8 +633,8 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
             </div>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1">
+          <div className="p-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] space-y-1.5">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#F0F2F5] flex items-center gap-1">
               <Zap className="w-3.5 h-3.5 text-amber-400" />
               <span>Condição dos Oponentes</span>
             </div>
@@ -650,10 +650,10 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setOpponentCondition(opt.id)}
-                  className={`px-2 py-1 rounded-lg font-semibold border transition-colors ${
+                  className={`px-2 py-1 rounded-sm font-semibold border transition-colors ${
                     opponentCondition === opt.id
                       ? 'bg-amber-600 border-amber-400 text-white'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                      : 'bg-[#11151B] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
                   }`}
                 >
                   {opt.label}
@@ -662,13 +662,13 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
             </div>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between gap-2">
+          <div className="p-2.5 rounded-sm bg-[#080A0E] border border-[#28313C] flex items-center justify-between gap-2">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1">
+              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1">
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Trick Room (Espaço Distorcido)</span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-[11px] text-[#8793A1] mt-0.5">
                 {trickRoomActive
                   ? 'Ativo: Pokémon com menor velocidade agem primeiro.'
                   : 'Inativo: maior velocidade age primeiro.'}
@@ -683,10 +683,10 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                   return next;
                 });
               }}
-              className={`px-3 py-1.5 rounded-xl font-bold border shrink-0 transition-colors ${
+              className={`px-3 py-1.5 rounded-sm font-mono font-bold border shrink-0 transition-colors ${
                 trickRoomActive
-                  ? 'bg-purple-600 border-purple-400 text-white shadow-lg shadow-purple-950/60'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                  ? 'bg-purple-600 border-purple-400 text-white'
+                  : 'bg-[#11151B] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
               }`}
             >
               {trickRoomActive ? 'Trick Room ON' : 'Ativar TR'}
@@ -695,25 +695,25 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         </div>
 
         {currentRegulation && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#8793A1]">
             <div className="flex flex-wrap items-center gap-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#38C8E8]" />
               <span>{getVersionLabel(currentRegulation.versionGroup)}</span>
               <span>•</span>
               <span>{benchmarkMeta.description}</span>
             </div>
-            <span className="text-emerald-300 font-semibold">
+            <span className="text-emerald-300 font-semibold tabular-nums">
               {allowedRegulationPokemon.length} Pokémon na regulação
             </span>
           </div>
         )}
       </div>
 
-      <div className="rounded-2xl bg-slate-900 border border-indigo-500/40 p-4 sm:p-5 space-y-4">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-indigo-400" />
-            <h3 className="text-sm font-bold uppercase tracking-wider text-white">
+            <MapPin className="w-4 h-4 text-[#38C8E8]" />
+            <h3 className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#F0F2F5]">
               Sua Equipe — Posição, Speed Ties e Margens de +1
             </h3>
           </div>
@@ -722,10 +722,10 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
             <button
               type="button"
               onClick={() => setFocusedSlotIndex('all')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+              className={`px-2.5 py-1 rounded-sm text-[11px] font-mono font-semibold border transition-colors ${
                 focusedSlotIndex === 'all'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-800 text-slate-300 hover:text-white'
+                  ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E]'
+                  : 'bg-[#080A0E] border-[#28313C] text-[#8793A1] hover:text-[#F0F2F5]'
               }`}
             >
               Destacar Toda Equipe
@@ -734,12 +734,12 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         </div>
 
         {userTeamEntries.length === 0 ? (
-          <div className="rounded-xl bg-slate-950/80 border border-dashed border-slate-800 p-6 text-center space-y-2">
-            <Users className="w-8 h-8 text-slate-500 mx-auto" />
-            <p className="text-sm font-semibold text-white">
+          <div className="rounded-sm bg-[#080A0E] border border-dashed border-[#28313C] p-6 text-center space-y-2">
+            <Users className="w-8 h-8 text-[#8793A1] mx-auto" />
+            <p className="text-sm font-semibold text-[#F0F2F5]">
               Sua equipe ainda não possui Pokémon adicionados
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#8793A1]">
               Adicione Pokémon no Montador de Equipes para ver exatamente onde ficam na escala de velocidade.
             </p>
           </div>
@@ -756,46 +756,46 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                   key={entry.key}
                   type="button"
                   onClick={() => handleFocusAndScrollToMember(entry)}
-                  className={`flex items-start gap-3 p-3 rounded-xl border text-left transition-all ${
+                  className={`flex items-start gap-3 p-3 rounded-sm border text-left transition-all ${
                     isPrimaryAnchor
-                      ? 'bg-indigo-600/20 border-indigo-400 shadow-lg shadow-indigo-950/50'
+                      ? 'bg-[#38C8E8]/10 border-[#38C8E8] shadow-sm'
                       : isFocused
-                      ? 'bg-slate-950/90 border-indigo-500/50 hover:border-indigo-400'
-                      : 'bg-slate-950/60 border-slate-800 opacity-75 hover:opacity-100'
+                      ? 'bg-[#080A0E] border-[#38C8E8]/45 hover:border-[#38C8E8]'
+                      : 'bg-[#080A0E]/70 border-[#28313C] opacity-75 hover:opacity-100'
                   }`}
                 >
                   <div className="relative shrink-0">
                     <img
                       src={entry.spriteUrl}
                       alt={entry.displayName}
-                      className="w-14 h-14 object-contain bg-slate-900 rounded-xl border border-slate-800 p-1"
+                      className="w-14 h-14 object-contain bg-[#11151B] rounded-sm border border-[#28313C] p-1"
                     />
-                    <span className="absolute -top-1.5 -left-1.5 px-1.5 py-0.2 rounded-md bg-indigo-600 text-[10px] font-bold text-white">
+                    <span className="absolute -top-1.5 -left-1.5 px-1.5 py-0.5 rounded-sm bg-[#38C8E8] text-[10px] font-mono font-bold text-[#080A0E]">
                       #{(entry.slotIndex ?? 0) + 1}
                     </span>
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-white capitalize truncate">
+                      <span className="text-sm font-bold text-[#F0F2F5] capitalize truncate">
                         {entry.displayName}
                       </span>
-                      <span className="text-base font-extrabold font-mono text-indigo-300 shrink-0">
+                      <span className="text-base font-extrabold font-mono tabular-nums text-[#38C8E8] shrink-0">
                         {entry.battleSpeed} Spe
                       </span>
                     </div>
 
-                    <div className="text-[11px] text-slate-400 truncate">
+                    <div className="text-[11px] font-mono text-[#8793A1] truncate">
                       {entry.spreadLabel}
                     </div>
 
                     {standing && (
                       <div className="space-y-1 pt-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-950/80 border border-emerald-700/60 text-[10px] font-bold text-emerald-300">
+                          <span className="px-2 py-0.5 rounded-sm bg-emerald-950/80 border border-emerald-700/60 text-[10px] font-mono font-bold text-emerald-300 tabular-nums">
                             #{standing.rank} de {standing.totalWithSelf} ({standing.outspeedsPercent}% mais rápido)
                           </span>
-                          <span className="inline-flex items-center gap-0.5 text-[10px] text-indigo-300 font-semibold">
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-mono text-[#38C8E8] font-semibold">
                             <Crosshair className="w-3 h-3" />
                             <span>Focar</span>
                           </span>
@@ -803,17 +803,17 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
 
                         {/* Alertas automáticos de Speed Tie e margem de +1 / -1 */}
                         {standing.tieNames.length > 0 && (
-                          <div className="text-[10px] text-amber-300 bg-amber-950/50 border border-amber-700/50 rounded px-1.5 py-0.5 capitalize truncate">
+                          <div className="text-[10px] font-mono text-amber-300 bg-amber-950/50 border border-amber-700/50 rounded-sm px-1.5 py-0.5 capitalize truncate">
                             Speed Tie (0): {standing.tieNames.join(', ')}
                           </div>
                         )}
                         {standing.plusOneNames.length > 0 && (
-                          <div className="text-[10px] text-cyan-300 bg-cyan-950/50 border border-cyan-700/50 rounded px-1.5 py-0.5 capitalize truncate">
+                          <div className="text-[10px] font-mono text-[#38C8E8] bg-[#38C8E8]/10 border border-[#38C8E8]/40 rounded-sm px-1.5 py-0.5 capitalize truncate">
                             Margem +1 Spe: {standing.plusOneNames.join(', ')}
                           </div>
                         )}
                         {standing.minusOneNames.length > 0 && (
-                          <div className="text-[10px] text-rose-300 bg-rose-950/40 border border-rose-800/50 rounded px-1.5 py-0.5 capitalize truncate">
+                          <div className="text-[10px] font-mono text-rose-300 bg-rose-950/40 border border-rose-800/50 rounded-sm px-1.5 py-0.5 capitalize truncate">
                             1 ponto atrás (-1): {standing.minusOneNames.join(', ')}
                           </div>
                         )}
@@ -828,22 +828,22 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
       </div>
 
       {(isLoadingIndex || isFetchingDetails) && (
-        <div className="rounded-xl bg-slate-900 border border-slate-800 p-3.5 space-y-2">
+        <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-3.5 space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 text-indigo-300 font-semibold">
+            <div className="flex items-center gap-2 text-[#38C8E8] font-mono font-semibold">
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Carregando imagens e dados de velocidade da regulação...</span>
             </div>
             {loadProgress.total > 0 && (
-              <span className="font-mono text-slate-400">
+              <span className="font-mono text-[#8793A1] tabular-nums">
                 {loadProgress.loaded} / {loadProgress.total}
               </span>
             )}
           </div>
           {loadProgress.total > 0 && (
-            <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-1.5 w-full rounded-sm bg-[#080A0E] border border-[#28313C] overflow-hidden">
               <div
-                className="h-full bg-indigo-500 transition-all duration-200"
+                className="h-full bg-[#38C8E8] transition-all duration-200"
                 style={{
                   width: `${Math.min(
                     100,
@@ -856,17 +856,17 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         </div>
       )}
 
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+      <div className="rounded-sm bg-[#11151B] border border-[#28313C] p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Filter className="w-4 h-4 text-indigo-400 mr-1" />
+            <Filter className="w-4 h-4 text-[#38C8E8] mr-1" />
             <button
               type="button"
               onClick={() => setScope('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-3 py-1.5 rounded-sm text-xs font-mono font-semibold border transition-colors ${
                 scope === 'all'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700'
+                  ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E]'
+                  : 'bg-[#080A0E] text-[#8793A1] border-[#28313C] hover:text-[#F0F2F5] hover:border-[#8793A1]'
               }`}
             >
               Todos da Regulação ({opponentEntries.length})
@@ -875,10 +875,10 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
               type="button"
               onClick={() => setScope('team-only')}
               disabled={userTeamEntries.length === 0}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-40 ${
+              className={`px-3 py-1.5 rounded-sm text-xs font-mono font-semibold border transition-colors disabled:opacity-40 ${
                 scope === 'team-only'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700'
+                  ? 'bg-[#38C8E8] border-[#38C8E8] text-[#080A0E]'
+                  : 'bg-[#080A0E] text-[#8793A1] border-[#28313C] hover:text-[#F0F2F5] hover:border-[#8793A1]'
               }`}
             >
               Apenas Minha Equipe ({userTeamEntries.length})
@@ -887,13 +887,13 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 sm:w-56">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#8793A1] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar Pokémon para comparar..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full pl-8 pr-3 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#F0F2F5] placeholder-[#8793A1]/70 focus:outline-none focus:border-[#38C8E8]"
               />
             </div>
 
@@ -902,7 +902,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                 value={typeFilter}
                 onChange={setTypeFilter}
                 label="Todos os tipos"
-                className="w-full pl-3 pr-12 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+                className="w-full pl-3 pr-12 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] text-xs text-[#F0F2F5] focus:outline-none focus:border-[#38C8E8]"
               />
             </div>
             <div className="w-full sm:w-56">
@@ -912,23 +912,23 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
         </div>
 
         {anchorEntry && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300 bg-slate-950/80 border border-slate-800/80 rounded-xl px-3 py-2">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#8793A1] bg-[#080A0E] border border-[#28313C] rounded-sm px-3 py-2">
+            <Sparkles className="w-3.5 h-3.5 text-[#38C8E8] shrink-0" />
             <span>
               Comparando a diferença de velocidade em relação a{' '}
-              <strong className="text-white capitalize">{anchorEntry.displayName}</strong>{' '}
-              (<strong className="text-indigo-300 font-mono">{anchorEntry.battleSpeed} Spe</strong>):
+              <strong className="text-[#F0F2F5] capitalize">{anchorEntry.displayName}</strong>{' '}
+              (<strong className="text-[#38C8E8] font-mono tabular-nums">{anchorEntry.battleSpeed} Spe</strong>):
             </span>
-            <span className="px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 text-[11px] font-semibold">
+            <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-700/50 text-emerald-300 text-[11px] font-mono font-semibold">
               +N = Você age antes
             </span>
-            <span className="px-2 py-0.5 rounded bg-cyan-950/70 text-cyan-300 text-[11px] font-semibold">
+            <span className="px-2 py-0.5 rounded-sm bg-[#38C8E8]/10 border border-[#38C8E8]/40 text-[#38C8E8] text-[11px] font-mono font-semibold">
               +1 = Margem mínima
             </span>
-            <span className="px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 text-[11px] font-semibold">
+            <span className="px-2 py-0.5 rounded-sm bg-amber-950/70 border border-amber-700/50 text-amber-300 text-[11px] font-mono font-semibold">
               0 = Speed Tie (50/50)
             </span>
-            <span className="px-2 py-0.5 rounded bg-rose-950/70 text-rose-300 text-[11px] font-semibold">
+            <span className="px-2 py-0.5 rounded-sm bg-rose-950/70 border border-rose-700/50 text-rose-300 text-[11px] font-mono font-semibold">
               -N = Age antes de você
             </span>
           </div>
@@ -937,8 +937,8 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
 
       <div className="space-y-2">
         {visibleLadder.length === 0 && !isFetchingDetails ? (
-          <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-10 text-center space-y-2">
-            <p className="text-sm font-semibold text-slate-300">
+          <div className="rounded-sm border border-dashed border-[#28313C] bg-[#11151B] p-10 text-center space-y-2">
+            <p className="text-sm font-semibold text-[#F0F2F5]">
               Nenhum Pokémon encontrado com os filtros atuais.
             </p>
             <button
@@ -948,7 +948,7 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                 setSearchTerm('');
                 setTypeFilter('');
               }}
-              className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white"
+              className="px-3.5 py-1.5 rounded-sm bg-[#080A0E] border border-[#28313C] hover:border-[#38C8E8] text-xs font-mono font-semibold text-[#F0F2F5]"
             >
               Limpar filtros
             </button>
@@ -979,47 +979,47 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                 ref={(el) => {
                   rowRefs.current[entry.key] = el;
                 }}
-                className={`rounded-2xl border px-3.5 py-3 transition-all ${
+                className={`rounded-sm border px-3.5 py-3 transition-all ${
                   entry.isUserTeam
-                    ? 'bg-gradient-to-r from-indigo-950/90 via-indigo-900/40 to-slate-900 border-indigo-400 shadow-lg shadow-indigo-950/40 ring-1 ring-indigo-400/50'
+                    ? 'bg-[#1A2029] border-[#38C8E8] shadow-sm'
                     : isSpeedTie
-                    ? 'bg-amber-950/20 border-amber-500/70 ring-1 ring-amber-500/30'
+                    ? 'bg-amber-950/20 border-amber-500/70'
                     : isPlusOneEdge
-                    ? 'bg-cyan-950/20 border-cyan-500/60'
+                    ? 'bg-[#38C8E8]/10 border-[#38C8E8]/60'
                     : isMinusOneEdge
                     ? 'bg-rose-950/20 border-rose-500/50'
-                    : 'bg-slate-900/85 border-slate-800/90 hover:border-slate-700'
+                    : 'bg-[#11151B] border-[#28313C] hover:border-[#8793A1]/50'
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="w-11 text-center shrink-0">
                       {entry.isUserTeam ? (
-                        <span className="inline-block px-2 py-0.5 rounded-md bg-indigo-500 text-white text-[10px] font-extrabold tracking-wide">
+                        <span className="inline-block px-2 py-0.5 rounded-sm bg-[#38C8E8] text-[#080A0E] text-[10px] font-mono font-extrabold tracking-wide">
                           VOCÊ
                         </span>
                       ) : (
-                        <span className="text-xs font-mono font-bold text-slate-500">
+                        <span className="text-xs font-mono font-bold text-[#8793A1] tabular-nums">
                           #{index + 1}
                         </span>
                       )}
                     </div>
 
                     <div
-                      className={`w-16 sm:w-20 shrink-0 rounded-xl px-2.5 py-1.5 text-center border ${
+                      className={`w-16 sm:w-20 shrink-0 rounded-sm px-2.5 py-1.5 text-center border ${
                         entry.isUserTeam
-                          ? 'bg-indigo-600/30 border-indigo-400/60'
-                          : 'bg-slate-950 border-slate-800'
+                          ? 'bg-[#38C8E8]/15 border-[#38C8E8]/60'
+                          : 'bg-[#080A0E] border-[#28313C]'
                       }`}
                     >
                       <div
-                        className={`text-base sm:text-lg font-extrabold font-mono leading-none ${
-                          entry.isUserTeam ? 'text-white' : 'text-indigo-300'
+                        className={`text-base sm:text-lg font-extrabold font-mono tabular-nums leading-none ${
+                          entry.isUserTeam ? 'text-[#F0F2F5]' : 'text-[#38C8E8]'
                         }`}
                       >
                         {entry.battleSpeed}
                       </div>
-                      <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 mt-0.5">
+                      <div className="text-[9px] font-mono font-bold uppercase tracking-wider text-[#8793A1] mt-0.5">
                         Velocidade
                       </div>
                     </div>
@@ -1028,30 +1028,30 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                       src={entry.spriteUrl}
                       alt={entry.displayName}
                       loading="lazy"
-                      className={`w-12 h-12 sm:w-14 sm:h-14 object-contain rounded-xl p-1 shrink-0 ${
+                      className={`w-12 h-12 sm:w-14 sm:h-14 object-contain rounded-sm p-1 shrink-0 ${
                         entry.isUserTeam
-                          ? 'bg-indigo-950 border border-indigo-400/70'
-                          : 'bg-slate-950 border border-slate-800'
+                          ? 'bg-[#080A0E] border border-[#38C8E8]/70'
+                          : 'bg-[#080A0E] border border-[#28313C]'
                       }`}
                     />
 
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {entry.isUserTeam && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-extrabold uppercase tracking-wider">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-[#38C8E8] text-[#080A0E] text-[10px] font-mono font-extrabold uppercase tracking-wider">
                             <MapPin className="w-3 h-3" />
                             <span>Você está aqui • Aba #{(entry.slotIndex ?? 0) + 1}</span>
                           </span>
                         )}
 
-                        <span className="text-sm sm:text-base font-bold text-white capitalize truncate">
+                        <span className="text-sm sm:text-base font-bold text-[#F0F2F5] capitalize truncate">
                           {entry.displayName}
                         </span>
 
                         {entry.isUserTeam &&
                           entry.displayName.toLowerCase() !==
                             entry.speciesName.replace(/-/g, ' ').toLowerCase() && (
-                            <span className="text-xs text-indigo-200/80 capitalize">
+                            <span className="text-xs text-[#38C8E8]/80 capitalize">
                               ({entry.speciesName.replace(/-/g, ' ')})
                             </span>
                           )}
@@ -1063,8 +1063,8 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                        <span className="font-mono font-semibold text-slate-300">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#8793A1]">
+                        <span className="font-semibold text-[#F0F2F5] tabular-nums">
                           Base {entry.baseSpeed}
                         </span>
                         <span>•</span>
@@ -1079,10 +1079,10 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
                         )}
                       </div>
 
-                      <div className="h-1.5 w-full max-w-md rounded-full bg-slate-950 overflow-hidden">
+                      <div className="h-1.5 w-full max-w-md rounded-sm bg-[#080A0E] border border-[#28313C] overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${
-                            entry.isUserTeam ? 'bg-indigo-400' : 'bg-slate-600'
+                          className={`h-full ${
+                            entry.isUserTeam ? 'bg-[#38C8E8]' : 'bg-[#8793A1]/60'
                           }`}
                           style={{ width: `${barPercent}%` }}
                         />
@@ -1092,40 +1092,40 @@ export const SpeedComparisonView: React.FC<SpeedComparisonViewProps> = ({
 
                   <div className="sm:text-right shrink-0 pl-14 sm:pl-0">
                     {entry.isUserTeam && standing ? (
-                      <div className="space-y-0.5">
-                        <div className="text-xs font-extrabold text-emerald-300">
+                      <div className="space-y-0.5 font-mono">
+                        <div className="text-xs font-extrabold text-emerald-300 tabular-nums">
                           Posição #{standing.rank} de {standing.totalWithSelf} ({standing.outspeedsPercent}%)
                         </div>
-                        <div className="text-[11px] text-indigo-200">
-                          Age antes de <strong>{standing.slowerCount}</strong> •{' '}
+                        <div className="text-[11px] text-[#8793A1] tabular-nums">
+                          Age antes de <strong className="text-[#F0F2F5]">{standing.slowerCount}</strong> •{' '}
                           {standing.tieCount > 0 && (
                             <>
-                              Empata com <strong>{standing.tieCount}</strong> •{' '}
+                              Empata com <strong className="text-[#F0F2F5]">{standing.tieCount}</strong> •{' '}
                             </>
                           )}
-                          <strong>{standing.fasterCount}</strong> agem antes
+                          <strong className="text-[#F0F2F5]">{standing.fasterCount}</strong> agem antes
                         </div>
                       </div>
                     ) : diffFromAnchor !== null ? (
                       <div>
                         {isPlusOneEdge ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-950/80 border border-cyan-500/70 text-xs font-bold text-cyan-200 font-mono">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-[#38C8E8]/15 border border-[#38C8E8] text-xs font-bold text-[#38C8E8] font-mono tabular-nums">
                             +1 • Ultrapassa por 1 ponto!
                           </span>
                         ) : diffFromAnchor > 1 ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700/60 text-xs font-bold text-emerald-300 font-mono">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-emerald-950/70 border border-emerald-700/60 text-xs font-bold text-emerald-300 font-mono tabular-nums">
                             +{diffFromAnchor} • Você age antes
                           </span>
                         ) : isSpeedTie ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-950/90 border border-amber-500/80 text-xs font-bold text-amber-200 font-mono">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-amber-950/90 border border-amber-500/80 text-xs font-bold text-amber-200 font-mono tabular-nums">
                             0 • Speed Tie (Empate)
                           </span>
                         ) : isMinusOneEdge ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-950/90 border border-rose-500/80 text-xs font-bold text-rose-200 font-mono">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-rose-950/90 border border-rose-500/80 text-xs font-bold text-rose-200 font-mono tabular-nums">
                             -1 • 1 ponto atrás!
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-950/70 border border-rose-800/60 text-xs font-bold text-rose-300 font-mono">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-rose-950/70 border border-rose-800/60 text-xs font-bold text-rose-300 font-mono tabular-nums">
                             {diffFromAnchor} • Age antes de você
                           </span>
                         )}
