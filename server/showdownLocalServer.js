@@ -408,6 +408,18 @@ export class ShowdownLocalServer {
       return;
     }
 
+    if (cmd === 'cmd') {
+      const parts = arg.split(/\s+/);
+      const subCmd = (parts[0] || '').toLowerCase();
+      const subArg = parts.slice(1).join(' ').trim();
+      if (subCmd === 'fullformat' && subArg) {
+        const room = this.rooms.get(subArg);
+        const fullFmt = room ? room.formatId : '';
+        this.sendToClient(client, `|queryresponse|fullformat|${JSON.stringify(fullFmt)}`);
+      }
+      return;
+    }
+
     if (cmd === 'utm' || cmd === 'useteam') {
       client.packedTeam = arg;
       return;
@@ -444,6 +456,23 @@ export class ShowdownLocalServer {
           p1Client: client,
           p2Client: targetClient,
           format,
+        });
+        return;
+      }
+
+      // Se o oponente também desafiou este usuário (ex.: ambos clicaram em Rematch), inicia imediatamente
+      const reverseChallenge = this.pendingChallenges.get(targetId);
+      if (reverseChallenge && reverseChallenge.to === client.userid && targetClient) {
+        this.pendingChallenges.delete(targetId);
+        this.pendingChallenges.delete(client.userid);
+        this.pendingAccepts.delete(client.userid);
+        this.pendingAccepts.delete(targetId);
+        this.sendChallengeUpdate(client.userid);
+        this.sendChallengeUpdate(targetId);
+        void this.startBattle({
+          p1Client: targetClient,
+          p2Client: client,
+          format: reverseChallenge.format || format,
         });
         return;
       }
@@ -590,6 +619,7 @@ export class ShowdownLocalServer {
       publicLogs: [],
       lastRequest: { p1: null, p2: null },
       rqid: { p1: 0, p2: 0 },
+      rematchRequestedBy: new Set(),
       ended: false,
       winner: null,
       createdAt: Date.now(),
@@ -807,6 +837,57 @@ export class ShowdownLocalServer {
 
       if (cmd === 'timer') {
         this.sendToClient(client, `>${roomId}\n|inactiveoff|Timer gerenciado pelo campeonato GLS.`);
+        return;
+      }
+
+      if (cmd === 'utm' || cmd === 'useteam') {
+        client.packedTeam = rawArg;
+        return;
+      }
+
+      if (cmd === 'rematch') {
+        if (!side) return;
+        const opponentId = side === 'p1' ? room.p2Id : room.p1Id;
+        const activeRoom = this.findActiveBattleBetween(room.p1Id, room.p2Id);
+        if (activeRoom && activeRoom.roomId !== room.roomId) {
+          this.joinBattleRoom(client, activeRoom);
+          return;
+        }
+
+        if (!room.rematchRequestedBy) {
+          room.rematchRequestedBy = new Set();
+        }
+        const alreadyRequested = room.rematchRequestedBy.has(client.userid);
+        room.rematchRequestedBy.add(client.userid);
+
+        const oppClient = this.getActiveClientByUserId(opponentId);
+        if (!oppClient) {
+          this.sendToClient(
+            client,
+            `>${roomId}\n|c|~|O oponente saiu da arena e não está conectado para revanche.`
+          );
+          return;
+        }
+
+        if (room.rematchRequestedBy.has(room.p1Id) && room.rematchRequestedBy.has(room.p2Id)) {
+          room.rematchRequestedBy.clear();
+          const p1Client = side === 'p1' ? client : oppClient;
+          const p2Client = side === 'p1' ? oppClient : client;
+          void this.startBattle({
+            p1Client,
+            p2Client,
+            format: room.formatId,
+          });
+          return;
+        }
+
+        if (!alreadyRequested) {
+          const noticeLine = `|c|~|${client.nick} pediu revanche! Clique em Rematch para jogar novamente.`;
+          room.publicLogs.push(noticeLine);
+          for (const c of room.clients) {
+            this.sendToClient(c, `>${roomId}\n${noticeLine}`);
+          }
+        }
         return;
       }
 

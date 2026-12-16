@@ -263,7 +263,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
       </div>
 
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="space-y-3">
           <div>
             <h4 className="font-bold text-base text-white">Catálogo de Pokémon</h4>
             <p className="text-xs text-slate-400">
@@ -277,41 +277,34 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
             </p>
           </div>
 
-          <div className="w-full space-y-3">
-            <UnifiedPokemonFilterBar
-              value={unifiedFilter}
-              onChange={setUnifiedFilter}
-              liveText={liveSearchText}
-              onLiveTextChange={setLiveSearchText}
-              enableStatusFilter
-              enableMoves={false}
-              enableAbilities={false}
-              enableSpeedFilters={false}
-              onClearAll={() => {
-                setUnifiedFilter(EMPTY_UNIFIED_FILTER_STATE);
-                setLiveSearchText('');
-                setSortBy('default');
-              }}
-              hasExternalFilters={sortBy !== 'default'}
-              placeholder="Buscar por nome, nº, tipo (fogo) ou status (permitidos/banidos)..."
-            />
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-800/80">
-              <div className="w-full sm:w-64">
-                <PokemonStatSortSelect
-                  value={sortBy}
-                  onChange={(val) => {
-                    setSortBy(val);
-                    setVisibleLimit(36);
-                  }}
-                  defaultLabel="Pokédex (#)"
-                />
-              </div>
-              <div className="text-xs text-slate-400">
-                Mostrando <strong className="text-slate-200">{displayedCatalog.length}</strong> de{' '}
-                <strong className="text-slate-200">{filteredCatalog.length}</strong> Pokémon
-              </div>
-            </div>
-          </div>
+          <UnifiedPokemonFilterBar
+            value={unifiedFilter}
+            onChange={setUnifiedFilter}
+            liveText={liveSearchText}
+            onLiveTextChange={setLiveSearchText}
+            enableStatusFilter
+            enableMoves={false}
+            enableAbilities={false}
+            enableSpeedFilters={false}
+            onClearAll={() => {
+              setUnifiedFilter(EMPTY_UNIFIED_FILTER_STATE);
+              setLiveSearchText('');
+              setSortBy('default');
+            }}
+            hasExternalFilters={sortBy !== 'default'}
+            rightSlot={
+              <PokemonStatSortSelect
+                value={sortBy}
+                onChange={(val) => {
+                  setSortBy(val);
+                  setVisibleLimit(36);
+                }}
+                defaultLabel="Pokédex (#)"
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+            }
+            placeholder="Buscar por nome, nº, tipo (fogo) ou status (permitidos/banidos)..."
+          />
         </div>
 
         {isStatsError ? (

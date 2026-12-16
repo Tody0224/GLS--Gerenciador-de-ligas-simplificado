@@ -919,6 +919,7 @@ export class ShowdownBridge {
       winnerName: fb.winnerName,
       scoreA: fb.scoreA,
       scoreB: fb.scoreB,
+      gameNumber: fb.gameNumber || 1,
       isCompleted: fb.status === 'completed',
       createdAt: fb.createdAt,
       updatedAt: fb.updatedAt,
@@ -1075,6 +1076,7 @@ export class ShowdownBridge {
       winnerName: null,
       scoreA: 0,
       scoreB: 0,
+      gameNumber: 1,
       createdAt: nowIso,
       updatedAt: nowIso,
       createdAtMs: nowMs,
@@ -1185,22 +1187,85 @@ export class ShowdownBridge {
     }
   }
 
-  getFriendlyBattleStatus({ inviteId, userId }) {
+  getFriendlyBattleStatus({
+    inviteId,
+    userId,
+    allowSpectator = false,
+    friendUserIds = null,
+  }) {
     this.cleanupFriendlyBattles();
     const fb = this.friendlyBattles.get(inviteId);
     if (!fb) return null;
-    if (fb.playerA.userId !== userId && fb.playerB.userId !== userId) {
+
+    const isParticipant = fb.playerA.userId === userId || fb.playerB.userId === userId;
+    const friendSet =
+      friendUserIds instanceof Set
+        ? friendUserIds
+        : friendUserIds
+        ? new Set(friendUserIds)
+        : null;
+    const isFriendOfParticipant =
+      Boolean(friendSet) &&
+      (friendSet.has(fb.playerA.userId) || friendSet.has(fb.playerB.userId));
+
+    if (!isParticipant && !allowSpectator && !isFriendOfParticipant) {
       return null;
     }
 
-    const nowMs = Date.now();
-    if (fb.playerA.userId === userId && fb.playerA.ready) {
-      fb.playerA.lastSeenAt = nowMs;
-    } else if (fb.playerB.userId === userId && fb.playerB.ready) {
-      fb.playerB.lastSeenAt = nowMs;
+    if (isParticipant) {
+      const nowMs = Date.now();
+      if (fb.playerA.userId === userId && fb.playerA.ready) {
+        fb.playerA.lastSeenAt = nowMs;
+      } else if (fb.playerB.userId === userId && fb.playerB.ready) {
+        fb.playerB.lastSeenAt = nowMs;
+      }
     }
 
     return this.serializeFriendlyBattleSummary(fb);
+  }
+
+  prepareFriendlySpectatorSession({ inviteId, userId, friendUserIds = null }) {
+    this.cleanupFriendlyBattles();
+    const fb = this.friendlyBattles.get(inviteId);
+    if (!fb) {
+      throw new Error('Batalha amistosa não encontrada ou expirada.');
+    }
+    if (fb.status === 'declined' || fb.status === 'cancelled') {
+      throw new Error('Esta batalha amistosa foi cancelada.');
+    }
+
+    const friendSet =
+      friendUserIds instanceof Set
+        ? friendUserIds
+        : friendUserIds
+        ? new Set(friendUserIds)
+        : new Set();
+    const isParticipant = fb.playerA.userId === userId || fb.playerB.userId === userId;
+    const isFriendOfParticipant =
+      friendSet.has(fb.playerA.userId) || friendSet.has(fb.playerB.userId);
+
+    if (!isParticipant && !isFriendOfParticipant) {
+      throw new Error('Você só pode assistir batalhas amistosas de amigos adicionados.');
+    }
+
+    const suffix = crypto.randomBytes(4).toString('hex');
+    const spectatorNick = `glsS${suffix}`;
+    const payload = {
+      kind: 'friendly',
+      inviteId: fb.id,
+      userId: userId || `spec-${suffix}`,
+      nick: spectatorNick,
+      role: 'spectator',
+      format: fb.format,
+      matchKey: `friendly:${fb.id}:g${fb.gameNumber || 1}`,
+      battleRoomId: fb.battleRoomId,
+      statusEndpoint: `/api/friendly-battles/${fb.id}/status`,
+      exp: Date.now() + 1000 * 60 * 60,
+    };
+
+    const token = this.signTokenPayload(payload);
+    const summary = this.serializeFriendlyBattleSummary(fb);
+    return { token, role: 'spectator', ...summary };
   }
 
   registerFriendlyBattleRoom(inviteId, battleRoomId, userId = '') {
@@ -1210,17 +1275,26 @@ export class ShowdownBridge {
     if (userId && fb.playerA.userId !== userId && fb.playerB.userId !== userId) {
       return false;
     }
-    fb.battleRoomId = battleRoomId;
-    if (fb.status !== 'completed') {
-      fb.status = 'active';
+    if (this.finalizedRooms.has(battleRoomId)) {
+      if (!fb.battleRoomId) fb.battleRoomId = battleRoomId;
+      return true;
     }
+
+    if (fb.battleRoomId && fb.battleRoomId !== battleRoomId) {
+      fb.gameNumber = (fb.gameNumber || 1) + 1;
+      fb.winnerId = null;
+      fb.winnerName = null;
+    }
+
+    fb.battleRoomId = battleRoomId;
+    fb.status = 'active';
     fb.updatedAt = new Date().toISOString();
     fb.updatedAtMs = Date.now();
     return true;
   }
 
   finalizeFriendlyBattle(fb, roomId, winnerNick) {
-    if (!fb || fb.status === 'completed') return;
+    if (!fb || this.finalizedRooms.has(roomId)) return;
     this.finalizedRooms.add(roomId);
 
     const sanitizedWinner = this.sanitizeNick(winnerNick).toLowerCase();
@@ -1230,11 +1304,11 @@ export class ShowdownBridge {
     if (sanitizedWinner === nickA) {
       fb.winnerId = fb.playerA.userId;
       fb.winnerName = fb.playerA.displayName;
-      fb.scoreA = 1;
+      fb.scoreA = (fb.scoreA || 0) + 1;
     } else if (sanitizedWinner === nickB) {
       fb.winnerId = fb.playerB.userId;
       fb.winnerName = fb.playerB.displayName;
-      fb.scoreB = 1;
+      fb.scoreB = (fb.scoreB || 0) + 1;
     } else {
       fb.winnerName = winnerNick || 'Vencedor';
     }
@@ -1256,6 +1330,35 @@ export class ShowdownBridge {
       if (fb.status === 'completed' && Date.now() - (fb.updatedAtMs || 0) > 2 * 60 * 1000) {
         continue;
       }
+      results.push(this.serializeFriendlyBattleSummary(fb));
+    }
+    return results.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  }
+
+  listSpectatableFriendlyBattles(viewerUserId, friendUserIds) {
+    this.cleanupFriendlyBattles();
+    if (!viewerUserId) return [];
+    const friendSet =
+      friendUserIds instanceof Set
+        ? friendUserIds
+        : friendUserIds
+        ? new Set(friendUserIds)
+        : new Set();
+    if (friendSet.size === 0) return [];
+
+    const results = [];
+    for (const fb of this.friendlyBattles.values()) {
+      if (fb.playerA.userId === viewerUserId || fb.playerB.userId === viewerUserId) continue;
+      const involvesFriend =
+        friendSet.has(fb.playerA.userId) || friendSet.has(fb.playerB.userId);
+      if (!involvesFriend) continue;
+
+      const playerAReady = this.isPlayerCurrentlyReady(fb.playerA);
+      const playerBReady = this.isPlayerCurrentlyReady(fb.playerB);
+      const isLiveActive = fb.status === 'active' && Boolean(fb.battleRoomId);
+      const isLiveReady = fb.status === 'ready' && (playerAReady || playerBReady);
+      if (!isLiveActive && !isLiveReady) continue;
+
       results.push(this.serializeFriendlyBattleSummary(fb));
     }
     return results.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));

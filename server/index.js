@@ -2794,6 +2794,32 @@ async function lookupRegisteredUser({ userId = '', username = '' }) {
   return null;
 }
 
+async function getAcceptedFriendIdsForUser(userId) {
+  if (!userId) return new Set();
+  if (pool) {
+    const { rows } = await pool.query(
+      `SELECT requester_id, addressee_id
+       FROM gls_friendships
+       WHERE status = 'accepted' AND (requester_id = $1 OR addressee_id = $1)`,
+      [userId]
+    );
+    const ids = new Set();
+    for (const r of rows) {
+      ids.add(r.requester_id === userId ? r.addressee_id : r.requester_id);
+    }
+    return ids;
+  }
+
+  const db = loadLocalDatabase();
+  const ids = new Set();
+  for (const f of db.friendships || []) {
+    if (f.status !== 'accepted') continue;
+    if (f.requesterId === userId) ids.add(f.addresseeId);
+    else if (f.addresseeId === userId) ids.add(f.requesterId);
+  }
+  return ids;
+}
+
 function buildShowdownBattleUrl(token, battleRoomId = null) {
   const clientBaseUrl = (process.env.SHOWDOWN_CLIENT_URL || '/showdown-client').replace(/\/$/, '');
   const roomParam = battleRoomId ? `&room=${encodeURIComponent(battleRoomId)}` : '';
@@ -2809,7 +2835,9 @@ app.get('/api/friendly-battles', async (req, res) => {
     presenceTracker.markOnline(callerId);
     res.setHeader('Cache-Control', 'no-store');
     const invites = showdownBridge.listFriendlyBattlesForUser(callerId);
-    return res.json({ ok: true, invites });
+    const friendIds = await getAcceptedFriendIdsForUser(callerId);
+    const spectatableBattles = showdownBridge.listSpectatableFriendlyBattles(callerId, friendIds);
+    return res.json({ ok: true, invites, spectatableBattles });
   } catch (err) {
     console.error('Erro em GET /api/friendly-battles:', err);
     return res.status(500).json({ ok: false, error: 'Erro ao listar batalhas amistosas.' });
@@ -2971,15 +2999,43 @@ app.post('/api/friendly-battles/:inviteId/leave', async (req, res) => {
   }
 });
 
+app.post('/api/friendly-battles/:inviteId/spectate', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Faça login para assistir batalhas de amigos.' });
+    }
+    presenceTracker.markOnline(callerId);
+
+    const { inviteId } = req.params;
+    const friendIds = await getAcceptedFriendIdsForUser(callerId);
+    const session = showdownBridge.prepareFriendlySpectatorSession({
+      inviteId,
+      userId: callerId,
+      friendUserIds: friendIds,
+    });
+
+    const battleUrl = buildShowdownBattleUrl(session.token, session.battleRoomId);
+    return res.json({ ok: true, battleUrl, invite: session, role: 'spectator' });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Não foi possível abrir o modo espectador.';
+    const status = /amigos/i.test(message) ? 403 : 400;
+    return res.status(status).json({ ok: false, error: message });
+  }
+});
+
 app.get('/api/friendly-battles/:inviteId/status', async (req, res) => {
   try {
     const { inviteId } = req.params;
     let viewerId = await accountUser(req);
+    let allowSpectator = false;
 
-    if (!viewerId && typeof req.query?.token === 'string') {
+    if (typeof req.query?.token === 'string') {
       const payload = showdownBridge.verifySignedToken(req.query.token);
       if (payload && payload.kind === 'friendly' && payload.inviteId === inviteId && payload.userId) {
-        viewerId = payload.userId;
+        if (!viewerId) viewerId = payload.userId;
+        if (payload.role === 'spectator') allowSpectator = true;
       }
     }
 
@@ -2987,8 +3043,14 @@ app.get('/api/friendly-battles/:inviteId/status', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Acesso não autorizado a esta batalha.' });
     }
 
+    const friendIds = await getAcceptedFriendIdsForUser(viewerId);
     res.setHeader('Cache-Control', 'no-store');
-    const status = showdownBridge.getFriendlyBattleStatus({ inviteId, userId: viewerId });
+    const status = showdownBridge.getFriendlyBattleStatus({
+      inviteId,
+      userId: viewerId,
+      allowSpectator,
+      friendUserIds: friendIds,
+    });
     if (!status) {
       return res.status(404).json({ ok: false, error: 'Batalha amistosa não encontrada.' });
     }
@@ -2996,7 +3058,7 @@ app.get('/api/friendly-battles/:inviteId/status', async (req, res) => {
     return res.json({
       ok: true,
       ...status,
-      gameNumber: 1,
+      gameNumber: status.gameNumber || 1,
       lastGameWinnerId: status.winnerId,
       showdownBattleRoomId: status.battleRoomId,
     });

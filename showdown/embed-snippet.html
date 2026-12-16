@@ -623,6 +623,55 @@
       }
     }
 
+    document.addEventListener(
+      'click',
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+
+        const rematchBtn = target.closest('button[name="closeAndRematch"]');
+        if (rematchBtn) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          event.stopPropagation();
+
+          if (isSpectator || !window.app) return;
+          const roomEl = rematchBtn.closest('.ps-room');
+          const roomId = (roomEl && roomEl.id) || activeBattleRoomId;
+          if (!roomId) return;
+
+          if (session.kind === 'friendly') {
+            if (session.pokePasteText) {
+              teamSent = false;
+              ensureTeamUploaded();
+            }
+            window.app.send('/rematch', roomId);
+            rematchBtn.disabled = true;
+            rematchBtn.innerHTML =
+              '<strong>Revanche solicitada!</strong><br /><small>(aguardando oponente)</small>';
+          } else {
+            window.parent.postMessage(
+              {
+                type: 'GLS_TOURNAMENT_REMATCH',
+                payload: { roomId },
+              },
+              '*'
+            );
+          }
+          return;
+        }
+
+        const mainMenuBtn = target.closest('button[name="closeAndMainMenu"]');
+        if (mainMenuBtn) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          event.stopPropagation();
+          window.parent.postMessage({ type: 'GLS_CLOSE_ARENA' }, '*');
+        }
+      },
+      true
+    );
+
     window.addEventListener('message', (event) => {
       if (!event.data || typeof event.data !== 'object') return;
       if (event.data.type === 'GLS_BOTH_PLAYERS_READY') {
@@ -742,10 +791,24 @@
             if (line.startsWith('>')) {
               const roomId = line.slice(1).trim();
               if (roomId.startsWith('battle-')) {
+                const previousRoomId = activeBattleRoomId;
                 activeBattleRoomId = roomId;
                 battleStarted = true;
                 hideStatusBanner();
                 scheduleLayoutUpdate();
+                if (previousRoomId && previousRoomId !== roomId) {
+                  setTimeout(() => {
+                    try {
+                      if (window.app?.rooms?.[previousRoomId] && typeof window.app.removeRoom === 'function') {
+                        window.app.removeRoom(previousRoomId);
+                      }
+                      if (typeof window.app?.focusRoom === 'function') {
+                        window.app.focusRoom(roomId);
+                      }
+                      scheduleLayoutUpdate();
+                    } catch (_) {}
+                  }, 80);
+                }
                 if (!startedNotifiedRooms.has(roomId)) {
                   startedNotifiedRooms.add(roomId);
                   window.parent.postMessage(
@@ -890,9 +953,6 @@
 
       if (isSpectator) {
         const spectatePollTimer = setInterval(async () => {
-          if (currentSpectateRoomId && joinedSpectatorRooms.has(currentSpectateRoomId)) {
-            return;
-          }
           try {
             const statusUrl = session.statusEndpoint
               ? `${apiBase}${session.statusEndpoint}?token=${encodeURIComponent(token)}`
@@ -900,12 +960,12 @@
             const res = await fetch(statusUrl);
             if (!res.ok) return;
             const data = await res.json();
-            if (data && data.battleRoomId) {
+            if (data && data.battleRoomId && !joinedSpectatorRooms.has(data.battleRoomId)) {
               currentSpectateRoomId = data.battleRoomId;
               tryJoinSpectatorRoom(currentSpectateRoomId);
             }
           } catch (_) {}
-        }, 1500);
+        }, 1800);
 
         window.addEventListener('beforeunload', () => clearInterval(spectatePollTimer));
       } else {

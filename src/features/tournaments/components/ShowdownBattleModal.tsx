@@ -102,13 +102,18 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
   const hasEnteredBattleRef = useRef(false);
   const winSeenInFrameRef = useRef(false);
   const frameAnimationDoneRef = useRef(false);
+  const currentRoomIdRef = useRef<string | null>(null);
   const pendingEndApplyRef = useRef<(() => Promise<void> | void) | null>(null);
   const endGraceTimerRef = useRef<number | null>(null);
   const initialScoresRef = useRef({ scoreA: initialScoreA, scoreB: initialScoreB });
   const onSyncRequiredRef = useRef(onSyncRequired);
+  const onNextGameReadyRef = useRef(onNextGameReady);
+  const onCloseRef = useRef(onClose);
 
   initialScoresRef.current = { scoreA: initialScoreA, scoreB: initialScoreB };
   onSyncRequiredRef.current = onSyncRequired;
+  onNextGameReadyRef.current = onNextGameReady;
+  onCloseRef.current = onClose;
 
   useEscapeKey(isOpen, onClose);
 
@@ -132,6 +137,7 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
     hasEnteredBattleRef.current = false;
     winSeenInFrameRef.current = false;
     frameAnimationDoneRef.current = false;
+    currentRoomIdRef.current = null;
     pendingEndApplyRef.current = null;
 
     return () => {
@@ -219,8 +225,31 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
           );
         }
 
+        const resetForFriendlyRematchRoom = (nextRoomId: string) => {
+          if (
+            isFriendly &&
+            currentRoomIdRef.current &&
+            nextRoomId !== currentRoomIdRef.current
+          ) {
+            if (endGraceTimerRef.current !== null) {
+              window.clearTimeout(endGraceTimerRef.current);
+              endGraceTimerRef.current = null;
+            }
+            pendingEndApplyRef.current = null;
+            completedNotifiedRef.current = false;
+            winSeenInFrameRef.current = false;
+            frameAnimationDoneRef.current = false;
+            setSeriesFinished(false);
+            setGameEndedBanner(null);
+          }
+          currentRoomIdRef.current = nextRoomId;
+        };
+
         if (data.battleRoomId) {
           hasEnteredBattleRef.current = true;
+          if (!isFriendly || data.status === 'active' || !currentRoomIdRef.current) {
+            resetForFriendlyRematchRoom(data.battleRoomId);
+          }
           setLiveBattleRoomId(data.battleRoomId);
           if (mode === 'spectator' && iframeRef.current?.contentWindow) {
             iframeRef.current.contentWindow.postMessage(
@@ -259,9 +288,13 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
             scheduleEndBannerAndSync(async () => {
               setSeriesFinished(true);
               setGameEndedBanner(
-                data.winnerName
-                  ? `Batalha amistosa encerrada! Vitória de ${data.winnerName}!`
-                  : 'Batalha amistosa encerrada!'
+                mode === 'spectator'
+                  ? data.winnerName
+                    ? `Batalha amistosa encerrada! Vitória de ${data.winnerName}!`
+                    : 'Batalha amistosa encerrada!'
+                  : data.winnerName
+                    ? `Batalha amistosa encerrada! Vitória de ${data.winnerName}! Clique em "Rematch" na arena para revanche.`
+                    : 'Batalha amistosa encerrada! Clique em "Rematch" na arena para revanche.'
               );
               await onSyncRequiredRef.current();
             });
@@ -302,6 +335,19 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
         hasEnteredBattleRef.current = true;
         const roomId = event.data?.payload?.roomId;
         if (typeof roomId === 'string' && roomId.startsWith('battle-')) {
+          if (isFriendly && currentRoomIdRef.current && roomId !== currentRoomIdRef.current) {
+            if (endGraceTimerRef.current !== null) {
+              window.clearTimeout(endGraceTimerRef.current);
+              endGraceTimerRef.current = null;
+            }
+            pendingEndApplyRef.current = null;
+            completedNotifiedRef.current = false;
+            winSeenInFrameRef.current = false;
+            frameAnimationDoneRef.current = false;
+            setSeriesFinished(false);
+            setGameEndedBanner(null);
+          }
+          currentRoomIdRef.current = roomId;
           setLiveBattleRoomId(roomId);
         }
       } else if (event.data?.type === 'SHOWDOWN_BATTLE_WIN_SEEN') {
@@ -326,6 +372,12 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
         } else {
           void checkMatchStatus();
         }
+      } else if (event.data?.type === 'GLS_TOURNAMENT_REMATCH') {
+        if (!isFriendly && mode === 'player' && onNextGameReadyRef.current) {
+          void onNextGameReadyRef.current();
+        }
+      } else if (event.data?.type === 'GLS_CLOSE_ARENA') {
+        onCloseRef.current();
       }
     };
 

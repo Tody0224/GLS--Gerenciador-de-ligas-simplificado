@@ -30,6 +30,7 @@ export interface FriendlyBattleInvite {
   winnerName: string | null;
   scoreA: number;
   scoreB: number;
+  gameNumber?: number;
   isCompleted: boolean;
   createdAt: string;
   updatedAt: string;
@@ -41,6 +42,9 @@ export interface ActiveFriendlyArena {
   playerAName: string;
   playerBName: string;
   formatLabel: string;
+  mode: 'player' | 'spectator';
+  initialScoreA?: number;
+  initialScoreB?: number;
 }
 
 interface ActionResult {
@@ -50,6 +54,7 @@ interface ActionResult {
 
 interface FriendlyBattlesState {
   invites: FriendlyBattleInvite[];
+  spectatableBattles: FriendlyBattleInvite[];
   isSyncing: boolean;
   activeArena: ActiveFriendlyArena | null;
   inviteModal: {
@@ -79,6 +84,7 @@ interface FriendlyBattlesState {
     inviteId: string;
     teamSnapshot?: CompetitiveTeam | null;
   }) => Promise<ActionResult>;
+  spectateFriendlyBattle: (inviteId: string) => Promise<ActionResult>;
   declineFriendlyInvite: (inviteId: string) => Promise<ActionResult>;
 }
 
@@ -104,6 +110,7 @@ export function formatFriendlyBattleLabel(
 
 export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) => ({
   invites: [],
+  spectatableBattles: [],
   isSyncing: false,
   activeArena: null,
   inviteModal: {
@@ -140,6 +147,7 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
   resetForLogout: () => {
     set({
       invites: [],
+      spectatableBattles: [],
       isSyncing: false,
       activeArena: null,
       inviteModal: { isOpen: false, prefilledUsername: '', prefilledUserId: '' },
@@ -149,7 +157,7 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
   syncFriendlyBattles: async () => {
     const { token, headers } = getAuthHeaders();
     if (!token) {
-      set({ invites: [] });
+      set({ invites: [], spectatableBattles: [] });
       return;
     }
 
@@ -159,9 +167,18 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
         headers: { Authorization: headers.Authorization },
       });
       if (!res.ok) return;
-      const data = (await res.json()) as { ok?: boolean; invites?: FriendlyBattleInvite[] };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        invites?: FriendlyBattleInvite[];
+        spectatableBattles?: FriendlyBattleInvite[];
+      };
       if (data.ok && Array.isArray(data.invites)) {
-        set({ invites: data.invites });
+        set({
+          invites: data.invites,
+          spectatableBattles: Array.isArray(data.spectatableBattles)
+            ? data.spectatableBattles
+            : [],
+        });
       }
     } catch {
       // Ignora falhas momentâneas de rede durante sincronização periódica
@@ -226,6 +243,9 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
             regulationName: data.invite.regulationName,
             customRules: data.invite.customRules,
           }),
+          mode: 'player',
+          initialScoreA: data.invite.scoreA ?? 0,
+          initialScoreB: data.invite.scoreB ?? 0,
         },
       });
       void get().syncFriendlyBattles();
@@ -274,6 +294,9 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
             regulationName: data.invite.regulationName,
             customRules: data.invite.customRules,
           }),
+          mode: 'player',
+          initialScoreA: data.invite.scoreA ?? 0,
+          initialScoreB: data.invite.scoreB ?? 0,
         },
       });
       void get().syncFriendlyBattles();
@@ -322,12 +345,64 @@ export const useFriendlyBattlesStore = create<FriendlyBattlesState>((set, get) =
             regulationName: data.invite.regulationName,
             customRules: data.invite.customRules,
           }),
+          mode: 'player',
+          initialScoreA: data.invite.scoreA ?? 0,
+          initialScoreB: data.invite.scoreB ?? 0,
         },
       });
       void get().syncFriendlyBattles();
       return { ok: true };
     } catch {
       return { ok: false, error: 'Erro de conexão ao abrir a arena amistosa.' };
+    }
+  },
+
+  spectateFriendlyBattle: async (inviteId) => {
+    const { token, headers } = getAuthHeaders();
+    if (!token) {
+      return {
+        ok: false,
+        error: 'Sua sessão expirou. Faça login novamente para assistir à batalha.',
+      };
+    }
+
+    try {
+      const res = await fetch(`/api/friendly-battles/${encodeURIComponent(inviteId)}/spectate`, {
+        method: 'POST',
+        headers,
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        battleUrl?: string;
+        invite?: FriendlyBattleInvite;
+      };
+
+      if (!res.ok || !data.ok || !data.battleUrl || !data.invite) {
+        return {
+          ok: false,
+          error: data.error || 'Não foi possível entrar como espectador.',
+        };
+      }
+
+      set({
+        activeArena: {
+          inviteId: data.invite.id,
+          battleUrl: data.battleUrl,
+          playerAName: data.invite.challengerUsername,
+          playerBName: data.invite.targetUsername,
+          formatLabel: formatFriendlyBattleLabel(data.invite.battleFormat, {
+            regulationName: data.invite.regulationName,
+            customRules: data.invite.customRules,
+          }),
+          mode: 'spectator',
+          initialScoreA: data.invite.scoreA ?? 0,
+          initialScoreB: data.invite.scoreB ?? 0,
+        },
+      });
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Erro de conexão ao abrir o modo espectador.' };
     }
   },
 

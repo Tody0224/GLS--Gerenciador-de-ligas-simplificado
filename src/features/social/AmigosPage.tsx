@@ -21,6 +21,7 @@ import {
   Swords,
   Play,
   Loader2,
+  Eye,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
@@ -100,9 +101,11 @@ export const AmigosPage: React.FC = () => {
   const teams = useTeamsStore((s) => s.teams);
   const {
     invites: friendlyInvites,
+    spectatableBattles,
     openInviteModal: openFriendlyInviteModal,
     acceptFriendlyInvite,
     joinFriendlyBattle,
+    spectateFriendlyBattle,
     declineFriendlyInvite,
   } = useFriendlyBattlesStore();
 
@@ -383,6 +386,29 @@ export const AmigosPage: React.FC = () => {
     }
   };
 
+  const spectatableByFriendId = useMemo(() => {
+    const map = new Map<string, (typeof spectatableBattles)[number]>();
+    for (const battle of spectatableBattles) {
+      if (!map.has(battle.challengerId)) map.set(battle.challengerId, battle);
+      if (!map.has(battle.targetId)) map.set(battle.targetId, battle);
+    }
+    return map;
+  }, [spectatableBattles]);
+
+  const activeFriendLiveBattle = activeFriend
+    ? spectatableByFriendId.get(activeFriend.friendUserId) ?? null
+    : null;
+
+  const handleSpectateFriendlyFromList = async (inviteId: string) => {
+    setBusyFriendlyId(inviteId);
+    setFriendlyFeedback(null);
+    const res = await spectateFriendlyBattle(inviteId);
+    setBusyFriendlyId(null);
+    if (!res.ok) {
+      setFriendlyFeedback(res.error || 'Não foi possível assistir à batalha.');
+    }
+  };
+
   const handleDeclineFriendlyFromList = async (inviteId: string) => {
     setBusyFriendlyId(inviteId);
     setFriendlyFeedback(null);
@@ -515,6 +541,55 @@ export const AmigosPage: React.FC = () => {
                       {isIncomingPending ? 'Recusar' : 'Cancelar'}
                     </button>
                   </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Faixa de Batalhas Amistosas de Amigos ao Vivo para Assistir */}
+      {spectatableBattles.length > 0 && (
+        <div className="shrink-0 rounded-2xl bg-emerald-950/30 border border-emerald-500/40 px-4 py-3 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
+            <Eye className="w-4 h-4 text-emerald-400" />
+            <span>Amigos em Batalha ao Vivo ({spectatableBattles.length})</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {spectatableBattles.map((battle) => {
+              const isBusy = busyFriendlyId === battle.id;
+              return (
+                <div
+                  key={battle.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs flex-1 min-w-[260px]"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-white truncate">
+                      {battle.challengerUsername} vs {battle.targetUsername}
+                    </div>
+                    <div className="text-[11px] text-slate-400 truncate">
+                      {formatFriendlyBattleLabel(battle.battleFormat, {
+                        regulationName: battle.regulationName,
+                        customRules: battle.customRules,
+                      })}
+                      {(battle.scoreA > 0 || battle.scoreB > 0) && (
+                        <> • Placar {battle.scoreA}×{battle.scoreB}</>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleSpectateFriendlyFromList(battle.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white shrink-0"
+                  >
+                    {isBusy ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                    <span>Assistir</span>
+                  </button>
                 </div>
               );
             })}
@@ -728,9 +803,17 @@ export const AmigosPage: React.FC = () => {
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-sm text-white truncate">
-                              {friend.friendUsername}
-                            </span>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-semibold text-sm text-white truncate">
+                                {friend.friendUsername}
+                              </span>
+                              {spectatableByFriendId.has(friend.friendUserId) && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 shrink-0">
+                                  <Eye className="w-2.5 h-2.5" />
+                                  Ao vivo
+                                </span>
+                              )}
+                            </div>
                             {friend.lastMessage && (
                               <span className="text-[10px] text-slate-500 shrink-0">
                                 {formatMessageTime(friend.lastMessage.createdAt)}
@@ -917,6 +1000,19 @@ export const AmigosPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {activeFriendLiveBattle && (
+                    <button
+                      type="button"
+                      disabled={busyFriendlyId === activeFriendLiveBattle.id}
+                      onClick={() => void handleSpectateFriendlyFromList(activeFriendLiveBattle.id)}
+                      title={`Assistir batalha amistosa de ${activeFriend.friendUsername}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white transition-colors shadow"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Assistir</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     disabled={!activeFriendOnline}

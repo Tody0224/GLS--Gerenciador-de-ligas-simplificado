@@ -32,17 +32,19 @@ it('renders UnifiedPokemonFilterBar with search input, tags button and handles a
   expect(markupWithTags).toContain('Limpar');
 });
 
-it('renders UnifiedPokemonFilterBar empty state with custom placeholder and tag trigger', () => {
+it('renders UnifiedPokemonFilterBar empty state with custom placeholder, tag trigger and rightSlot', () => {
   const markupEmpty = renderToStaticMarkup(
     <UnifiedPokemonFilterBar
       value={EMPTY_UNIFIED_FILTER_STATE}
       onChange={() => {}}
       liveText=""
       onLiveTextChange={() => {}}
+      rightSlot={<select aria-label="Ordenar"><option>Pokédex (#)</option></select>}
       placeholder="Pesquisa unificada..."
     />
   );
 
   expect(markupEmpty).toContain('placeholder="Pesquisa unificada..."');
   expect(markupEmpty).toContain('Tags');
+  expect(markupEmpty).toContain('Pokédex (#)');
 });

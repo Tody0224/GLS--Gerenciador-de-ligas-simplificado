@@ -370,7 +370,7 @@ export const PokedexPage: React.FC = () => {
       </div>
 
       {/* Barra de pesquisa única com tags */}
-      <div className="shrink-0 rounded-2xl bg-slate-900 border border-slate-800 p-3.5 space-y-3">
+      <div className="shrink-0 rounded-2xl bg-slate-900 border border-slate-800 p-3.5">
         <UnifiedPokemonFilterBar
           value={unifiedFilter}
           onChange={setUnifiedFilter}
@@ -385,14 +385,16 @@ export const PokedexPage: React.FC = () => {
           inputRef={searchRef}
           onClearAll={clearAllFilters}
           hasExternalFilters={sortBy !== 'default'}
+          rightSlot={
+            <PokemonStatSortSelect
+              value={sortBy}
+              onChange={setSortBy}
+              defaultLabel="Pokédex (#)"
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white focus:outline-none focus:border-indigo-500"
+            />
+          }
           placeholder="Buscar tudo aqui: nome, nº, tipo (fogo), golpe (trick room), habilidade..."
         />
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
-          <div className="w-full sm:w-64">
-            <PokemonStatSortSelect value={sortBy} onChange={setSortBy} defaultLabel="Pokédex (#)" />
-          </div>
-        </div>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">

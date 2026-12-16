@@ -117,4 +117,184 @@ describe('ShowdownBridge friendly battle rules and regulations', () => {
     });
     expect(accepted.status).toBe('ready');
   });
+
+  it('lists spectatable friendly battles only for accepted friends and allows friend spectator sessions', () => {
+    const bridge = new ShowdownBridge({
+      updateTournamentAtomically: async () => ({ ok: true }),
+    });
+
+    const invite = bridge.createFriendlyBattle({
+      challenger: { id: 'u1', username: 'Ash' },
+      target: { id: 'u2', username: 'Gary' },
+      teamSnapshot: makeValidDoublesTeam(),
+    });
+    bridge.acceptFriendlyBattle({
+      inviteId: invite.id,
+      userId: 'u2',
+      teamSnapshot: makeValidDoublesTeam(),
+    });
+    bridge.registerFriendlyBattleRoom(invite.id, 'battle-gen9doublescustomgame-1');
+
+    // Amigo de u1 vê a batalha ao vivo
+    const forFriend = bridge.listSpectatableFriendlyBattles('u3', new Set(['u1']));
+    expect(forFriend).toHaveLength(1);
+    expect(forFriend[0].id).toBe(invite.id);
+
+    // Participante não vê em spectatableBattles (ele vê em invites)
+    expect(bridge.listSpectatableFriendlyBattles('u1', new Set(['u2']))).toHaveLength(0);
+
+    // Desconhecido sem amizade não vê e não pode gerar sessão de espectador
+    expect(bridge.listSpectatableFriendlyBattles('u4', new Set(['u99']))).toHaveLength(0);
+    expect(() =>
+      bridge.prepareFriendlySpectatorSession({
+        inviteId: invite.id,
+        userId: 'u4',
+        friendUserIds: new Set(['u99']),
+      })
+    ).toThrow(/amigos/i);
+
+    const specSession = bridge.prepareFriendlySpectatorSession({
+      inviteId: invite.id,
+      userId: 'u3',
+      friendUserIds: new Set(['u1']),
+    });
+    expect(specSession.role).toBe('spectator');
+    expect(specSession.battleRoomId).toBe('battle-gen9doublescustomgame-1');
+
+    expect(
+      bridge.getFriendlyBattleStatus({ inviteId: invite.id, userId: 'u4' })
+    ).toBeNull();
+    expect(
+      bridge.getFriendlyBattleStatus({
+        inviteId: invite.id,
+        userId: 'u3',
+        friendUserIds: new Set(['u1']),
+      })?.battleRoomId
+    ).toBe('battle-gen9doublescustomgame-1');
+  });
+
+  it('supports friendly battle rematches and accumulates score across rooms', async () => {
+    const bridge = new ShowdownBridge({
+      updateTournamentAtomically: async () => ({ ok: true }),
+    });
+    const { createShowdownLocalServer } = await import('./showdownLocalServer.js');
+    const server = createShowdownLocalServer({
+      getFallbackTeamForNick: (nick) => bridge.getFallbackTeamForNick(nick),
+      onBattleCreated: (evt) => bridge.handleLocalBattleCreated(evt),
+      onBattleWin: (evt) => bridge.handleLocalBattleWin(evt),
+    });
+
+    const invite = bridge.createFriendlyBattle({
+      challenger: { id: 'u1', username: 'Ash' },
+      target: { id: 'u2', username: 'Gary' },
+      teamSnapshot: makeValidDoublesTeam(),
+    });
+    const p1Session = bridge.buildFriendlyBattleSession(
+      bridge.friendlyBattles.get(invite.id),
+      'u1'
+    );
+    const p2Session = bridge.acceptFriendlyBattle({
+      inviteId: invite.id,
+      userId: 'u2',
+      teamSnapshot: makeValidDoublesTeam(),
+    });
+
+    const fb = bridge.friendlyBattles.get(invite.id);
+    const nickA = fb.playerA.nick;
+    const nickB = fb.playerB.nick;
+
+    // Simula Game 1 finalizado
+    bridge.registerFriendlyBattleRoom(invite.id, 'battle-gen9doublescustomgame-10');
+    await bridge.handleLocalBattleWin({
+      roomId: 'battle-gen9doublescustomgame-10',
+      winnerName: nickA,
+      p1Id: nickA.toLowerCase(),
+      p2Id: nickB.toLowerCase(),
+      logs: [],
+    });
+
+    let summary = bridge.getFriendlyBattleStatus({ inviteId: invite.id, userId: 'u1' });
+    expect(summary.status).toBe('completed');
+    expect(summary.scoreA).toBe(1);
+    expect(summary.scoreB).toBe(0);
+
+    // Simula Revanche (Game 2)
+    const sentMessagesA = [];
+    const sentMessagesB = [];
+    const mockWsA = { readyState: 1, OPEN: 1, send: (m) => sentMessagesA.push(m) };
+    const mockWsB = { readyState: 1, OPEN: 1, send: (m) => sentMessagesB.push(m) };
+    const clientA = {
+      ws: mockWsA,
+      isSockJs: false,
+      nick: nickA,
+      userid: nickA.toLowerCase(),
+      named: true,
+      packedTeam: fb.playerA.packedTeam,
+      rooms: new Set(['battle-gen9doublescustomgame-10']),
+    };
+    const clientB = {
+      ws: mockWsB,
+      isSockJs: false,
+      nick: nickB,
+      userid: nickB.toLowerCase(),
+      named: true,
+      packedTeam: fb.playerB.packedTeam,
+      rooms: new Set(['battle-gen9doublescustomgame-10']),
+    };
+    server.clients.add(clientA);
+    server.clients.add(clientB);
+    server.addClientUserIndex(clientA);
+    server.addClientUserIndex(clientB);
+    server.rooms.set('battle-gen9doublescustomgame-10', {
+      roomId: 'battle-gen9doublescustomgame-10',
+      formatId: invite.format,
+      p1Id: clientA.userid,
+      p2Id: clientB.userid,
+      p1Name: nickA,
+      p2Name: nickB,
+      clients: new Set([clientA, clientB]),
+      rawUpdateChunks: [],
+      publicLogs: [],
+      lastRequest: { p1: null, p2: null },
+      rqid: { p1: 0, p2: 0 },
+      rematchRequestedBy: new Set(),
+      ended: true,
+      winner: nickA,
+      createdAt: Date.now(),
+      endedAt: Date.now(),
+    });
+
+    // Testar /cmd fullformat usado pelo cliente clássico
+    server.handleGlobalCommand(clientA, '/cmd fullformat battle-gen9doublescustomgame-10');
+    expect(sentMessagesA.some((m) => m.includes('|queryresponse|fullformat|'))).toBe(true);
+
+    // Ambos clicam em Rematch -> envia /rematch para a sala encerrada
+    server.handleRoomCommand(clientA, 'battle-gen9doublescustomgame-10', '/rematch');
+    expect(sentMessagesB.some((m) => m.includes('pediu revanche'))).toBe(true);
+
+    server.handleRoomCommand(clientB, 'battle-gen9doublescustomgame-10', '/rematch');
+    // Aguarda startBattle async registrar nova sala
+    await new Promise((r) => setTimeout(r, 50));
+
+    summary = bridge.getFriendlyBattleStatus({ inviteId: invite.id, userId: 'u1' });
+    expect(summary.status).toBe('active');
+    expect(summary.gameNumber).toBe(2);
+    expect(summary.battleRoomId).toMatch(/^battle-gen9doublescustomgame-/);
+    expect(summary.battleRoomId).not.toBe('battle-gen9doublescustomgame-10');
+
+    // Finaliza o Game 2 com vitória do B
+    await bridge.handleLocalBattleWin({
+      roomId: summary.battleRoomId,
+      winnerName: nickB,
+      p1Id: clientA.userid,
+      p2Id: clientB.userid,
+      logs: [],
+    });
+
+    summary = bridge.getFriendlyBattleStatus({ inviteId: invite.id, userId: 'u1' });
+    expect(summary.scoreA).toBe(1);
+    expect(summary.scoreB).toBe(1);
+    expect(p1Session.challengerId).toBe('u1');
+    expect(p2Session.targetId).toBe('u2');
+  });
 });

@@ -27,6 +27,7 @@ export interface UnifiedPokemonFilterBarProps {
   inputRef?: React.RefObject<HTMLInputElement | null> | React.MutableRefObject<HTMLInputElement | null>;
   onClearAll?: () => void;
   hasExternalFilters?: boolean;
+  rightSlot?: React.ReactNode;
   className?: string;
 }
 
@@ -45,6 +46,7 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
   inputRef: externalInputRef,
   onClearAll,
   hasExternalFilters = false,
+  rightSlot,
   className = '',
 }) => {
   const [inputValue, setInputValue] = useState(liveText);
@@ -250,8 +252,8 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
       aria-label="Filtro unificado por tags"
     >
       {/* Barra de Pesquisa Única */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 flex items-center bg-slate-950/80 border border-slate-700/80 rounded-xl focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30 transition-all shadow-inner">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+        <div className="relative flex-1 min-w-[200px] flex items-center bg-slate-950/80 border border-slate-700/80 rounded-xl focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30 transition-all shadow-inner">
           <div className="pl-3.5 pr-2 text-slate-400 flex items-center pointer-events-none">
             <Search className="w-4 h-4" />
           </div>
@@ -297,7 +299,7 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             setIsOpenTagPicker((prev) => !prev);
             setIsOpenSuggestions(false);
           }}
-          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border transition-all ${
+          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border transition-all shrink-0 ${
             isOpenTagPicker
               ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/20'
               : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border-slate-700 hover:border-slate-600'
@@ -312,6 +314,12 @@ export const UnifiedPokemonFilterBar: React.FC<UnifiedPokemonFilterBarProps> = (
             }`}
           />
         </button>
+
+        {rightSlot && (
+          <div className="w-full sm:w-52 md:w-56 shrink-0">
+            {rightSlot}
+          </div>
+        )}
 
         {/* Botão Limpar geral quando filtros ou texto estão ativos */}
         {hasAnyActive && (

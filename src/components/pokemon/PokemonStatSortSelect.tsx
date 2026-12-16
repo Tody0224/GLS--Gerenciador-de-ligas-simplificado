@@ -16,6 +16,7 @@ interface PokemonStatSortSelectProps {
   onChange: (value: PokemonStatSort) => void;
   defaultLabel?: string;
   includeBst?: boolean;
+  className?: string;
 }
 
 export const PokemonStatSortSelect: React.FC<PokemonStatSortSelectProps> = ({
@@ -23,6 +24,7 @@ export const PokemonStatSortSelect: React.FC<PokemonStatSortSelectProps> = ({
   onChange,
   defaultLabel = 'Ordem original',
   includeBst = false,
+  className = 'w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500',
 }) => (
   <select
     aria-label="Ordenar por atributo base"
@@ -38,7 +40,7 @@ export const PokemonStatSortSelect: React.FC<PokemonStatSortSelectProps> = ({
         if (selected === `${key}-desc`) onChange(`${key}-desc`);
       }
     }}
-    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+    className={className}
   >
     <option value="default">{defaultLabel}</option>
     {STATS.flatMap(({ key, label }) => [

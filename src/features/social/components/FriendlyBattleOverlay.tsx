@@ -12,6 +12,7 @@ import {
   Users,
   ShieldCheck,
   SlidersHorizontal,
+  Eye,
 } from 'lucide-react';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { useTeamsStore } from '../../../store/useTeamsStore';
@@ -40,11 +41,13 @@ export const FriendlyBattleOverlay: React.FC = () => {
   const friendships = useSocialStore((s) => s.friendships);
   const {
     invites,
+    spectatableBattles,
     activeArena,
     syncFriendlyBattles,
     openInviteModal,
     acceptFriendlyInvite,
     joinFriendlyBattle,
+    spectateFriendlyBattle,
     declineFriendlyInvite,
     closeArena,
     resetForLogout,
@@ -156,6 +159,15 @@ export const FriendlyBattleOverlay: React.FC = () => {
     );
   }, [friendships, currentUserId, onlineUserIds, users]);
 
+  const spectatableByFriendId = useMemo(() => {
+    const map = new Map<string, (typeof spectatableBattles)[number]>();
+    for (const battle of spectatableBattles) {
+      if (!map.has(battle.challengerId)) map.set(battle.challengerId, battle);
+      if (!map.has(battle.targetId)) map.set(battle.targetId, battle);
+    }
+    return map;
+  }, [spectatableBattles]);
+
   const filteredFriendsList = useMemo(() => {
     const query = friendFilter.trim().toLowerCase();
     if (!query) return friendsList;
@@ -242,6 +254,20 @@ export const FriendlyBattleOverlay: React.FC = () => {
     }
   };
 
+  const handleSpectateBattle = async (inviteId: string) => {
+    setBusyInviteId(inviteId);
+    const result = await spectateFriendlyBattle(inviteId);
+    setBusyInviteId(null);
+    if (!result.ok) {
+      setErrorByInviteId((prev) => ({
+        ...prev,
+        [inviteId]: result.error || 'Não foi possível assistir à batalha.',
+      }));
+    } else {
+      setIsDockOpen(false);
+    }
+  };
+
   const handleDeclineInvite = async (inviteId: string) => {
     setBusyInviteId(inviteId);
     await declineFriendlyInvite(inviteId);
@@ -252,6 +278,7 @@ export const FriendlyBattleOverlay: React.FC = () => {
 
   const incomingCount = incomingInvites.length;
   const activeCount = ongoingInvites.length;
+  const spectatableCount = spectatableBattles.length;
 
   return (
     <>
@@ -291,6 +318,10 @@ export const FriendlyBattleOverlay: React.FC = () => {
                     ) : activeCount > 0 ? (
                       <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold tabular-nums">
                         {activeCount}
+                      </span>
+                    ) : spectatableCount > 0 ? (
+                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/90 text-white text-[10px] font-extrabold tabular-nums">
+                        {spectatableCount} ao vivo
                       </span>
                     ) : null}
                   </div>
@@ -545,6 +576,60 @@ export const FriendlyBattleOverlay: React.FC = () => {
                   </div>
                 )}
 
+                {/* Batalhas amistosas de amigos ao vivo para assistir */}
+                {spectatableBattles.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-slate-800/80">
+                    <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Amigos ao Vivo ({spectatableBattles.length})</span>
+                    </span>
+                    <div className="space-y-1.5">
+                      {spectatableBattles.map((battle) => {
+                        const isBusy = busyInviteId === battle.id;
+                        return (
+                          <div
+                            key={battle.id}
+                            className="rounded-xl bg-slate-950 border border-emerald-500/30 p-2.5 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">
+                                {battle.challengerUsername} vs {battle.targetUsername}
+                              </p>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                {formatFriendlyBattleLabel(battle.battleFormat, {
+                                  regulationName: battle.regulationName,
+                                  customRules: battle.customRules,
+                                })}
+                                {(battle.scoreA > 0 || battle.scoreB > 0) && (
+                                  <> · Placar {battle.scoreA}×{battle.scoreB}</>
+                                )}
+                              </p>
+                              {errorByInviteId[battle.id] && (
+                                <p className="text-[10px] text-rose-300 mt-0.5">
+                                  {errorByInviteId[battle.id]}
+                                </p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleSpectateBattle(battle.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-[11px] font-bold text-white shrink-0"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Eye className="w-3 h-3" />
+                              )}
+                              <span>Assistir</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Atalho rápido para desafiar amigos */}
                 <div className="space-y-2 pt-2 border-t border-slate-800/80">
                   <div className="flex items-center justify-between">
@@ -593,6 +678,7 @@ export const FriendlyBattleOverlay: React.FC = () => {
                               users,
                               currentUserId
                             );
+                            const liveBattle = spectatableByFriendId.get(friend.userId);
                             return (
                               <div
                                 key={friend.userId}
@@ -620,29 +706,43 @@ export const FriendlyBattleOverlay: React.FC = () => {
                                     {friend.username}
                                   </span>
                                 </div>
-                                <button
-                                  type="button"
-                                  disabled={!friendIsOnline}
-                                  title={
-                                    friendIsOnline
-                                      ? `Desafiar ${friend.username} para batalha amistosa`
-                                      : `${friend.username} está offline — só é possível desafiar treinadores online`
-                                  }
-                                  onClick={() =>
-                                    openInviteModal({
-                                      username: friend.username,
-                                      userId: friend.userId,
-                                    })
-                                  }
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors shrink-0 ${
-                                    friendIsOnline
-                                      ? 'bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white'
-                                      : 'bg-slate-800/50 text-slate-500 cursor-not-allowed opacity-60'
-                                  }`}
-                                >
-                                  <Swords className="w-3 h-3" />
-                                  <span>{friendIsOnline ? 'Batalhar' : 'Offline'}</span>
-                                </button>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {liveBattle && (
+                                    <button
+                                      type="button"
+                                      disabled={busyInviteId === liveBattle.id}
+                                      title={`Assistir batalha de ${friend.username}`}
+                                      onClick={() => void handleSpectateBattle(liveBattle.id)}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-600/90 hover:bg-emerald-500 text-white transition-colors"
+                                    >
+                                      <Eye className="w-3 h-3" />
+                                      <span>Assistir</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={!friendIsOnline}
+                                    title={
+                                      friendIsOnline
+                                        ? `Desafiar ${friend.username} para batalha amistosa`
+                                        : `${friend.username} está offline — só é possível desafiar treinadores online`
+                                    }
+                                    onClick={() =>
+                                      openInviteModal({
+                                        username: friend.username,
+                                        userId: friend.userId,
+                                      })
+                                    }
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                                      friendIsOnline
+                                        ? 'bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white'
+                                        : 'bg-slate-800/50 text-slate-500 cursor-not-allowed opacity-60'
+                                    }`}
+                                  >
+                                    <Swords className="w-3 h-3" />
+                                    <span>{friendIsOnline ? 'Batalhar' : 'Offline'}</span>
+                                  </button>
+                                </div>
                               </div>
                             );
                           })}
@@ -667,13 +767,13 @@ export const FriendlyBattleOverlay: React.FC = () => {
           tournamentId="friendly"
           matchId={activeArena.inviteId}
           battleUrl={activeArena.battleUrl}
-          mode="player"
+          mode={activeArena.mode ?? 'player'}
           currentUserId={currentUserId}
           playerAName={activeArena.playerAName}
           playerBName={activeArena.playerBName}
           seriesFormat="MD1"
-          initialScoreA={0}
-          initialScoreB={0}
+          initialScoreA={activeArena.initialScoreA ?? 0}
+          initialScoreB={activeArena.initialScoreB ?? 0}
           isFriendly={true}
           formatLabel={activeArena.formatLabel}
           statusUrl={`/api/friendly-battles/${encodeURIComponent(activeArena.inviteId)}/status`}

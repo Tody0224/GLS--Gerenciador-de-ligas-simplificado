@@ -1112,19 +1112,17 @@ export const TeamBuilderPage: React.FC = () => {
             inputRef={catalogSearchRef}
             onClearAll={clearAllFilters}
             hasExternalFilters={sortBy !== 'default'}
-            placeholder="Buscar tudo aqui: nome, nº, tipo (fogo), golpe (trick room), habilidade ou vel<=55..."
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
-            <div className="w-full sm:w-72">
+            rightSlot={
               <PokemonStatSortSelect
                 value={sortBy}
                 onChange={setSortBy}
                 defaultLabel="Pokédex (#)"
                 includeBst
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/80 text-xs text-white focus:outline-none focus:border-indigo-500"
               />
-            </div>
-          </div>
+            }
+            placeholder="Buscar tudo aqui: nome, nº, tipo (fogo), golpe (trick room), habilidade ou vel<=55..."
+          />
         </div>
 
         <div className="min-h-[52vh]">
