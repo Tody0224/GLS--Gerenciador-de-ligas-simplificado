@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -80,7 +80,7 @@ import {
   EMPTY_UNIFIED_FILTER_STATE,
   UnifiedPokemonFilterState,
   countActiveUnifiedFilters,
-  matchesPokemonNameTerms,
+  createPokemonNameMatcher,
 } from '../../domain/calculators/unifiedPokemonFilter';
 
 export const TeamBuilderPage: React.FC = () => {
@@ -120,6 +120,7 @@ export const TeamBuilderPage: React.FC = () => {
   const [unifiedFilter, setUnifiedFilter] =
     useState<UnifiedPokemonFilterState>(EMPTY_UNIFIED_FILTER_STATE);
   const [liveSearchText, setLiveSearchText] = useState('');
+  const deferredLiveSearchText = useDeferredValue(liveSearchText);
   const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [visibleLimit, setVisibleLimit] = useState(18);
 
@@ -283,7 +284,7 @@ export const TeamBuilderPage: React.FC = () => {
   );
 
   const moveQueries = useQueries({
-    queries: selectedMoveFilters.map((moveName) => {
+    queries: selectedMoveFilters.map((moveName: string) => {
       const vgKey = activeVersionGroup ?? 'all';
       const regIdKey = currentRegulation?.id ?? 'all';
       const regUpdatedKey = currentRegulation?.updatedAt ?? '';
@@ -413,7 +414,10 @@ export const TeamBuilderPage: React.FC = () => {
   }, [allPokemon, currentRegulation]);
 
   const moveDataSignature = moveQueries
-    .map((q) => `${q.dataUpdatedAt}:${q.data?.size ?? -1}`)
+    .map((q) => {
+      const dataSet = q.data as Set<number> | undefined;
+      return `${q.dataUpdatedAt}:${dataSet?.size ?? -1}`;
+    })
     .join('|');
   const activeMoveSets = useMemo(
     () => moveQueries.map((q) => q.data).filter((set): set is Set<number> => set instanceof Set),
@@ -422,16 +426,18 @@ export const TeamBuilderPage: React.FC = () => {
   );
 
   const baseFilteredPokemon = useMemo(() => {
+    const matchesName = createPokemonNameMatcher(unifiedFilter.nameTerms, deferredLiveSearchText);
+
     return allowedInRegulation.filter((p) => {
       if (primaryTypeIds && !primaryTypeIds.has(p.id)) return false;
       if (secondaryTypeIds && !secondaryTypeIds.has(p.id)) return false;
       if (abilityIds && !abilityIds.has(p.id)) return false;
 
-      for (const moveSet of activeMoveSets) {
-        if (!moveSet.has(p.id)) return false;
+      for (let i = 0; i < activeMoveSets.length; i++) {
+        if (!activeMoveSets[i].has(p.id)) return false;
       }
 
-      return matchesPokemonNameTerms(p, unifiedFilter.nameTerms, liveSearchText);
+      return matchesName(p);
     });
   }, [
     allowedInRegulation,
@@ -440,7 +446,7 @@ export const TeamBuilderPage: React.FC = () => {
     abilityIds,
     activeMoveSets,
     unifiedFilter.nameTerms,
-    liveSearchText,
+    deferredLiveSearchText,
   ]);
 
   const {

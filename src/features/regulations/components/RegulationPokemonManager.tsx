@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Search,
@@ -28,7 +28,7 @@ import { UnifiedPokemonFilterBar } from '../../../components/pokemon/UnifiedPoke
 import {
   EMPTY_UNIFIED_FILTER_STATE,
   UnifiedPokemonFilterState,
-  matchesPokemonNameTerms,
+  createPokemonNameMatcher,
 } from '../../../domain/calculators/unifiedPokemonFilter';
 
 interface RegulationPokemonManagerProps {
@@ -86,6 +86,7 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
   const [unifiedFilter, setUnifiedFilter] =
     useState<UnifiedPokemonFilterState>(EMPTY_UNIFIED_FILTER_STATE);
   const [liveSearchText, setLiveSearchText] = useState('');
+  const deferredLiveSearchText = useDeferredValue(liveSearchText);
   const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [visibleLimit, setVisibleLimit] = useState(36);
   const [detailPokemonId, setDetailPokemonId] = useState<number | null>(null);
@@ -119,6 +120,8 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
   }, [allPokemon]);
 
   const filteredCatalog = useMemo(() => {
+    const matchesName = createPokemonNameMatcher(unifiedFilter.nameTerms, deferredLiveSearchText);
+
     return allPokemon.filter((p) => {
       if (typeIdSet && !typeIdSet.has(p.id)) return false;
 
@@ -126,9 +129,9 @@ export const RegulationPokemonManager: React.FC<RegulationPokemonManagerProps> =
       if (statusFilter === 'allowed' && !allowed) return false;
       if (statusFilter === 'banned' && allowed) return false;
 
-      return matchesPokemonNameTerms(p, unifiedFilter.nameTerms, liveSearchText);
+      return matchesName(p);
     });
-  }, [allPokemon, unifiedFilter.nameTerms, liveSearchText, typeIdSet, statusFilter, regulation]);
+  }, [allPokemon, unifiedFilter.nameTerms, deferredLiveSearchText, typeIdSet, statusFilter, regulation]);
 
   const { statsById, isLoading: isLoadingStats, isError: isStatsError, refetch: refetchStats } =
     usePokemonBaseStats(filteredCatalog, sortBy !== 'default' && !isLoadingIndex && !isLoadingType);

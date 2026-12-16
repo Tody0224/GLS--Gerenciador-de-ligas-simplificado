@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Search,
@@ -39,7 +39,7 @@ import {
   EMPTY_UNIFIED_FILTER_STATE,
   UnifiedPokemonFilterState,
   countActiveUnifiedFilters,
-  matchesPokemonNameTerms,
+  createPokemonNameMatcher,
 } from '../../domain/calculators/unifiedPokemonFilter';
 
 export const PokedexPage: React.FC = () => {
@@ -58,6 +58,7 @@ export const PokedexPage: React.FC = () => {
   const [unifiedFilter, setUnifiedFilter] =
     useState<UnifiedPokemonFilterState>(EMPTY_UNIFIED_FILTER_STATE);
   const [liveSearchText, setLiveSearchText] = useState('');
+  const deferredLiveSearchText = useDeferredValue(liveSearchText);
   const [sortBy, setSortBy] = useState<PokemonStatSort>('default');
   const [referenceVersionGroup, setReferenceVersionGroup] = useState<string>(
     activeRegulation?.versionGroup ?? NATIONAL_DEX_VERSION_GROUP
@@ -184,7 +185,7 @@ export const PokedexPage: React.FC = () => {
   );
 
   const moveQueries = useQueries({
-    queries: selectedMoveFilters.map((moveName) => {
+    queries: selectedMoveFilters.map((moveName: string) => {
       const vgKey = referenceVersionGroup || 'all';
       const hasUnfilteredCache = Boolean(
         queryClient.getQueryData(['pokemon-move-ids', moveName, vgKey, ''])
@@ -247,7 +248,10 @@ export const PokedexPage: React.FC = () => {
   ]);
 
   const moveDataSignature = moveQueries
-    .map((q) => `${q.dataUpdatedAt}:${q.data?.size ?? -1}`)
+    .map((q) => {
+      const dataSet = q.data as Set<number> | undefined;
+      return `${q.dataUpdatedAt}:${dataSet?.size ?? -1}`;
+    })
     .join('|');
   const activeMoveSets = useMemo(
     () => moveQueries.map((q) => q.data).filter((set): set is Set<number> => set instanceof Set),
@@ -256,16 +260,18 @@ export const PokedexPage: React.FC = () => {
   );
 
   const filteredPokemon = useMemo(() => {
+    const matchesName = createPokemonNameMatcher(unifiedFilter.nameTerms, deferredLiveSearchText);
+
     return allPokemon.filter((p) => {
       if (primaryTypeIds && !primaryTypeIds.has(p.id)) return false;
       if (secondaryTypeIds && !secondaryTypeIds.has(p.id)) return false;
       if (abilityIds && !abilityIds.has(p.id)) return false;
 
-      for (const moveSet of activeMoveSets) {
-        if (!moveSet.has(p.id)) return false;
+      for (let i = 0; i < activeMoveSets.length; i++) {
+        if (!activeMoveSets[i].has(p.id)) return false;
       }
 
-      return matchesPokemonNameTerms(p, unifiedFilter.nameTerms, liveSearchText);
+      return matchesName(p);
     });
   }, [
     allPokemon,
@@ -274,7 +280,7 @@ export const PokedexPage: React.FC = () => {
     abilityIds,
     activeMoveSets,
     unifiedFilter.nameTerms,
-    liveSearchText,
+    deferredLiveSearchText,
   ]);
 
   const { statsById, isLoading: isLoadingStats, isError: isStatsError, refetch: refetchStats } =
