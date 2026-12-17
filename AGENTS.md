@@ -25,8 +25,8 @@ Fluxo comum: página em `features/` → store ou serviço → lógica pura em `d
 
 - `landing` e `auth`: apresentação, demonstração, login, cadastro e troca de senha.
 - `pokedex`: consulta e filtros do catálogo integrado à PokéAPI.
-- `regulations`: criação, importação, exportação e vinculação de snapshots de campeonatos.
-- `team-builder`: edição de equipes, PokePaste, OTS, speed tiers, cobertura, sinergia e cálculo de dano.
+- `regulations`: criação, importação, exportação, regulação de mecânicas permitidas (Mega/G-Max) e vinculação de snapshots de campeonatos.
+- `team-builder`: edição de equipes, PokePaste, OTS, speed tiers, cobertura, sinergia e calculadora de dano bidirecional (Showdown style com importação em ambos os lados).
 - `tournaments`: formatos tradicional, Snake Draft e leilão, com fases Suíça, Top Cut e arena Pokémon Showdown integrada.
 - `social`: amizades, solicitações e chat entre treinadores.
 
