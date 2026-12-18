@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import {
   PvEActiveSession,
+  PvEEnemyTier,
   PvEFormat,
   PvEMode,
   PvEOverviewResponse,
   PvERoguelikeRun,
+  PvEShopDivision,
   PvETowerMode,
   PvETowerSaveSummary,
 } from '../domain/models/pve';
@@ -65,6 +67,8 @@ interface PvEState {
     params: ChooseTowerBranchParams
   ) => Promise<{ ok: boolean; error?: string }>;
   buyTowerShop: (params: BuyTowerShopParams) => Promise<{ ok: boolean; error?: string }>;
+  selectTowerEnemy: (tier: PvEEnemyTier) => Promise<{ ok: boolean; error?: string }>;
+  chooseTowerShopDivision: (division: PvEShopDivision) => Promise<{ ok: boolean; error?: string }>;
   rerollTowerShop: () => Promise<{ ok: boolean; error?: string }>;
   rerollTowerRecruit: () => Promise<{ ok: boolean; error?: string }>;
   loadTowerSave: (runId: string) => Promise<{ ok: boolean; error?: string }>;
@@ -578,6 +582,106 @@ export const usePvEStore = create<PvEState>((set, get) => ({
       return { ok: true };
     } catch {
       const msg = 'Falha de rede ao atualizar o draft de recrutamento.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  selectTowerEnemy: async (tier) => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada. Entre novamente para jogar.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/run/enemy/select', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ tier }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.towerRun) {
+        const msg = data?.error || 'Não foi possível selecionar o oponente.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao selecionar o oponente.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  chooseTowerShopDivision: async (division) => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada. Entre novamente para jogar.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/run/shop/division', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ division }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.towerRun) {
+        const msg = data?.error || 'Não foi possível escolher a divisão da loja.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao escolher a divisão da loja.';
       set({ mutatingRun: false, error: msg });
       return { ok: false, error: msg };
     }

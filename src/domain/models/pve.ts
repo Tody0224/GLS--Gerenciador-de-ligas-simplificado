@@ -226,8 +226,57 @@ export interface PvETowerShopAbilityOption {
   shortDesc: string;
 }
 
+export type PvEEnemyTier = 'easy' | 'normal' | 'hard' | 'milestone';
+
+export type PvEShopDivision = 'items' | 'moves' | 'abilities';
+
+export interface PvETowerEnemyKeySprite {
+  species: string;
+  spriteId?: string;
+  dexNum: number;
+}
+
+export interface PvETowerEnemyOption {
+  tier: PvEEnemyTier;
+  label: string;
+  trainerName: string;
+  trainerTitle: string;
+  specialty: string;
+  dominantType: string;
+  dominantTypeLabel: string;
+  keySprites: PvETowerEnemyKeySprite[];
+  teamSize: number;
+  rewardMultiplier: number;
+  estimatedCoins: number;
+  difficulty: PvEDifficulty;
+  difficultyLabel: string;
+  difficultyNote: string;
+  isMilestone: boolean;
+  bossAugment?: PvEBossAugment | null;
+}
+
+export interface PvETowerRouteHistoryEntry {
+  floor: number;
+  tier: PvEEnemyTier;
+  bossName: string;
+  dominantType: string | null;
+  coinsEarned: number;
+  shopDivision: PvEShopDivision | null;
+}
+
+export interface PvETowerMapNode {
+  floor: number;
+  sectorId: string;
+  sectorName: string;
+  isMilestone: boolean;
+  hasAugment: boolean;
+  state: 'cleared' | 'current' | 'upcoming';
+  historyEntry: PvETowerRouteHistoryEntry | null;
+}
+
 export interface PvETowerShopState {
   available: boolean;
+  chosenDivision?: PvEShopDivision | null;
   costs: {
     itemSwap: number;
     moveSwap: number;
@@ -325,6 +374,11 @@ export interface PvERoguelikeRun {
   lastAugmentNotice?: string | null;
   augmentModifiers?: PvEAugmentModifiers | null;
   shop?: PvETowerShopState;
+  selectedEnemyTier?: PvEEnemyTier | null;
+  chosenShopDivision?: PvEShopDivision | null;
+  routeHistory?: PvETowerRouteHistoryEntry[];
+  mapNodes?: PvETowerMapNode[];
+  enemyOptions?: PvETowerEnemyOption[];
   currentBoss: PvERoguelikeBoss | null;
   startedAt: string | null;
   updatedAt: string | null;

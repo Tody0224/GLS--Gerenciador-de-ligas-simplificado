@@ -30,6 +30,8 @@ import {
   getLineDexKey,
   getStageBranches,
   getTowerCoinsRewardForFloor,
+  getTowerCoinsRewardForTier,
+  getTowerTrainerForTier,
   isAbilityLegalForSpecies,
   isMoveLegalForSpecies,
   resolveStageFromLine,
@@ -38,7 +40,10 @@ import {
   rollSelectiveRandomChoices,
   rollTowerShopItems,
   sanitizeCustomMovesForStage,
+  TOWER_ENEMY_TIER_CONFIG,
+  TOWER_ENEMY_TIERS,
   TOWER_SHOP_COSTS,
+  TOWER_SHOP_DIVISIONS,
   TOWER_SHOP_ITEMS,
 } from './roguelikeTowerEngine.js';
 import {
@@ -321,10 +326,20 @@ export class PvEManager {
     };
   }
 
-  buildBossDataForRun({ run, floorNum, format, cycleKey }) {
+  resolveEffectiveEnemyTier(run, floorMeta, tierOverride = null) {
+    if (floorMeta?.isMilestone) return 'milestone';
+    if (tierOverride && TOWER_ENEMY_TIERS.includes(tierOverride)) return tierOverride;
+    if (run?.selectedEnemyTier && TOWER_ENEMY_TIERS.includes(run.selectedEnemyTier)) {
+      return run.selectedEnemyTier;
+    }
+    return 'normal';
+  }
+
+  buildBossDataForRun({ run, floorNum, format, cycleKey, tierOverride = null }) {
     const towerMode = run?.towerMode === 'augments' ? 'augments' : 'classic';
     const mods = computeAugmentModifiers(run);
     const floorMeta = getTowerFloorMeta(floorNum, cycleKey);
+    const effectiveTier = this.resolveEffectiveEnemyTier(run, floorMeta, tierOverride);
     const bossAugment =
       towerMode === 'augments'
         ? getBossAugmentForFloor({ floorNumber: floorNum, cycleKey })
@@ -334,6 +349,14 @@ export class PvEManager {
         ? mods.enemyLevelBonus + (floorMeta.isMilestone ? mods.milestoneBossExtraLevelBonus : 0)
         : 0;
     const explicitLevelBase = towerMode === 'augments' ? AUGMENT_BASE_LEVEL : null;
+    const trainer = getTowerTrainerForTier({
+      floorNumber: floorNum,
+      tier: effectiveTier,
+      seedKey: `daily-tower-${cycleKey}`,
+      baseBossName: floorMeta.bossName,
+      baseBossTitle: floorMeta.bossTitle,
+    });
+    const tierCfg = TOWER_ENEMY_TIER_CONFIG[effectiveTier] || TOWER_ENEMY_TIER_CONFIG.normal;
 
     const bossData = buildRoguelikeBossForFloor({
       floorNumber: floorNum,
@@ -341,6 +364,7 @@ export class PvEManager {
       seedKey: `daily-tower-${cycleKey}`,
       excludeLineIds: [],
       explicitLevelBase,
+      tier: effectiveTier,
       transformMembers:
         towerMode === 'augments' && (bossAugment || extraEnemyLevelBonus !== 0)
           ? (members) =>
@@ -356,8 +380,108 @@ export class PvEManager {
     return {
       bossData,
       bossAugment,
-      floorMeta,
+      floorMeta: {
+        ...floorMeta,
+        bossName: trainer.name,
+        bossTitle: trainer.title,
+        difficulty: floorMeta.isMilestone ? floorMeta.difficulty : tierCfg.difficulty,
+        difficultyLabel: floorMeta.isMilestone ? floorMeta.difficultyLabel : tierCfg.difficultyLabel,
+        tier: effectiveTier,
+        tierLabel: tierCfg.label,
+        rewardMultiplier: tierCfg.rewardMultiplier,
+        difficultyNote: tierCfg.difficultyNote,
+      },
     };
+  }
+
+  buildFloorEnemyOptions({ run, floorNum, format, cycleKey }) {
+    const floorMeta = getTowerFloorMeta(floorNum, cycleKey);
+    const mods = computeAugmentModifiers(run);
+    const interestCoins =
+      mods.interestRatePct > 0
+        ? Math.min(
+            mods.interestMaxCoins,
+            Math.floor((Number(run?.coins) || 0) * (mods.interestRatePct / 100))
+          )
+        : 0;
+
+    const tiers = floorMeta.isMilestone ? ['milestone'] : TOWER_ENEMY_TIERS;
+    return tiers.map((tier) => {
+      const { bossData, bossAugment, floorMeta: tierMeta } = this.buildBossDataForRun({
+        run,
+        floorNum,
+        format,
+        cycleKey,
+        tierOverride: tier,
+      });
+      const baseCoins = getTowerCoinsRewardForTier(floorNum, floorMeta.isMilestone, tier);
+      const estimatedCoins = Math.max(0, Math.round(baseCoins * mods.coinsMultiplier) + interestCoins);
+      const summary = bossData.summary || {
+        dominantType: 'Normal',
+        dominantTypeLabel: 'Normal',
+        specialty: 'Equilibrado',
+        keySprites: [],
+      };
+      return {
+        tier,
+        label: tierMeta.tierLabel,
+        trainerName: tierMeta.bossName,
+        trainerTitle: tierMeta.bossTitle,
+        specialty: summary.specialty,
+        dominantType: summary.dominantType,
+        dominantTypeLabel: summary.dominantTypeLabel,
+        keySprites: summary.keySprites,
+        teamSize: bossData.teamSize,
+        rewardMultiplier: tierMeta.rewardMultiplier,
+        estimatedCoins,
+        difficulty: tierMeta.difficulty,
+        difficultyLabel: tierMeta.difficultyLabel,
+        difficultyNote: tierMeta.difficultyNote,
+        isMilestone: Boolean(floorMeta.isMilestone),
+        bossAugment: bossAugment
+          ? {
+              id: bossAugment.id,
+              floor: bossAugment.floor,
+              name: bossAugment.name,
+              icon: bossAugment.icon,
+              summary: bossAugment.summary,
+              description: bossAugment.description,
+            }
+          : null,
+      };
+    });
+  }
+
+  buildTowerMapNodes({ run, cycleKey, currentFloor, phase }) {
+    const towerMode = run?.towerMode === 'augments' ? 'augments' : 'classic';
+    const historyByFloor = new Map(
+      (Array.isArray(run?.routeHistory) ? run.routeHistory : []).map((entry) => [
+        Number(entry.floor),
+        entry,
+      ])
+    );
+    const clearedCount = Math.max(0, Number(run?.floorsCleared) || 0);
+    const nodes = [];
+    for (let floor = 1; floor <= TOWER_TOTAL_FLOORS; floor += 1) {
+      const meta = getTowerFloorMeta(floor, cycleKey);
+      const historyEntry = historyByFloor.get(floor) || null;
+      let state = 'upcoming';
+      if (phase === 'victory' || floor <= clearedCount) {
+        state = 'cleared';
+      } else if (floor === currentFloor && phase !== 'victory') {
+        state = 'current';
+      }
+      nodes.push({
+        floor,
+        sectorId: meta.sectorId,
+        sectorName: meta.sectorName,
+        isMilestone: Boolean(meta.isMilestone),
+        hasAugment: towerMode === 'augments' && PLAYER_AUGMENT_FLOORS.includes(floor),
+        state,
+        historyEntry,
+      });
+    }
+    return nodes;
   }
 
   serializeTowerRun(run, currentCycleKey = getTodayDateKey()) {
@@ -469,9 +593,37 @@ export class PvEManager {
       .filter(Boolean);
 
     const floorNum = Math.max(1, Math.min(TOWER_TOTAL_FLOORS, Number(run.currentFloor) || 1));
+    const currentFloorMeta = getTowerFloorMeta(floorNum, cycleKey);
+    const routeHistory = Array.isArray(run.routeHistory) ? run.routeHistory : [];
+    const mapNodes = this.buildTowerMapNodes({
+      run,
+      cycleKey,
+      currentFloor: floorNum,
+      phase: run.phase,
+    });
+    const selectedEnemyTier = currentFloorMeta.isMilestone
+      ? 'milestone'
+      : TOWER_ENEMY_TIERS.includes(run.selectedEnemyTier)
+        ? run.selectedEnemyTier
+        : null;
+    const chosenShopDivision =
+      run.phase === 'reward_draft' && TOWER_SHOP_DIVISIONS.includes(run.chosenShopDivision)
+        ? run.chosenShopDivision
+        : null;
+
+    let enemyOptions = [];
     let currentBoss = null;
 
-    if (run.phase === 'ready' || run.phase === 'defeated') {
+    if (run.phase === 'ready') {
+      enemyOptions = this.buildFloorEnemyOptions({
+        run,
+        floorNum,
+        format,
+        cycleKey,
+      });
+    }
+
+    if ((run.phase === 'ready' && currentFloorMeta.isMilestone) || run.phase === 'defeated') {
       const { bossData, bossAugment, floorMeta } = this.buildBossDataForRun({
         run,
         floorNum,
@@ -488,7 +640,7 @@ export class PvEManager {
         bossName: floorMeta.bossName,
         bossTitle: floorMeta.bossTitle,
         teamSize: bossData.teamSize,
-        preview: bossData.preview,
+        preview: run.phase === 'defeated' ? bossData.preview : [],
         bossAugment: bossAugment
           ? {
               id: bossAugment.id,
@@ -617,7 +769,15 @@ export class PvEManager {
               coinPenaltyFloorsLeft: mods.coinPenaltyFloorsLeft,
             }
           : null,
-      shop,
+      shop: {
+        ...shop,
+        chosenDivision: chosenShopDivision,
+      },
+      selectedEnemyTier,
+      chosenShopDivision,
+      routeHistory,
+      mapNodes,
+      enemyOptions,
       currentBoss,
       startedAt: run.startedAt || null,
       updatedAt: run.updatedAt || null,
@@ -917,6 +1077,9 @@ export class PvEManager {
       pendingAugmentDraft: null,
       augmentRuntime: {},
       lastAugmentNotice: null,
+      selectedEnemyTier: null,
+      chosenShopDivision: null,
+      routeHistory: [],
       startedAt: now,
       updatedAt: now,
     };
@@ -1223,6 +1386,13 @@ export class PvEManager {
       throw new Error('A vitrine da Loja só pode ser atualizada na tela de recompensa.');
     }
 
+    if (run.chosenShopDivision !== 'items') {
+      throw new Error(
+        run.chosenShopDivision
+          ? 'A Loja de Itens está trancada neste andar. Escolha disponível novamente após a próxima vitória.'
+          : 'Escolha primeiro a Loja de Itens na bifurcação antes de atualizar a vitrine.'
+      );
+    }
     const mods = computeAugmentModifiers(run);
     if (mods.itemShopBlocked) {
       throw new Error(`A aba de itens está bloqueada pelo Augment ${mods.itemShopBlockedBy}.`);
@@ -1470,6 +1640,20 @@ export class PvEManager {
       throw new Error('Não foi possível resolver os dados deste Pokémon.');
     }
 
+    const requiredDivision =
+      kind === 'item' ? 'items' : kind === 'move' ? 'moves' : kind === 'ability' ? 'abilities' : null;
+    if (!requiredDivision) {
+      throw new Error('Ação da Loja da Torre inválida.');
+    }
+    if (!run.chosenShopDivision) {
+      throw new Error('Escolha primeiro qual divisão da loja você deseja abrir neste andar.');
+    }
+    if (run.chosenShopDivision !== requiredDivision) {
+      throw new Error(
+        'Esta divisão da loja está trancada neste andar. Outra escolha será liberada após a próxima vitória.'
+      );
+    }
+
     const mods = computeAugmentModifiers(run);
     const currentCoins = Number(run.coins) || 0;
     const now = new Date().toISOString();
@@ -1654,6 +1838,96 @@ export class PvEManager {
     }
 
     throw new Error('Ação da Loja da Torre inválida.');
+  }
+
+  async selectTowerEnemy({ userId, tier }) {
+    if (!userId) {
+      throw new Error('Sessão inválida para selecionar o oponente.');
+    }
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const run = profile.towerRun ? { ...profile.towerRun } : null;
+    if (!run || run.phase !== 'ready') {
+      throw new Error('Só é possível escolher o oponente antes de iniciar a batalha do andar.');
+    }
+    const todayDateKey = getTodayDateKey();
+    const cycleKey = run.dateKey || run.weekKey || todayDateKey;
+    const floorNum = Math.max(1, Math.min(TOWER_TOTAL_FLOORS, Number(run.currentFloor) || 1));
+    const floorMeta = getTowerFloorMeta(floorNum, cycleKey);
+    const requestedTier = String(tier || '').trim().toLowerCase();
+
+    if (floorMeta.isMilestone) {
+      if (requestedTier !== 'milestone') {
+        throw new Error('Este andar é um Chefe de Marco único de convergência.');
+      }
+      run.selectedEnemyTier = 'milestone';
+    } else {
+      if (!TOWER_ENEMY_TIERS.includes(requestedTier)) {
+        throw new Error('Escolha uma faixa válida: Fácil, Normal ou Difícil.');
+      }
+      run.selectedEnemyTier = requestedTier;
+    }
+
+    run.updatedAt = new Date().toISOString();
+    const nextProfile = this.applyTowerRunState(profile, run);
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(run, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
+  }
+
+  async chooseTowerShopDivision({ userId, division }) {
+    if (!userId) {
+      throw new Error('Sessão inválida para escolher a divisão da loja.');
+    }
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const run = profile.towerRun ? { ...profile.towerRun } : null;
+    if (!run || run.phase !== 'reward_draft') {
+      throw new Error('A bifurcação da loja só fica disponível após uma vitória.');
+    }
+
+    const requested = String(division || '').trim().toLowerCase();
+    if (!TOWER_SHOP_DIVISIONS.includes(requested)) {
+      throw new Error('Escolha uma divisão válida: Itens, Golpes ou Habilidades.');
+    }
+
+    if (run.chosenShopDivision && run.chosenShopDivision !== requested) {
+      throw new Error(
+        'Você já escolheu a divisão da loja deste andar. Outra escolha será liberada após a próxima vitória.'
+      );
+    }
+
+    const mods = computeAugmentModifiers(run);
+    if (requested === 'items' && mods.itemShopBlocked) {
+      throw new Error(
+        `A Loja de Itens está bloqueada pelo Augment ${mods.itemShopBlockedBy}.`
+      );
+    }
+
+    run.chosenShopDivision = requested;
+    if (Array.isArray(run.routeHistory) && run.routeHistory.length > 0) {
+      const clearedFloor = Number(run.floorsCleared) || 0;
+      run.routeHistory = run.routeHistory.map((entry) =>
+        Number(entry.floor) === clearedFloor ? { ...entry, shopDivision: requested } : entry
+      );
+    }
+    run.updatedAt = new Date().toISOString();
+
+    const todayDateKey = getTodayDateKey();
+    const nextProfile = this.applyTowerRunState(profile, run);
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(run, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
   }
 
   async loadTowerSave({ userId, runId }) {
@@ -1895,6 +2169,9 @@ export class PvEManager {
         opponentTeamPaste: bossData.pokePasteText,
         seed: floorNum * 7919 + 31,
         floorNumber: floorNum,
+        enemyTier: floorMeta.tier || 'normal',
+        enemyDominantType: bossData.summary?.dominantType || null,
+        enemyRewardMultiplier: floorMeta.rewardMultiplier || 1.0,
       };
     }
 
@@ -1918,6 +2195,9 @@ export class PvEManager {
       entryKey: targetConfig.entryKey || targetConfig.dateKey,
       challengeId: targetConfig.challengeId,
       floorNumber: targetConfig.floorNumber,
+      enemyTier: targetConfig.enemyTier || null,
+      enemyDominantType: targetConfig.enemyDominantType || null,
+      enemyRewardMultiplier: targetConfig.enemyRewardMultiplier || 1.0,
       title: targetConfig.title,
       format: targetConfig.format,
       formatLabel: targetConfig.formatLabel,
@@ -2140,7 +2420,16 @@ export class PvEManager {
           }));
           pendingBranchEvolutionsCount = pendingBranches.length;
 
-          const baseCoins = getTowerCoinsRewardForFloor(floorNum, floorMeta.isMilestone);
+          const effectiveTier = floorMeta.isMilestone
+            ? 'milestone'
+            : TOWER_ENEMY_TIERS.includes(session.enemyTier)
+              ? session.enemyTier
+              : 'normal';
+          const baseCoins = getTowerCoinsRewardForTier(
+            floorNum,
+            floorMeta.isMilestone,
+            effectiveTier
+          );
           const scaledCoins = Math.round(baseCoins * mods.coinsMultiplier);
           const interestCoins =
             mods.interestRatePct > 0
@@ -2157,6 +2446,22 @@ export class PvEManager {
           run.lastEvolutions = evolutions;
           run.pendingBranchEvolutions = pendingBranches;
           run.lastAugmentNotice = null;
+          run.selectedEnemyTier = null;
+          run.chosenShopDivision = null;
+          const prevHistory = Array.isArray(run.routeHistory)
+            ? run.routeHistory.filter((h) => Number(h.floor) !== floorNum)
+            : [];
+          run.routeHistory = [
+            ...prevHistory,
+            {
+              floor: floorNum,
+              tier: effectiveTier,
+              bossName: session.playerBName || floorMeta.bossName,
+              dominantType: session.enemyDominantType || null,
+              coinsEarned,
+              shopDivision: null,
+            },
+          ].sort((a, b) => Number(a.floor) - Number(b.floor));
           if (run.augmentRuntime && Number(run.augmentRuntime.coinPenaltyFloorsLeft) > 0) {
             run.augmentRuntime = {
               ...run.augmentRuntime,

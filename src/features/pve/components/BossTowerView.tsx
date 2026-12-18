@@ -24,11 +24,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  PvEEnemyTier,
   PvEFormat,
   PvERoguelikeChoice,
   PvERoguelikeMemberPreview,
   PvERoguelikeRole,
   PvERoguelikeRun,
+  PvEShopDivision,
   PvETowerMode,
   PvETowerSaveSummary,
   PvETowerSector,
@@ -39,7 +41,10 @@ import { BuyTowerShopParams, ChooseTowerBranchParams } from '../../../store/useP
 import { ItemSprite } from '../../../components/pokemon/ItemSprite';
 import { PvEPokemonStrip } from './PvEPokemonStrip';
 import { TowerAugmentDraftView } from './TowerAugmentDraftView';
-import { ActiveAugmentsStrip, BossAugmentCallout } from './TowerAugmentHud';
+import { ActiveAugmentsStrip } from './TowerAugmentHud';
+import { TowerRouteMap } from './TowerRouteMap';
+import { TowerEnemyPicker } from './TowerEnemyPicker';
+import { TowerShopFork } from './TowerShopFork';
 
 interface BossTowerViewProps {
   sectors: PvETowerSector[];
@@ -65,6 +70,8 @@ interface BossTowerViewProps {
   onRerollRecruit: () => Promise<{ ok: boolean; error?: string }>;
   onChooseBranchEvolution: (params: ChooseTowerBranchParams) => void;
   onBuyShop: (params: BuyTowerShopParams) => Promise<{ ok: boolean; error?: string }>;
+  onSelectEnemy: (tier: PvEEnemyTier) => void;
+  onChooseShopDivision: (division: PvEShopDivision) => void;
   onLoadSave: (runId: string) => void;
   onPauseRun: () => void;
   onDeleteSave: (runId: string) => void;
@@ -274,6 +281,8 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   onRerollRecruit,
   onChooseBranchEvolution,
   onBuyShop,
+  onSelectEnemy,
+  onChooseShopDivision,
   onLoadSave,
   onPauseRun,
   onDeleteSave,
@@ -296,6 +305,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   const [selectedNewMove, setSelectedNewMove] = useState<string>('');
   const [selectedNewAbility, setSelectedNewAbility] = useState<string>('');
   const [shopNotice, setShopNotice] = useState<string | null>(null);
+  const [hoveredEnemyTier, setHoveredEnemyTier] = useState<PvEEnemyTier | null>(null);
 
   useEffect(() => {
     setSelectedStarterIds([]);
@@ -307,12 +317,15 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
     setSelectedNewAbility('');
     setShopNotice(null);
     setConfirmDeleteSaveId(null);
-    if (activeRun?.shop?.itemShopBlocked) {
-      setShopTab('move');
-    } else {
-      setShopTab('item');
-    }
-  }, [activeRun?.runId, activeRun?.phase, activeRun?.currentFloor, activeRun?.shop?.itemShopBlocked]);
+    setHoveredEnemyTier(null);
+  }, [activeRun?.runId, activeRun?.phase, activeRun?.currentFloor]);
+
+  useEffect(() => {
+    const div = activeRun?.chosenShopDivision ?? activeRun?.shop?.chosenDivision ?? null;
+    if (div === 'items') setShopTab('item');
+    else if (div === 'moves') setShopTab('move');
+    else if (div === 'abilities') setShopTab('ability');
+  }, [activeRun?.chosenShopDivision, activeRun?.shop?.chosenDivision]);
 
   const savesCount = savedRuns.length;
   const isSavesFull = savesCount >= maxSaves;
@@ -374,6 +387,20 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {isEndedRun && activeRun && (activeRun.mapNodes || []).length > 0 && (
+            <div className="max-w-sm">
+              <TowerRouteMap
+                mapNodes={activeRun.mapNodes || []}
+                currentFloor={activeRun.currentFloor}
+                totalFloors={activeRun.totalFloors}
+                floorsCleared={activeRun.floorsCleared}
+                isVictory={isVictory}
+                isDefeated={!isVictory}
+                compactOnMobile={false}
+              />
             </div>
           )}
 
@@ -470,29 +497,6 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             </div>
           )}
 
-          {/* Setores da Torre */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 border-t border-[#28313C] pt-4">
-            {sectors.map((sector) => (
-              <div
-                key={sector.id}
-                className="border border-[#222B36] rounded bg-[#0F131A] px-3 py-2.5 flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#F0F2F5] truncate">{sector.name}</div>
-                  <div className="text-[11px] font-mono text-[#8793A1]">
-                    Andares {sector.floorsRange[0]}–{sector.floorsRange[1]}
-                  </div>
-                </div>
-                <span className={`font-mono text-[11px] shrink-0 ${getDifficultyAccentClass(sector.difficulty)}`}>
-                  {sector.difficulty === 'master'
-                    ? 'Mestre'
-                    : sector.difficulty === 'advanced'
-                      ? 'Avançado'
-                      : 'Tático'}
-                </span>
-              </div>
-            ))}
-          </div>
 
           {/* SAVES SALVOS DA TORRE (MEMÓRIA AUTOMÁTICA · ATÉ 3 SLOTS, INCLUSIVE DE OUTROS DIAS) */}
           <div className="border-t border-[#28313C] pt-5 space-y-3">
@@ -1002,20 +1006,21 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
     const freeShopRerolls = shop?.freeShopRerollsRemaining ?? 0;
     const freeRecruitRerolls = mods?.freeRecruitRerollsRemaining ?? 0;
 
-    const formatTabCost = (cost: number, base: number, blocked = false) => {
-      if (blocked) return 'Bloqueado';
-      if (cost === 0) return 'Grátis';
-      if (cost < base) return `${cost}`;
-      return `${cost}`;
-    };
+    const chosenDivision = activeRun.chosenShopDivision ?? shop?.chosenDivision ?? null;
+    const effectiveShopTab: 'item' | 'move' | 'ability' | null =
+      chosenDivision === 'items'
+        ? 'item'
+        : chosenDivision === 'moves'
+          ? 'move'
+          : chosenDivision === 'abilities'
+            ? 'ability'
+            : null;
 
     const teammateItemsInDoubles = new Set(
-      activeRun.format === 'doubles'
-        ? activeRun.party
-            .filter((_, i) => i !== safeShopPartyIdx)
-            .map((m) => m.item)
-            .filter((it): it is string => Boolean(it))
-        : []
+      activeRun.party
+        .filter((_, i) => i !== safeShopPartyIdx)
+        .map((m) => m.item)
+        .filter((it): it is string => Boolean(it))
     );
 
     const handleBuyItem = async () => {
@@ -1326,78 +1331,32 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
           {/* LOJA DA TORRE (INTEGRADA ENTRE VITÓRIAS) */}
           {shop?.available && activeRun.party.length > 0 && (
             <div className="border border-[#28313C] rounded bg-[#0D1219] p-4 sm:p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1E2633] pb-3.5">
+              <div className="space-y-4 border-b border-[#1E2633] pb-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.08em] text-amber-300">
                     <ShoppingBag className="w-4 h-4" />
                     <span>Loja da Torre · Preparação Estratégica</span>
                   </div>
                   <p className="text-xs text-[#8793A1]">
-                    Gaste suas moedas entre vitórias para trocar o item, ensinar um novo golpe ou
-                    mudar a habilidade de qualquer Pokémon da equipe.
+                    {chosenDivision
+                      ? 'Divisão aberta para este andar. Ajuste sua equipe com suas moedas ou siga para o recrutamento.'
+                      : 'Após cada vitória, escolha apenas 1 divisão da loja. As outras 2 ficam trancadas até o próximo andar.'}
                   </p>
                 </div>
 
-                {/* Abas da loja: Trocar Item, Trocar Golpe e Trocar Habilidade */}
-                <div
-                  className="inline-grid grid-cols-3 border border-[#28313C] rounded bg-[#080A0E] p-0.5 shrink-0"
-                  role="tablist"
-                  aria-label="Opções da Loja da Torre"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={shopTab === 'item'}
-                    onClick={() => {
-                      setShopTab('item');
-                      setShopNotice(null);
-                    }}
-                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
-                      shopTab === 'item'
-                        ? 'bg-[#1A2029] text-[#F0F2F5] border border-amber-400/50'
-                        : isItemShopBlocked
-                          ? 'text-amber-300/70 hover:text-amber-200 border border-transparent'
-                          : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
-                    }`}
-                  >
-                    <Package className="w-3.5 h-3.5" />
-                    <span>Item ({formatTabCost(itemCost, baseItemCost, isItemShopBlocked)})</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={shopTab === 'move'}
-                    onClick={() => {
-                      setShopTab('move');
-                      setShopNotice(null);
-                    }}
-                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
-                      shopTab === 'move'
-                        ? 'bg-[#1A2029] text-[#F0F2F5] border border-amber-400/50'
-                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
-                    }`}
-                  >
-                    <Wand2 className="w-3.5 h-3.5" />
-                    <span>Golpe ({formatTabCost(moveCost, baseMoveCost)})</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={shopTab === 'ability'}
-                    onClick={() => {
-                      setShopTab('ability');
-                      setShopNotice(null);
-                    }}
-                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
-                      shopTab === 'ability'
-                        ? 'bg-[#1A2029] text-[#F0F2F5] border border-amber-400/50'
-                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
-                    }`}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Habilidade ({formatTabCost(abilityCost, baseAbilityCost)})</span>
-                  </button>
-                </div>
+                <TowerShopFork
+                  chosenDivision={chosenDivision}
+                  itemCost={itemCost}
+                  moveCost={moveCost}
+                  abilityCost={abilityCost}
+                  baseItemCost={baseItemCost}
+                  baseMoveCost={baseMoveCost}
+                  baseAbilityCost={baseAbilityCost}
+                  itemShopBlocked={isItemShopBlocked}
+                  itemShopBlockedBy={shop?.itemShopBlockedBy}
+                  mutatingRun={mutatingRun}
+                  onChooseDivision={onChooseShopDivision}
+                />
               </div>
 
               {shopNotice && (
@@ -1407,7 +1366,8 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 </div>
               )}
 
-              {/* Passo 1 da Loja: escolher Pokémon alvo */}
+              {/* Passo 1 da Loja: escolher Pokémon alvo (apenas após escolher a divisão da bifurcação) */}
+              {effectiveShopTab && (
               <div className="space-y-2">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8793A1]">
                   1. Selecione o Pokémon da equipe
@@ -1459,9 +1419,10 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   })}
                 </div>
               </div>
+              )}
 
-              {/* Passo 2 da Loja: Conteúdo da Aba */}
-              {shopMember && shopTab === 'item' && (
+              {/* Passo 2 da Loja: Conteúdo da Divisão Escolhida */}
+              {shopMember && effectiveShopTab === 'item' && (
                 isItemShopBlocked ? (
                   <div className="rounded border border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 text-xs text-amber-200">
@@ -1603,7 +1564,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 )
               )}
 
-              {shopMember && shopTab === 'move' && (
+              {shopMember && effectiveShopTab === 'move' && (
                 <div className="space-y-3">
                   {/* Escolher qual dos 4 golpes atuais substituir */}
                   <div className="space-y-1.5">
@@ -1705,7 +1666,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 </div>
               )}
 
-              {shopMember && shopTab === 'ability' && (
+              {shopMember && effectiveShopTab === 'ability' && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="space-y-0.5">
@@ -1970,7 +1931,11 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   const readyPendingBranches = activeRun.pendingBranchEvolutions || [];
   const hasReadyPendingBranch = readyPendingBranches.length > 0;
   const progressPercent = Math.round((activeRun.floorsCleared / activeRun.totalFloors) * 100);
-  const bossLevelSample = boss?.preview?.find((p) => typeof p.level === 'number')?.level;
+  const mapNodes = activeRun.mapNodes || [];
+  const enemyOptions = activeRun.enemyOptions || [];
+  const remainingFloors = Math.max(0, activeRun.totalFloors - activeRun.floorsCleared);
+  const selectedEnemyOption =
+    enemyOptions.find((opt) => opt.tier === activeRun.selectedEnemyTier) || null;
 
   return (
     <div className="space-y-4">
@@ -1981,6 +1946,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#38C8E8]">
               <span>
                 ANDAR {String(activeRun.currentFloor).padStart(2, '0')}/{activeRun.totalFloors}
+                {' · '}Faltam {remainingFloors}
               </span>
               <span aria-hidden="true">·</span>
               <span>{activeRun.formatLabel}</span>
@@ -1990,11 +1956,15 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   <span className="text-amber-300">MODO AUGMENTS</span>
                 </>
               )}
-              {boss && (
+              {(selectedEnemyOption || boss) && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className={getDifficultyAccentClass(boss.difficulty)}>
-                    IA {boss.difficultyLabel}
+                  <span
+                    className={getDifficultyAccentClass(
+                      selectedEnemyOption?.difficulty || boss?.difficulty || 'advanced'
+                    )}
+                  >
+                    IA {selectedEnemyOption?.difficultyLabel || boss?.difficultyLabel}
                   </span>
                 </>
               )}
@@ -2006,7 +1976,15 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             </div>
             <div className="text-xs text-[#8793A1] flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span>
-                {boss ? `${boss.sectorName} · ${activeRun.floorsCleared} vitórias nesta run` : ''}
+                {(() => {
+                  const sectorName =
+                    boss?.sectorName ||
+                    mapNodes.find((n) => n.floor === activeRun.currentFloor)?.sectorName ||
+                    '';
+                  return sectorName
+                    ? `${sectorName} · ${activeRun.floorsCleared} vitórias nesta run`
+                    : `${activeRun.floorsCleared} vitórias nesta run`;
+                })()}
               </span>
               {(activeRun.dateLabel || weekly) && (
                 <>
@@ -2202,180 +2180,136 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
         </section>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Coluna esquerda: Sua Equipe Roguelike com status de evolução */}
-        <section className="lg:col-span-7 gls-panel p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2 border-b border-[#28313C] pb-3">
-            <div>
-              <h2
-                className="text-base font-bold text-[#F0F2F5]"
-                style={{ fontFamily: 'Space Grotesk, sans-serif' }}
-              >
-                Sua Equipe Roguelike ({activeRun.party.length}/6)
-              </h2>
-              <p className="text-xs text-[#8793A1]">
-                Cada vitória rende moedas para a Loja da Torre, libera evoluções opcionais e
-                oferece +1 Pokémon.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowPartyMoves((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-[11px] font-medium text-[#38C8E8] bg-[#0B0E14] border border-[#28313C] hover:border-[#38C8E8]/60 shrink-0 cursor-pointer"
-            >
-              {showPartyMoves ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              <span>{showPartyMoves ? 'Ocultar golpes' : 'Ver golpes'}</span>
-            </button>
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Coluna lateral: Mapa Vertical com Nós e Bifurcações */}
+        <div className="lg:col-span-3">
+          <TowerRouteMap
+            mapNodes={mapNodes}
+            currentFloor={activeRun.currentFloor}
+            totalFloors={activeRun.totalFloors}
+            floorsCleared={activeRun.floorsCleared}
+            selectedEnemyTier={activeRun.selectedEnemyTier ?? null}
+            hoveredTier={hoveredEnemyTier}
+            onSelectTier={onSelectEnemy}
+            onHoverTier={setHoveredEnemyTier}
+            interactive
+          />
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {activeRun.party.map((mon, idx) => (
-              <div
-                key={`${mon.lineId}-${idx}`}
-                className="border border-[#28313C] bg-[#0B0E14] rounded p-3 space-y-2"
-              >
-                <div className="flex items-start gap-2.5">
-                  <SpriteBox
-                    dexNum={mon.dexNum}
-                    species={mon.species}
-                    spriteId={mon.spriteId}
-                    size="sm"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-xs font-bold text-[#F0F2F5] truncate">
-                        {mon.species}
-                      </span>
-                      <span
-                        className={`text-[10px] font-mono uppercase shrink-0 ${
-                          mon.isFinalStage ? 'text-[#38C8E8]' : 'text-[#8793A1]'
-                        }`}
-                      >
-                        {typeof mon.level === 'number'
-                          ? `Nv.${mon.level} · ${getStageLabel(mon)}`
-                          : getStageLabel(mon)}
-                      </span>
-                    </div>
-                    <div className="text-[11px] font-mono text-[#8793A1]">
-                      {mon.types.join(' / ')}
-                    </div>
-                    <div className="text-[10px] mt-1">
-                      {mon.nextEvolutionSpecies ? (
-                        <span className="inline-flex items-center gap-1 font-mono text-emerald-300">
-                          <Sparkles className="w-3 h-3" />
-                          <span>
-                            Evolui → {mon.nextEvolutionSpecies}
-                            {typeof mon.battlesUntilEvolution === 'number' &&
-                            mon.battlesUntilEvolution > 0
-                              ? ` (em ${mon.battlesUntilEvolution} ${
-                                  mon.battlesUntilEvolution === 1 ? 'vitória' : 'vitórias'
-                                })`
-                              : ' (próxima vitória)'}
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="font-mono text-[#6E7C8C]">Forma final atingida</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
+        {/* Coluna principal: Escolha de 3 inimigos + Equipe do Jogador */}
+        <div className="lg:col-span-9 space-y-4">
+          <TowerEnemyPicker
+            floor={activeRun.currentFloor}
+            format={activeRun.format}
+            partySize={activeRun.party.length}
+            options={enemyOptions}
+            selectedTier={activeRun.selectedEnemyTier ?? null}
+            onSelectTier={onSelectEnemy}
+            onHoverTier={setHoveredEnemyTier}
+            onStartBattle={onStartBattle}
+            starting={starting}
+            mutatingRun={mutatingRun}
+          />
 
-                {showPartyMoves && (
-                  <div className="border-t border-[#1D2430] pt-2 space-y-1 text-[10px] font-mono">
-                    <div className="flex items-center gap-1.5 text-[#8793A1] min-w-0">
-                      {mon.item && (
-                        <ItemSprite
-                          name={mon.item}
-                          className="w-3.5 h-3.5 object-contain shrink-0"
-                          loading="lazy"
-                        />
-                      )}
-                      <span className="truncate">
-                        {mon.item || 'Sem item'} · {mon.ability || '—'}
-                      </span>
-                    </div>
-                    <div className="space-y-0.5 leading-tight text-[#C3CCD6]" title={mon.moves.join(' / ')}>
-                      {mon.moves.map((mv) => (
-                        <div key={mv} className="truncate">• {mv}</div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Coluna direita: Chefe do Andar Atual */}
-        {boss && (
-          <section className="lg:col-span-5 gls-panel overflow-hidden">
-            {boss.isMilestone && (
-              <div className="h-[2px] w-full" style={{ background: 'var(--gls-rainbow)' }} />
-            )}
-            <div className="p-5 space-y-4">
-              <div className="border-b border-[#28313C] pb-3.5 space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#8793A1]">
-                  <span>CHEFE DO ANDAR {String(boss.floor).padStart(2, '0')}</span>
-                  <span>
-                    {boss.teamSize} Pokémon
-                    {typeof bossLevelSample === 'number' && bossLevelSample !== 50
-                      ? ` · Nv.${bossLevelSample}`
-                      : ''}
-                  </span>
-                </div>
+          <section className="gls-panel p-4 sm:p-5 space-y-3.5">
+            <div className="flex items-center justify-between gap-2 border-b border-[#222B36] pb-3">
+              <div>
                 <h2
-                  className="text-xl font-bold text-[#F0F2F5] flex items-center gap-2"
+                  className="text-base font-bold text-[#F0F2F5]"
                   style={{ fontFamily: 'Space Grotesk, sans-serif' }}
                 >
-                  <span>{boss.bossName}</span>
-                  {boss.isMilestone && <Crown className="w-4 h-4 text-amber-400" />}
+                  Sua Equipe ({activeRun.party.length}/6)
                 </h2>
-                <p className="text-xs text-[#8793A1]">{boss.bossTitle}</p>
+                <p className="text-xs text-[#8793A1]">
+                  Evoluções são opcionais após vitórias · Species &amp; Item Clause ativos.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowPartyMoves((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-[11px] font-medium text-[#38C8E8] bg-[#0B0E14] border border-[#28313C] hover:border-[#38C8E8]/60 shrink-0 cursor-pointer"
+              >
+                {showPartyMoves ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                <span>{showPartyMoves ? 'Ocultar golpes' : 'Ver golpes'}</span>
+              </button>
+            </div>
 
-              {/* Augment do Chefe Marco visível ANTES da batalha (Andares 5, 10 e 15) */}
-              {boss.bossAugment && (
-                <BossAugmentCallout bossAugment={boss.bossAugment} bossName={boss.bossName} />
-              )}
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[#8793A1]">
-                    Elenco do Chefe
-                  </div>
-                  <span className="text-[11px] font-mono text-[#6E7C8C]">Global do Dia</span>
-                </div>
-                <PvEPokemonStrip pokemon={boss.preview} columns={2} />
-              </div>
-
-              <div className="border-t border-[#28313C] pt-4 space-y-3">
-                <div className="text-xs text-[#8793A1]">
-                  {activeRun.format === 'doubles'
-                    ? `Batalha Doubles (traz ${activeRun.party.length}, escolhe 4) · derrota encerra a run atual.`
-                    : `Batalha ${activeRun.party.length}v${boss.teamSize} · derrota encerra a run atual.`}
-                </div>
-                <button
-                  type="button"
-                  disabled={starting || mutatingRun}
-                  onClick={onStartBattle}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded text-sm font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              {activeRun.party.map((mon, idx) => (
+                <div
+                  key={`${mon.lineId}-${idx}`}
+                  className="border border-[#28313C] bg-[#0B0E14] rounded p-3 space-y-2"
                 >
-                  {starting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Abrindo Arena...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Swords className="w-4 h-4" />
-                      <span>Desafiar Andar {boss.floor}</span>
-                    </>
+                  <div className="flex items-start gap-2.5">
+                    <SpriteBox
+                      dexNum={mon.dexNum}
+                      species={mon.species}
+                      spriteId={mon.spriteId}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold text-[#F0F2F5] truncate">
+                          {mon.species}
+                        </span>
+                        <span
+                          className={`text-[10px] font-mono uppercase shrink-0 ${
+                            mon.isFinalStage ? 'text-[#38C8E8]' : 'text-[#8793A1]'
+                          }`}
+                        >
+                          {typeof mon.level === 'number'
+                            ? `Nv.${mon.level} · ${getStageLabel(mon)}`
+                            : getStageLabel(mon)}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono text-[#8793A1]">
+                        {mon.types.join(' / ')}
+                      </div>
+                      <div className="text-[10px] mt-1">
+                        {mon.nextEvolutionSpecies ? (
+                          <span className="inline-flex items-center gap-1 font-mono text-emerald-300">
+                            <Sparkles className="w-3 h-3" />
+                            <span>
+                              Evolui → {mon.nextEvolutionSpecies}
+                              {typeof mon.battlesUntilEvolution === 'number' &&
+                              mon.battlesUntilEvolution > 0
+                                ? ` (${mon.battlesUntilEvolution}v)`
+                                : ' (próxima vitória)'}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[#6E7C8C]">Forma final</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {showPartyMoves && (
+                    <div className="border-t border-[#1D2430] pt-2 space-y-1 text-[10px] font-mono">
+                      <div className="flex items-center gap-1.5 text-[#8793A1] min-w-0">
+                        {mon.item && (
+                          <ItemSprite
+                            name={mon.item}
+                            className="w-3.5 h-3.5 object-contain shrink-0"
+                            loading="lazy"
+                          />
+                        )}
+                        <span className="truncate">
+                          {mon.item || 'Sem item'} · {mon.ability || '—'}
+                        </span>
+                      </div>
+                      <div className="space-y-0.5 leading-tight text-[#C3CCD6]" title={mon.moves.join(' / ')}>
+                        {mon.moves.map((mv) => (
+                          <div key={mv} className="truncate">• {mv}</div>
+                        ))}
+                      </div>
+                    </div>
                   )}
-                </button>
-              </div>
+                </div>
+              ))}
             </div>
           </section>
-        )}
+        </div>
       </div>
     </div>
   );

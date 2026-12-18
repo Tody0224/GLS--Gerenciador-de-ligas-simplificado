@@ -30,6 +30,8 @@ export const PvEPage: React.FC = () => {
   const rerollTowerRecruit = usePvEStore((s) => s.rerollTowerRecruit);
   const chooseTowerBranchEvolution = usePvEStore((s) => s.chooseTowerBranchEvolution);
   const buyTowerShop = usePvEStore((s) => s.buyTowerShop);
+  const selectTowerEnemy = usePvEStore((s) => s.selectTowerEnemy);
+  const chooseTowerShopDivision = usePvEStore((s) => s.chooseTowerShopDivision);
   const loadTowerSave = usePvEStore((s) => s.loadTowerSave);
   const pauseTowerRun = usePvEStore((s) => s.pauseTowerRun);
   const deleteTowerSave = usePvEStore((s) => s.deleteTowerSave);
@@ -242,6 +244,8 @@ export const PvEPage: React.FC = () => {
             onRerollRecruit={() => rerollTowerRecruit()}
             onChooseBranchEvolution={(params) => void chooseTowerBranchEvolution(params)}
             onBuyShop={(params) => buyTowerShop(params)}
+            onSelectEnemy={(tier) => void selectTowerEnemy(tier)}
+            onChooseShopDivision={(division) => void chooseTowerShopDivision(division)}
             onLoadSave={(runId) => void loadTowerSave(runId)}
             onPauseRun={() => void pauseTowerRun()}
             onDeleteSave={(runId) => void deleteTowerSave(runId)}

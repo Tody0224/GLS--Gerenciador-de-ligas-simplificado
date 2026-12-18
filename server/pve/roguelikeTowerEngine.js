@@ -2034,11 +2034,9 @@ export function rollTowerShopItems({
   }
 
   let pool = TOWER_SHOP_ITEMS.filter((it) => !it.requiresNotFullyEvolved || hasPreEvo);
-  if (format === 'doubles') {
-    const nonDuplicate = pool.filter((it) => !heldItems.has(it.name));
-    if (nonDuplicate.length >= count) {
-      pool = nonDuplicate;
-    }
+  const nonDuplicate = pool.filter((it) => !heldItems.has(it.name));
+  if (nonDuplicate.length >= count) {
+    pool = nonDuplicate;
   }
 
   // Embaralha com Fisher-Yates determinístico e prioriza diversidade de categorias competitivas
@@ -2078,6 +2076,189 @@ export function rollTowerShopItems({
 export function getTowerCoinsRewardForFloor(floorNumber, isMilestone = false) {
   const floor = Math.max(1, Number(floorNumber) || 1);
   return 75 + floor * 15 + (isMilestone ? 60 : 0);
+}
+
+export const TOWER_ENEMY_TIERS = ['easy', 'normal', 'hard'];
+
+export const TOWER_SHOP_DIVISIONS = ['items', 'moves', 'abilities'];
+
+export const TOWER_ENEMY_TIER_CONFIG = {
+  easy: {
+    tier: 'easy',
+    label: 'Fácil',
+    rewardMultiplier: 0.8,
+    bstWeightDelta: -0.015,
+    evoOffset: -1,
+    difficulty: 'tactical',
+    difficultyLabel: 'Tático',
+    levelDelta: -1,
+    difficultyNote: 'Elenco mais brando · 0,8x moedas',
+  },
+  normal: {
+    tier: 'normal',
+    label: 'Normal',
+    rewardMultiplier: 1.0,
+    bstWeightDelta: 0,
+    evoOffset: 0,
+    difficulty: 'advanced',
+    difficultyLabel: 'Avançado',
+    levelDelta: 0,
+    difficultyNote: 'Equilíbrio padrão da Torre · 1,0x moedas',
+  },
+  hard: {
+    tier: 'hard',
+    label: 'Difícil',
+    rewardMultiplier: 1.35,
+    bstWeightDelta: 0.018,
+    evoOffset: 1,
+    difficulty: 'master',
+    difficultyLabel: 'Mestre',
+    levelDelta: 1,
+    difficultyNote: 'Maior poder e sinergia · 1,35x moedas',
+  },
+  milestone: {
+    tier: 'milestone',
+    label: 'Chefe de Marco',
+    rewardMultiplier: 1.0,
+    bstWeightDelta: 0.01,
+    evoOffset: 0,
+    difficulty: 'master',
+    difficultyLabel: 'Marco',
+    levelDelta: 0,
+    difficultyNote: 'Convergência do setor · recompensa de marco',
+  },
+};
+
+export function getTowerCoinsRewardForTier(floorNumber, isMilestone = false, tier = 'normal') {
+  const base = getTowerCoinsRewardForFloor(floorNumber, isMilestone);
+  const cfg =
+    TOWER_ENEMY_TIER_CONFIG[isMilestone ? 'milestone' : tier] || TOWER_ENEMY_TIER_CONFIG.normal;
+  return Math.max(20, Math.round(base * cfg.rewardMultiplier));
+}
+
+const TOWER_TYPE_LABELS_PT = {
+  Normal: 'Normal',
+  Fire: 'Fogo',
+  Water: 'Água',
+  Electric: 'Elétrico',
+  Grass: 'Grama',
+  Ice: 'Gelo',
+  Fighting: 'Lutador',
+  Poison: 'Venenoso',
+  Ground: 'Terra',
+  Flying: 'Voador',
+  Psychic: 'Psíquico',
+  Bug: 'Inseto',
+  Rock: 'Pedra',
+  Ghost: 'Fantasma',
+  Dragon: 'Dragão',
+  Dark: 'Sombrio',
+  Steel: 'Aço',
+  Fairy: 'Fada',
+};
+
+const TOWER_TIER_TRAINER_POOLS = {
+  easy: [
+    { name: 'Novato Caio', title: 'Estudante da Torre' },
+    { name: 'Escoteira Livia', title: 'Viajante Regional' },
+    { name: 'Aprendiz Tomás', title: 'Desafiante em Treino' },
+    { name: 'Técnica Bia', title: 'Pesquisadora Júnior' },
+    { name: 'Corredor Igor', title: 'Velocista Amador' },
+    { name: 'Guardiã Nina', title: 'Observadora do Setor' },
+  ],
+  normal: [
+    { name: 'Estrategista Mateus', title: 'Competidor da Torre' },
+    { name: 'Duelista Sofia', title: 'Especialista Tática' },
+    { name: 'Capitão Diego', title: 'Veterano Regional' },
+    { name: 'Analista Clara', title: 'Tática do Circuito' },
+    { name: 'Mestre Rafael', title: 'Desafiante Avançado' },
+    { name: 'Tática Camila', title: 'Comandante de Campo' },
+  ],
+  hard: [
+    { name: 'Executor Viktor', title: 'Elite da Torre' },
+    { name: 'Soberana Helena', title: 'Carrasco do Setor' },
+    { name: 'Comandante Nereo', title: 'Estrategista Implacável' },
+    { name: 'Oráculo Mirella', title: 'Mestra das Leituras' },
+    { name: 'Inquisidor Solano', title: 'Vanguarda de Elite' },
+    { name: 'General Íris', title: 'Líder de Alto Risco' },
+  ],
+};
+
+export function getTowerTrainerForTier({
+  floorNumber = 1,
+  tier = 'normal',
+  seedKey = '',
+  baseBossName = 'Desafiante',
+  baseBossTitle = 'Treinador da Torre',
+}) {
+  if (tier === 'milestone') {
+    return { name: baseBossName, title: baseBossTitle };
+  }
+  const safeTier = TOWER_ENEMY_TIERS.includes(tier) ? tier : 'normal';
+  if (safeTier === 'normal' && baseBossName) {
+    return { name: baseBossName, title: baseBossTitle };
+  }
+  const pool = TOWER_TIER_TRAINER_POOLS[safeTier] || TOWER_TIER_TRAINER_POOLS.normal;
+  const rng = createSeededRng(hashSeed(`trainer:${seedKey}:f${floorNumber}:${safeTier}`));
+  const picked = pool[Math.floor(rng() * pool.length)];
+  return picked || { name: baseBossName, title: baseBossTitle };
+}
+
+export function computeEnemyTeamSummary(members = [], format = 'singles', maxKeySprites = 3) {
+  const normalizedFormat = format === 'doubles' ? 'doubles' : 'singles';
+  const typeCounts = new Map();
+  const roleCounts = { physical: 0, special: 0, bulky: 0, support: 0 };
+  const keySprites = [];
+
+  for (const member of members) {
+    const line = getEvolutionLine(member.lineId);
+    const resolved = getBuildForMember(member, normalizedFormat);
+    if (!resolved) continue;
+    const sp = Dex.species.get(resolved.stage.species);
+    if (sp?.exists && Array.isArray(sp.types)) {
+      sp.types.forEach((t, idx) => {
+        const weight = idx === 0 ? 1.2 : 1;
+        typeCounts.set(t, (typeCounts.get(t) || 0) + weight);
+      });
+    }
+    if (line?.role && Object.prototype.hasOwnProperty.call(roleCounts, line.role)) {
+      roleCounts[line.role] += 1;
+    }
+    if (keySprites.length < maxKeySprites) {
+      keySprites.push({
+        species: resolved.stage.species,
+        spriteId: sp?.exists && sp.spriteid ? sp.spriteid : resolved.stage.species.toLowerCase(),
+        dexNum: sp?.exists ? sp.num : 0,
+      });
+    }
+  }
+
+  let dominantType = 'Normal';
+  let bestTypeScore = -1;
+  for (const [typeName, score] of typeCounts.entries()) {
+    if (score > bestTypeScore) {
+      bestTypeScore = score;
+      dominantType = typeName;
+    }
+  }
+
+  const sortedRoles = Object.entries(roleCounts).sort((a, b) => b[1] - a[1]);
+  const [topRole, topCount] = sortedRoles[0] || ['physical', 0];
+  const [, secondCount] = sortedRoles[1] || ['special', 0];
+  let specialty = 'Equilibrado';
+  if (topCount >= secondCount + 1 && topCount >= 2) {
+    if (topRole === 'physical') specialty = 'Ofensiva Física';
+    else if (topRole === 'special') specialty = 'Pressão Especial';
+    else if (topRole === 'bulky') specialty = 'Defensivo';
+    else if (topRole === 'support') specialty = 'Controle & Suporte';
+  }
+
+  return {
+    dominantType,
+    dominantTypeLabel: TOWER_TYPE_LABELS_PT[dominantType] || dominantType,
+    specialty,
+    keySprites,
+  };
 }
 
 export function getEvolutionLine(lineId) {
@@ -2962,14 +3143,34 @@ export function buildRoguelikeBossForFloor({
   transformMembers = null,
   explicitLevelBase = null,
   teamLevelBonus = 0,
+  tier = 'normal',
 }) {
-  const rng = createSeededRng(hashSeed(`boss:${seedKey}:f${floorNumber}`));
+  const effectiveTier =
+    tier === 'milestone'
+      ? 'milestone'
+      : TOWER_ENEMY_TIERS.includes(tier)
+        ? tier
+        : 'normal';
+  const tierConfig = TOWER_ENEMY_TIER_CONFIG[effectiveTier] || TOWER_ENEMY_TIER_CONFIG.normal;
+  const seedSuffix = effectiveTier === 'normal' || effectiveTier === 'milestone' ? '' : `:t-${effectiveTier}`;
+  const rng = createSeededRng(hashSeed(`boss:${seedKey}:f${floorNumber}${seedSuffix}`));
   const teamSize = Math.min(6, Math.max(4, floorNumber + 3));
   const excluded = new Set(excludeLineIds);
-  const roleOrder = ['physical', 'special', 'bulky', 'support', 'physical', 'special'];
+  const roleOrder =
+    effectiveTier === 'hard'
+      ? ['physical', 'special', 'physical', 'support', 'special', 'bulky']
+      : effectiveTier === 'easy'
+        ? ['bulky', 'support', 'bulky', 'special', 'physical', 'support']
+        : ['physical', 'special', 'bulky', 'support', 'physical', 'special'];
 
-  // Escala peso de BST nos andares mais altos para dificuldade crescente real
-  const bstWeight = floorNumber >= 12 ? 0.032 : floorNumber >= 9 ? 0.02 : floorNumber >= 7 ? 0.012 : 0;
+  // Escala peso de BST nos andares mais altos e diferencia as faixas Fácil/Normal/Difícil
+  const baseBstWeight = floorNumber >= 12 ? 0.032 : floorNumber >= 9 ? 0.02 : floorNumber >= 7 ? 0.012 : 0;
+  const bstWeight =
+    floorNumber >= 7
+      ? Math.max(-0.015, baseBstWeight + tierConfig.bstWeightDelta)
+      : tierConfig.bstWeightDelta > 0
+        ? tierConfig.bstWeightDelta
+        : 0;
 
   let pickedMembers = [];
   const usedLineIds = new Set();
@@ -2996,7 +3197,7 @@ export function buildRoguelikeBossForFloor({
     const pool = roleMatches.length > 0 ? roleMatches : candidates;
 
     let chosen = null;
-    if (bstWeight > 0) {
+    if (bstWeight !== 0) {
       let bestScore = -Infinity;
       for (const cand of pool) {
         const score = (getLineFinalBst(cand) - 480) * bstWeight + rng() * 2.2;
@@ -3017,7 +3218,7 @@ export function buildRoguelikeBossForFloor({
     const maxIdx = chosen.stages.length - 1;
     let stageIndex = 0;
     if (floorNumber <= 2) {
-      stageIndex = 0;
+      stageIndex = effectiveTier === 'hard' && floorNumber === 2 && i === 0 && maxIdx >= 1 ? 1 : 0;
     } else if (floorNumber === 3) {
       stageIndex = i < 2 && maxIdx >= 1 ? 1 : 0;
     } else if (floorNumber === 4) {
@@ -3027,14 +3228,22 @@ export function buildRoguelikeBossForFloor({
     } else if (floorNumber === 6) {
       stageIndex = i < 4 ? maxIdx : Math.min(maxIdx, 1);
     } else {
-      // Andar 7+: 100% Pokémon completamente evoluídos!
+      // Andar 7+: 100% Pokémon completamente evoluídos em todas as faixas!
       stageIndex = maxIdx;
+    }
+
+    if (floorNumber < 7 && floorNumber >= 3) {
+      if (effectiveTier === 'easy' && i % 2 === 1 && stageIndex > 0) {
+        stageIndex = Math.max(0, stageIndex - 1);
+      } else if (effectiveTier === 'hard' && i % 2 === 0 && stageIndex < maxIdx) {
+        stageIndex = Math.min(maxIdx, stageIndex + 1);
+      }
     }
 
     const branches = getStageBranches(chosen, stageIndex);
     const branchId =
       branches.length > 0 ? branches[Math.floor(rng() * branches.length)].branchId : null;
-    const setIndex = floorNumber === 1 ? 0 : Math.floor(rng() * 2);
+    const setIndex = floorNumber === 1 && effectiveTier !== 'hard' ? 0 : Math.floor(rng() * 2);
 
     pickedMembers.push({
       lineId: chosen.lineId,
@@ -3053,19 +3262,32 @@ export function buildRoguelikeBossForFloor({
     }
   }
 
+  const effectiveTeamLevelBonus =
+    explicitLevelBase !== null && floorNumber >= 6
+      ? teamLevelBonus + tierConfig.levelDelta
+      : teamLevelBonus;
+
   const pokePasteText = buildRoguelikePartyPokePaste(pickedMembers, format, {
     explicitLevelBase,
-    teamLevelBonus,
+    teamLevelBonus: effectiveTeamLevelBonus,
   });
   const preview = buildRoguelikePartyPreviews(pickedMembers, format, {
     explicitLevelBase,
-    teamLevelBonus,
+    teamLevelBonus: effectiveTeamLevelBonus,
   });
+  const summary = computeEnemyTeamSummary(pickedMembers, format, 3);
 
   return {
+    tier: effectiveTier,
+    tierLabel: tierConfig.label,
+    rewardMultiplier: tierConfig.rewardMultiplier,
+    difficulty: tierConfig.difficulty,
+    difficultyLabel: tierConfig.difficultyLabel,
+    difficultyNote: tierConfig.difficultyNote,
     teamSize: pickedMembers.length,
     members: pickedMembers,
     pokePasteText,
     preview,
+    summary,
   };
 }

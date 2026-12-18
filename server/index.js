@@ -3525,6 +3525,42 @@ app.post('/api/pve/tower/run/shop/reroll', async (req, res) => {
   }
 });
 
+app.post('/api/pve/tower/run/enemy/select', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { tier } = req.body ?? {};
+    const result = await pveManager.selectTowerEnemy({ userId, tier });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível selecionar o oponente.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/shop/division', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { division } = req.body ?? {};
+    const result = await pveManager.chooseTowerShopDivision({ userId, division });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível escolher a divisão da loja.',
+    });
+  }
+});
+
 app.post('/api/pve/tower/run/recruit/reroll', async (req, res) => {
   try {
     const userId = await accountUser(req);
