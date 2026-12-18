@@ -15,9 +15,16 @@ import {
   getTowerFloorMeta,
   getWeeklyTowerSummary,
   parseTeamPreviewSummary,
+  ROGUELIKE_AUGMENTS_DOUBLES_FORMAT,
+  ROGUELIKE_AUGMENTS_SINGLES_FORMAT,
   ROGUELIKE_DOUBLES_FORMAT,
   ROGUELIKE_SINGLES_FORMAT,
 } from './pveCatalog.js';
+import {
+  BOSS_AUGMENT_CATALOG,
+  getBossAugmentForFloor,
+  PLAYER_AUGMENT_CATALOG,
+} from './towerAugments.js';
 import { PvEManager } from './pveManager.js';
 import {
   createShowdownLocalServer,
@@ -1211,5 +1218,220 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
 
     const s4 = await manager.startTowerRun({ userId: 'u-saves', format: 'doubles' });
     expect(s4.savedRuns).toHaveLength(3);
+  });
+
+  it('Modo Augments (estilo TFT): Augment obrigatório no Andar 1, reroll individual, marcos 5/10, modificadores de loja/risco, Chefes Marco e persistência em save', async () => {
+    expect(PLAYER_AUGMENT_CATALOG.length).toBeGreaterThanOrEqual(24);
+    expect(BOSS_AUGMENT_CATALOG.length).toBe(6);
+
+    const localServer = createShowdownLocalServer({});
+    const profiles = new Map();
+    const storage = {
+      async getPvEProfile(uid) { return profiles.get(uid) || null; },
+      async getPvEProfilesForUsers(uids) { return uids.map((u) => profiles.get(u)).filter(Boolean); },
+      async savePvEProfile(p) { profiles.set(p.userId, p); },
+      async getPvEDailyEntry() { return null; },
+      async getPvEDailyEntriesForUsers() { return []; },
+      async savePvEDailyEntry() {},
+      async getAcceptedFriendsForUser() { return []; },
+    };
+    const manager = new PvEManager({ showdownLocalServer: localServer, storage, aiDecisionDelayMs: 0 });
+
+    // 1. Inicia run no modo Augments (Doubles) e escolhe 4 iniciais -> entra OBRIGATORIAMENTE em augment_draft no Andar 1
+    const started = await manager.startTowerRun({
+      userId: 'u-aug',
+      format: 'doubles',
+      towerMode: 'augments',
+    });
+    expect(started.towerRun.towerMode).toBe('augments');
+    expect(started.towerRun.phase).toBe('drafting_starter');
+
+    const afterStarters = await manager.pickTowerChoice({
+      userId: 'u-aug',
+      choiceIds: started.towerRun.pendingChoices.slice(0, 4).map((c) => c.choiceId),
+    });
+    expect(afterStarters.towerRun.phase).toBe('augment_draft');
+    expect(afterStarters.towerRun.currentFloor).toBe(1);
+    expect(afterStarters.towerRun.pendingAugmentDraft).toBeTruthy();
+    expect(afterStarters.towerRun.pendingAugmentDraft.floor).toBe(1);
+    expect(afterStarters.towerRun.pendingAugmentDraft.pickIndex).toBe(1);
+    expect(afterStarters.towerRun.pendingAugmentDraft.totalPicks).toBe(3);
+    expect(afterStarters.towerRun.pendingAugmentDraft.options).toHaveLength(3);
+    expect(afterStarters.towerRun.pendingAugmentDraft.rerolledSlots).toEqual([false, false, false]);
+    expect(afterStarters.towerRun.pendingAugmentDraft.upcomingBossAugment).toBeNull();
+
+    // Não permite iniciar batalha do Andar 1 antes de escolher o 1º Augment
+    await expect(
+      manager.startSession({ userId: 'u-aug', username: 'AugPlayer', mode: 'tower' })
+    ).rejects.toThrow(/Augment/i);
+
+    // 2. Reroll individual gratuito no slot 1 (troca só o slot 1, bloqueia 2º reroll no mesmo slot)
+    const originalIds = afterStarters.towerRun.pendingAugmentDraft.options.map((o) => o.id);
+    const afterReroll = await manager.rerollTowerAugmentSlot({ userId: 'u-aug', slotIndex: 1 });
+    const rerolledIds = afterReroll.towerRun.pendingAugmentDraft.options.map((o) => o.id);
+    expect(rerolledIds[0]).toBe(originalIds[0]);
+    expect(rerolledIds[2]).toBe(originalIds[2]);
+    expect(rerolledIds[1]).not.toBe(originalIds[1]);
+    expect(new Set(rerolledIds).size).toBe(3);
+    expect(afterReroll.towerRun.pendingAugmentDraft.rerolledSlots).toEqual([false, true, false]);
+
+    await expect(
+      manager.rerollTowerAugmentSlot({ userId: 'u-aug', slotIndex: 1 })
+    ).rejects.toThrow(/reroll gratuito/i);
+
+    // 3. Persistência no save durante augment_draft: pausar e recarregar preserva cartas e rerolledSlots exatos
+    await manager.pauseTowerRun({ userId: 'u-aug' });
+    const reloaded = await manager.loadTowerSave({
+      userId: 'u-aug',
+      runId: started.towerRun.runId,
+    });
+    expect(reloaded.towerRun.phase).toBe('augment_draft');
+    expect(reloaded.towerRun.pendingAugmentDraft.options.map((o) => o.id)).toEqual(rerolledIds);
+    expect(reloaded.towerRun.pendingAugmentDraft.rerolledSlots).toEqual([false, true, false]);
+    expect(reloaded.savedRuns[0].towerMode).toBe('augments');
+    expect(reloaded.savedRuns[0].phase).toBe('augment_draft');
+
+    // 4. Escolhe o 1º Augment -> avança para ready no Andar 1 com 1 Augment ativo
+    const chosenFirstId = reloaded.towerRun.pendingAugmentDraft.options[0].id;
+    const afterFirstPick = await manager.chooseTowerAugment({
+      userId: 'u-aug',
+      augmentId: chosenFirstId,
+    });
+    expect(afterFirstPick.towerRun.phase).toBe('ready');
+    expect(afterFirstPick.towerRun.activeAugments).toHaveLength(1);
+    expect(afterFirstPick.towerRun.activeAugments[0].id).toBe(chosenFirstId);
+    expect(afterFirstPick.towerRun.currentBoss.bossAugment).toBeNull();
+
+    // 5. Transição para Andar 5 (1º Chefe Marco): reward_draft -> proceed -> augment_draft com upcomingBossAugment visível
+    const prof = await storage.getPvEProfile('u-aug');
+    prof.towerRun.phase = 'reward_draft';
+    prof.towerRun.currentFloor = 5;
+    prof.towerRun.highestFloorCleared = 4;
+    prof.towerRun.pendingChoices = [];
+    prof.towerRun.pendingBranchEvolutions = [];
+    prof.towerRun.activeAugments = [{ id: 'vitrine-expandida', floor: 1 }];
+    await storage.savePvEProfile(prof);
+
+    // Verifica reroll gratuito da vitrine da loja fornecido por Vitrine Expandida
+    const overviewShop = await manager.getOverviewForUser('u-aug', 'AugPlayer');
+    expect(overviewShop.tower.activeRun.shop.items.length).toBeGreaterThanOrEqual(11);
+    expect(overviewShop.tower.activeRun.shop.freeShopRerollsRemaining).toBe(1);
+    const beforeShopNames = overviewShop.tower.activeRun.shop.items.map((i) => i.name).join(',');
+    const afterShopReroll = await manager.rerollTowerShopStock({ userId: 'u-aug' });
+    expect(afterShopReroll.towerRun.shop.freeShopRerollsRemaining).toBe(0);
+    expect(afterShopReroll.towerRun.shop.items.map((i) => i.name).join(',')).not.toBe(beforeShopNames);
+    await expect(manager.rerollTowerShopStock({ userId: 'u-aug' })).rejects.toThrow(/reroll|gratuita|esgotad/i);
+
+    // Avançar do reward_draft no Andar 5 abre o 2º Augment Draft (Andar 5) com preview do Chefe Marco
+    const floor5Draft = await manager.pickTowerChoice({ userId: 'u-aug', proceed: true });
+    expect(floor5Draft.towerRun.phase).toBe('augment_draft');
+    expect(floor5Draft.towerRun.pendingAugmentDraft.floor).toBe(5);
+    expect(floor5Draft.towerRun.pendingAugmentDraft.pickIndex).toBe(2);
+    expect(floor5Draft.towerRun.pendingAugmentDraft.upcomingBossAugment).toBeTruthy();
+    expect(floor5Draft.towerRun.pendingAugmentDraft.upcomingBossAugment.floor).toBe(5);
+
+    const expectedFloor5BossAug = getBossAugmentForFloor({
+      floorNumber: 5,
+      cycleKey: floor5Draft.towerRun.dateKey,
+    });
+    expect(floor5Draft.towerRun.pendingAugmentDraft.upcomingBossAugment.id).toBe(
+      expectedFloor5BossAug.id
+    );
+
+    // Força escolha de Tudo ou Nada no draft do Andar 5 para validar risco/recompensa + níveis dinâmicos no Showdown
+    const profF5 = await storage.getPvEProfile('u-aug');
+    profF5.towerRun.pendingAugmentDraft.optionIds[0] = 'tudo-ou-nada';
+    await storage.savePvEProfile(profF5);
+
+    const afterFloor5Aug = await manager.chooseTowerAugment({
+      userId: 'u-aug',
+      augmentId: 'tudo-ou-nada',
+    });
+    expect(afterFloor5Aug.towerRun.phase).toBe('ready');
+    expect(afterFloor5Aug.towerRun.activeAugments.map((a) => a.id)).toContain('tudo-ou-nada');
+    expect(afterFloor5Aug.towerRun.currentBoss.bossAugment?.id).toBe(expectedFloor5BossAug.id);
+    // Jogador ganhou +3 níveis (Nv. 53)
+    expect(afterFloor5Aug.towerRun.party[0].level).toBe(53);
+
+    // Inicia batalha real no Showdown no modo Augments e valida que o nível 53 é preservado sem clamp para 50
+    const augSession = await manager.startSession({
+      userId: 'u-aug',
+      username: 'AugPlayer',
+      mode: 'tower',
+    });
+    expect(augSession.format).toBe('doubles');
+    const augRoom = localServer.rooms.get(augSession.battleRoomId);
+    expect(augRoom).toBeTruthy();
+    const deadline = Date.now() + 5000;
+    while (!augRoom.lastRequest.p1 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    const reqJson = JSON.parse(augRoom.lastRequest.p1.slice('|request|'.length));
+    expect(reqJson.side.pokemon[0].details).toContain('L53');
+
+    // 6. Valida bloqueio da loja de itens com Tudo ou Nada + Draft de Campeão (5 opções + reroll)
+    const profRisk = await storage.getPvEProfile('u-aug');
+    profRisk.towerRun.phase = 'reward_draft';
+    profRisk.towerRun.currentFloor = 6;
+    profRisk.towerRun.coins = 500;
+    profRisk.towerRun.activeAugments = [
+      { id: 'tudo-ou-nada', floor: 1 },
+      { id: 'draft-de-campeao', floor: 5 },
+    ];
+    profRisk.towerRun.pendingChoices = rollSelectiveRandomChoices({
+      party: profRisk.towerRun.party,
+      floorNumber: 6,
+      format: 'doubles',
+      seedKey: 'champ-draft-test',
+      count: 5,
+      bonusLevel: 2,
+    });
+    await storage.savePvEProfile(profRisk);
+
+    const riskOverview = await manager.getOverviewForUser('u-aug', 'AugPlayer');
+    expect(riskOverview.tower.activeRun.shop.itemShopBlocked).toBe(true);
+    expect(riskOverview.tower.activeRun.pendingChoices).toHaveLength(5);
+    expect(riskOverview.tower.activeRun.augmentModifiers.freeRecruitRerollsRemaining).toBe(1);
+
+    await expect(
+      manager.buyTowerShop({
+        userId: 'u-aug',
+        kind: 'item',
+        partyIndex: 0,
+        itemName: 'Life Orb',
+      })
+    ).rejects.toThrow(/bloquead/i);
+
+    const beforeRecruitIds = riskOverview.tower.activeRun.pendingChoices.map((c) => c.lineId).join(',');
+    const afterRecruitReroll = await manager.rerollTowerRecruitChoices({ userId: 'u-aug' });
+    expect(afterRecruitReroll.towerRun.pendingChoices).toHaveLength(5);
+    expect(afterRecruitReroll.towerRun.pendingChoices.map((c) => c.lineId).join(',')).not.toBe(
+      beforeRecruitIds
+    );
+    expect(afterRecruitReroll.towerRun.augmentModifiers.freeRecruitRerollsRemaining).toBe(0);
+
+    // 7. Valida que TODOS os Chefes Marco (5, 10, 15) com qualquer Augment de Chefe geram times 100% válidos e sem Protect
+    for (const floor of [5, 10, 15]) {
+      for (const fmt of ['singles', 'doubles']) {
+        const bossAug = getBossAugmentForFloor({
+          floorNumber: floor,
+          cycleKey: '2026-12-18',
+        });
+        expect(bossAug).toBeTruthy();
+        const boss = buildRoguelikeBossForFloor({
+          floorNumber: floor,
+          format: fmt,
+          seedKey: 'daily-tower-2026-12-18',
+          includeExplicitLevels: true,
+          teamLevelOffset: bossAug.effects.bossLevelDelta || 0,
+        });
+        const showdownFmt =
+          fmt === 'doubles'
+            ? ROGUELIKE_AUGMENTS_DOUBLES_FORMAT
+            : ROGUELIKE_AUGMENTS_SINGLES_FORMAT;
+        expect(validateTeamAgainstFormat(boss.pokePasteText, showdownFmt)).toEqual([]);
+        expect(boss.pokePasteText).not.toMatch(/^\-\s*(Protect|Detect)\s*$/mi);
+      }
+    }
   });
 });

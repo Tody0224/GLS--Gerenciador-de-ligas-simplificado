@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   Bookmark,
   Calendar,
@@ -13,6 +14,7 @@ import {
   Loader2,
   Package,
   Play,
+  RefreshCw,
   ShoppingBag,
   Sparkles,
   Swords,
@@ -27,6 +29,7 @@ import {
   PvERoguelikeMemberPreview,
   PvERoguelikeRole,
   PvERoguelikeRun,
+  PvETowerMode,
   PvETowerSaveSummary,
   PvETowerSector,
   PvEWeeklyTowerInfo,
@@ -35,6 +38,8 @@ import { getDifficultyAccentClass, getPvESpriteCandidates } from '../../../domai
 import { BuyTowerShopParams, ChooseTowerBranchParams } from '../../../store/usePvEStore';
 import { ItemSprite } from '../../../components/pokemon/ItemSprite';
 import { PvEPokemonStrip } from './PvEPokemonStrip';
+import { TowerAugmentDraftView } from './TowerAugmentDraftView';
+import { ActiveAugmentsStrip, BossAugmentCallout } from './TowerAugmentHud';
 
 interface BossTowerViewProps {
   sectors: PvETowerSector[];
@@ -46,7 +51,7 @@ interface BossTowerViewProps {
   maxSaves?: number;
   starting: boolean;
   mutatingRun: boolean;
-  onStartRun: (format: PvEFormat) => void;
+  onStartRun: (format: PvEFormat, towerMode: PvETowerMode) => void;
   onPickChoice: (params: {
     choiceId?: string;
     choiceIds?: string[];
@@ -54,6 +59,10 @@ interface BossTowerViewProps {
     skip?: boolean;
     proceed?: boolean;
   }) => void;
+  onPickAugment: (augmentId: string) => void;
+  onRerollAugmentSlot: (slotIndex: number) => void;
+  onRerollShop: () => Promise<{ ok: boolean; error?: string }>;
+  onRerollRecruit: () => Promise<{ ok: boolean; error?: string }>;
   onChooseBranchEvolution: (params: ChooseTowerBranchParams) => void;
   onBuyShop: (params: BuyTowerShopParams) => Promise<{ ok: boolean; error?: string }>;
   onLoadSave: (runId: string) => void;
@@ -164,7 +173,9 @@ const RoguelikeChoiceCard: React.FC<{
                 </span>
               ) : (
                 <span className="font-mono text-[10px] uppercase text-[#8793A1] shrink-0">
-                  {getStageLabel(mon)}
+                  {typeof mon.level === 'number'
+                    ? `Nv.${mon.level} · ${getStageLabel(mon)}`
+                    : getStageLabel(mon)}
                 </span>
               )}
             </div>
@@ -257,6 +268,10 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   mutatingRun,
   onStartRun,
   onPickChoice,
+  onPickAugment,
+  onRerollAugmentSlot,
+  onRerollShop,
+  onRerollRecruit,
   onChooseBranchEvolution,
   onBuyShop,
   onLoadSave,
@@ -266,6 +281,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   onStartBattle,
 }) => {
   const [newRunFormat, setNewRunFormat] = useState<PvEFormat>(activeRun?.format || 'singles');
+  const [newRunMode, setNewRunMode] = useState<PvETowerMode>(activeRun?.towerMode || 'classic');
   const [showPartyMoves, setShowPartyMoves] = useState(false);
   const [pendingSwapChoiceId, setPendingSwapChoiceId] = useState<string | null>(null);
   const [selectedStarterIds, setSelectedStarterIds] = useState<string[]>([]);
@@ -291,13 +307,19 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
     setSelectedNewAbility('');
     setShopNotice(null);
     setConfirmDeleteSaveId(null);
-  }, [activeRun?.runId, activeRun?.phase, activeRun?.currentFloor]);
+    if (activeRun?.shop?.itemShopBlocked) {
+      setShopTab('move');
+    } else {
+      setShopTab('item');
+    }
+  }, [activeRun?.runId, activeRun?.phase, activeRun?.currentFloor, activeRun?.shop?.itemShopBlocked]);
 
   const savesCount = savedRuns.length;
   const isSavesFull = savesCount >= maxSaves;
 
   const getSavePhaseLabel = (phase: PvETowerSaveSummary['phase']) => {
     if (phase === 'drafting_starter') return 'Draft Inicial';
+    if (phase === 'augment_draft') return 'Escolha de Augment';
     if (phase === 'reward_draft') return 'Loja & Recrutamento';
     return 'Pronto p/ Batalha';
   };
@@ -343,7 +365,9 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                     <span className="font-mono font-semibold text-[#F0F2F5]">
                       {activeRun.floorsCleared}/{totalFloors}
                     </span>{' '}
-                    andares em {activeRun.formatLabel} · Recorde pessoal:{' '}
+                    andares em {activeRun.formatLabel}
+                    {activeRun.towerMode === 'augments' ? ' · Modo Augments' : ''} · Recorde
+                    pessoal:{' '}
                     <span className="font-mono font-semibold text-[#38C8E8]">
                       {bestFloor}/{totalFloors}
                     </span>
@@ -508,7 +532,14 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                             {save.isToday ? `Hoje · ${save.dateLabel}` : `Dia ${save.dateLabel}`}
                           </span>
                           <span className="font-mono text-[10px] text-[#8793A1]">
-                            {save.format === 'doubles' ? 'Doubles' : 'Singles'}
+                            {save.towerMode === 'augments' ? (
+                              <span className="text-amber-300">
+                                Augments ({save.activeAugmentsCount ?? 0}/3)
+                              </span>
+                            ) : (
+                              'Clássica'
+                            )}{' '}
+                            · {save.format === 'doubles' ? 'Doubles' : 'Singles'}
                           </span>
                         </div>
 
@@ -600,43 +631,106 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             )}
           </div>
 
-          {/* Escolha de formato + botão Iniciar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[#28313C] pt-5">
-            <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8793A1]">
-                Formato da Run
-              </span>
-              <div
-                className="inline-grid grid-cols-2 border border-[#28313C] rounded bg-[#0B0E14] p-0.5"
-                role="tablist"
-                aria-label="Formato da Torre Roguelike"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={newRunFormat === 'singles'}
-                  onClick={() => setNewRunFormat('singles')}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
-                    newRunFormat === 'singles'
-                      ? 'bg-[#1A2029] text-[#F0F2F5] border border-[#38C8E8]/50'
-                      : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
-                  }`}
+          {/* Explicação compacta quando Modo Augments está selecionado */}
+          {newRunMode === 'augments' && (
+            <div className="rounded border border-amber-400/35 bg-[#121620] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-semibold text-[#F0F2F5]">
+                    Modo Augments (estilo TFT) selecionado
+                  </div>
+                  <p className="text-[#9BA7B6] leading-relaxed">
+                    Escolha 1 de 3 cartas com reroll individual gratuito nos andares{' '}
+                    <span className="font-mono text-amber-300">1, 5 e 10</span> (Economia &amp;
+                    Loja, Equipe &amp; Evolução e Risco &amp; Recompensa). Os chefes marco (andares
+                    5, 10 e 15) também recebem Augments visíveis antes da luta.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Escolha de modo + formato + botão Iniciar */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-t border-[#28313C] pt-5">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              {/* Modo: Clássica vs Augments */}
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8793A1]">
+                  Modo da Torre
+                </span>
+                <div
+                  className="inline-grid grid-cols-2 border border-[#28313C] rounded bg-[#0B0E14] p-0.5"
+                  role="tablist"
+                  aria-label="Modo da Torre Roguelike"
                 >
-                  Singles
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={newRunFormat === 'doubles'}
-                  onClick={() => setNewRunFormat('doubles')}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
-                    newRunFormat === 'doubles'
-                      ? 'bg-[#1A2029] text-[#F0F2F5] border border-[#38C8E8]/50'
-                      : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
-                  }`}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={newRunMode === 'classic'}
+                    onClick={() => setNewRunMode('classic')}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
+                      newRunMode === 'classic'
+                        ? 'bg-[#1A2029] text-[#F0F2F5] border border-[#38C8E8]/50'
+                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
+                    }`}
+                  >
+                    Clássica
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={newRunMode === 'augments'}
+                    onClick={() => setNewRunMode('augments')}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
+                      newRunMode === 'augments'
+                        ? 'bg-[#1D1B14] text-amber-200 border border-amber-400/55'
+                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Augments</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Formato: Singles vs Doubles */}
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8793A1]">
+                  Formato
+                </span>
+                <div
+                  className="inline-grid grid-cols-2 border border-[#28313C] rounded bg-[#0B0E14] p-0.5"
+                  role="tablist"
+                  aria-label="Formato da Torre Roguelike"
                 >
-                  Doubles (VGC)
-                </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={newRunFormat === 'singles'}
+                    onClick={() => setNewRunFormat('singles')}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
+                      newRunFormat === 'singles'
+                        ? 'bg-[#1A2029] text-[#F0F2F5] border border-[#38C8E8]/50'
+                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
+                    }`}
+                  >
+                    Singles
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={newRunFormat === 'doubles'}
+                    onClick={() => setNewRunFormat('doubles')}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
+                      newRunFormat === 'doubles'
+                        ? 'bg-[#1A2029] text-[#F0F2F5] border border-[#38C8E8]/50'
+                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
+                    }`}
+                  >
+                    Doubles (VGC)
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -644,8 +738,8 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               <button
                 type="button"
                 disabled={mutatingRun || isSavesFull}
-                onClick={() => onStartRun(newRunFormat)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded text-sm font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={() => onStartRun(newRunFormat, newRunMode)}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded text-sm font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {mutatingRun ? (
                   <>
@@ -654,13 +748,21 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   </>
                 ) : (
                   <>
-                    <Swords className="w-4 h-4" />
+                    {newRunMode === 'augments' ? (
+                      <Sparkles className="w-4 h-4" />
+                    ) : (
+                      <Swords className="w-4 h-4" />
+                    )}
                     <span>
                       {isSavesFull
                         ? `Limite de ${maxSaves} saves atingido`
-                        : isEndedRun
-                          ? 'Nova Escalada Roguelike'
-                          : 'Iniciar Escalada Roguelike'}
+                        : newRunMode === 'augments'
+                          ? isEndedRun
+                            ? 'Nova Torre Augments'
+                            : 'Iniciar Torre Augments'
+                          : isEndedRun
+                            ? 'Nova Escalada Roguelike'
+                            : 'Iniciar Escalada Roguelike'}
                     </span>
                   </>
                 )}
@@ -706,7 +808,8 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#38C8E8]">
                 <span>
-                  Torre Roguelike · {activeRun.formatLabel} · Draft Inicial ({selectedStarterIds.length}/
+                  {activeRun.towerMode === 'augments' ? 'Torre Augments' : 'Torre Roguelike'} ·{' '}
+                  {activeRun.formatLabel} · Draft Inicial ({selectedStarterIds.length}/
                   {starterTarget})
                 </span>
                 {(activeRun.dateLabel || weekly) && (
@@ -729,8 +832,9 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 Escolha {starterTarget} de {poolSize} Pokémon Base para iniciar
               </h2>
               <p className="text-xs text-[#8793A1]">
-                Pool sorteado aleatoriamente para a sua conta. Seus {starterTarget} escolhidos
-                começam no Andar 1 (4v4) e evoluem conforme você vence andares.
+                {activeRun.towerMode === 'augments'
+                  ? `Pool sorteado aleatoriamente para a sua conta. Após confirmar seus ${starterTarget} iniciais, você escolherá seu 1º Augment antes da batalha do Andar 1.`
+                  : `Pool sorteado aleatoriamente para a sua conta. Seus ${starterTarget} escolhidos começam no Andar 1 (4v4) e evoluem conforme você vence andares.`}
               </p>
             </div>
 
@@ -767,10 +871,10 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               </span>
               <span className="text-[#8793A1]">
                 {isComplete
-                  ? 'Equipe inicial pronta! Confirme para entrar no Andar 1.'
-                  : `Selecione mais ${starterTarget - selectedStarterIds.length} ${
-                      starterTarget - selectedStarterIds.length === 1 ? 'Pokémon' : 'Pokémon'
-                    }.`}
+                  ? activeRun.towerMode === 'augments'
+                    ? 'Equipe inicial pronta! Confirme para escolher seu 1º Augment no Andar 1.'
+                    : 'Equipe inicial pronta! Confirme para entrar no Andar 1.'
+                  : `Selecione mais ${starterTarget - selectedStarterIds.length} Pokémon.`}
               </span>
             </div>
 
@@ -789,12 +893,17 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 type="button"
                 disabled={!isComplete || mutatingRun}
                 onClick={() => onPickChoice({ choiceIds: selectedStarterIds })}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 {mutatingRun ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     <span>Confirmando...</span>
+                  </>
+                ) : activeRun.towerMode === 'augments' ? (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Confirmar {starterTarget} Iniciais e Escolher 1º Augment</span>
                   </>
                 ) : (
                   <>
@@ -835,17 +944,43 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   }
 
   // ==========================================================
+  // FASE 1.5: ESCOLHA DE AUGMENT ESTILO TFT (ANDARES 1, 5 E 10)
+  // ==========================================================
+  if (activeRun.phase === 'augment_draft' && activeRun.pendingAugmentDraft) {
+    return (
+      <TowerAugmentDraftView
+        run={activeRun}
+        draft={activeRun.pendingAugmentDraft}
+        savesCount={savesCount}
+        maxSaves={maxSaves}
+        mutatingRun={mutatingRun}
+        onPickAugment={onPickAugment}
+        onRerollSlot={onRerollAugmentSlot}
+        onPauseRun={onPauseRun}
+        onAbandonRun={onAbandonRun}
+      />
+    );
+  }
+
+  // ==========================================================
   // FASE 2: RECOMPENSA PÓS-VITÓRIA (EVOLUÇÕES RAMIFICADAS + LOJA + DRAFT DE +1 POKÉMON)
   // ==========================================================
   if (activeRun.phase === 'reward_draft') {
+    const isAugmentsMode = activeRun.towerMode === 'augments';
+    const mods = activeRun.augmentModifiers;
+    const isRecruitBlocked = Boolean(mods?.recruitBlocked);
+    const forceFinalFloor = mods?.forceFinalEvolutionFloor ?? 7;
+    const isNextFloorAugmentMilestone =
+      isAugmentsMode && (activeRun.currentFloor === 5 || activeRun.currentFloor === 10);
     const isPartyFull = activeRun.party.length >= 6;
-    const hasPendingRecruitment = activeRun.pendingChoices.length > 0;
+    const hasPendingRecruitment = activeRun.pendingChoices.length > 0 && !isRecruitBlocked;
     const selectedChoice = activeRun.pendingChoices.find(
       (c) => c.choiceId === pendingSwapChoiceId
     );
     const pendingBranches = activeRun.pendingBranchEvolutions || [];
     const hasPendingBranch = pendingBranches.length > 0;
-    const canProceedToNextFloor = !hasPendingBranch && (!hasPendingRecruitment || isPartyFull);
+    const canProceedToNextFloor =
+      !hasPendingBranch && (!hasPendingRecruitment || isPartyFull || isRecruitBlocked);
     const coins = activeRun.coins ?? 0;
     const lastCoinsEarned = activeRun.lastCoinsEarned ?? 0;
     const shop = activeRun.shop;
@@ -859,6 +994,19 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
     const itemCost = shop?.costs?.itemSwap ?? 70;
     const moveCost = shop?.costs?.moveSwap ?? 90;
     const abilityCost = shop?.costs?.abilitySwap ?? 80;
+    const baseItemCost = shop?.costs?.baseItemSwap ?? itemCost;
+    const baseMoveCost = shop?.costs?.baseMoveSwap ?? moveCost;
+    const baseAbilityCost = shop?.costs?.baseAbilitySwap ?? abilityCost;
+    const isItemShopBlocked = Boolean(shop?.itemShopBlocked);
+    const freeShopRerolls = shop?.freeShopRerollsRemaining ?? 0;
+    const freeRecruitRerolls = mods?.freeRecruitRerollsRemaining ?? 0;
+
+    const formatTabCost = (cost: number, base: number, blocked = false) => {
+      if (blocked) return 'Bloqueado';
+      if (cost === 0) return 'Grátis';
+      if (cost < base) return `${cost}`;
+      return `${cost}`;
+    };
 
     const teammateItemsInDoubles = new Set(
       activeRun.format === 'doubles'
@@ -915,6 +1063,24 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
       }
     };
 
+    const handleRerollShop = async () => {
+      setShopNotice(null);
+      const res = await onRerollShop();
+      if (res.ok) {
+        setSelectedShopItem('');
+        setShopNotice('Vitrine de itens atualizada gratuitamente!');
+      }
+    };
+
+    const handleRerollRecruit = async () => {
+      setPendingSwapChoiceId(null);
+      await onRerollRecruit();
+    };
+
+    const proceedButtonLabel = isNextFloorAugmentMilestone
+      ? `Escolher Augment do Andar ${activeRun.currentFloor}`
+      : `Avançar para o Andar ${activeRun.currentFloor}`;
+
     return (
       <section className="gls-panel overflow-hidden">
         <div className="h-[2px] w-full" style={{ background: 'var(--gls-rainbow)' }} />
@@ -929,7 +1095,8 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   ANDAR {activeRun.floorsCleared} VENCIDO · PRÓXIMO: ANDAR {activeRun.currentFloor}/
                   {activeRun.totalFloors}
                 </span>
-                {activeRun.currentFloor >= 7 && (
+                {isAugmentsMode && <span className="text-amber-300">· MODO AUGMENTS</span>}
+                {activeRun.currentFloor >= forceFinalFloor && (
                   <span className="text-[#38C8E8]">· FASE FINAL (100% EVOLUÍDOS)</span>
                 )}
                 {activeRun.isToday === false && activeRun.dateLabel && (
@@ -940,16 +1107,18 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 className="text-xl sm:text-2xl font-bold text-[#F0F2F5]"
                 style={{ fontFamily: 'Space Grotesk, sans-serif' }}
               >
-                Preparação entre Batalhas · Loja & Recrutamento
+                Preparação entre Batalhas · Loja &amp; Recrutamento
               </h2>
               <p className="text-xs text-[#8793A1]">
                 {hasPendingBranch
                   ? 'Escolha primeiro a evolução ramificada da sua equipe. Depois recrute e use a Loja da Torre antes de avançar.'
-                  : !hasPendingRecruitment
-                    ? 'Recrutamento concluído! Aproveite a Loja da Torre para ajustar itens, golpes ou habilidades e clique em avançar quando estiver pronto.'
-                    : isPartyFull
-                      ? 'Recrute um reforço (opcional) e use a Loja da Torre à vontade — você só avança para o próximo andar quando clicar em continuar.'
-                      : `Escolha 1 das 3 opções para expandir sua equipe (${activeRun.party.length} → ${activeRun.party.length + 1}/6) e use a Loja da Torre antes de avançar.`}
+                  : isRecruitBlocked
+                    ? `Recrutamento bloqueado por ${mods?.recruitBlockedBy || 'Augment de Risco'}. Use a Loja da Torre e avance quando estiver pronto.`
+                    : !hasPendingRecruitment
+                      ? 'Recrutamento concluído! Aproveite a Loja da Torre para ajustar itens, golpes ou habilidades e clique em avançar quando estiver pronto.'
+                      : isPartyFull
+                        ? 'Recrute um reforço (opcional) e use a Loja da Torre à vontade — você só avança para o próximo andar quando clicar em continuar.'
+                        : `Escolha 1 das ${activeRun.pendingChoices.length} opções para expandir sua equipe (${activeRun.party.length} → ${activeRun.party.length + 1}/6) e use a Loja da Torre antes de avançar.`}
               </p>
             </div>
 
@@ -986,14 +1155,24 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                     setPendingSwapChoiceId(null);
                     onPickChoice({ proceed: true });
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  <span>Avançar para o Andar {activeRun.currentFloor}</span>
+                  <span>{proceedButtonLabel}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
           </div>
+
+          {/* HUD de Augments ativos durante a preparação */}
+          {isAugmentsMode && (
+            <div className="border-b border-[#1D2430] pb-4">
+              <ActiveAugmentsStrip
+                augments={activeRun.activeAugments || []}
+                currentFloor={activeRun.currentFloor}
+              />
+            </div>
+          )}
 
           {/* Banner de evoluções ocorridas nesta vitória */}
           {activeRun.lastEvolutions.length > 0 && (
@@ -1151,11 +1330,13 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                     className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
                       shopTab === 'item'
                         ? 'bg-[#1A2029] text-[#F0F2F5] border border-amber-400/50'
-                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
+                        : isItemShopBlocked
+                          ? 'text-amber-300/70 hover:text-amber-200 border border-transparent'
+                          : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
                     }`}
                   >
                     <Package className="w-3.5 h-3.5" />
-                    <span>Item ({itemCost})</span>
+                    <span>Item ({formatTabCost(itemCost, baseItemCost, isItemShopBlocked)})</span>
                   </button>
                   <button
                     type="button"
@@ -1172,7 +1353,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                     }`}
                   >
                     <Wand2 className="w-3.5 h-3.5" />
-                    <span>Golpe ({moveCost})</span>
+                    <span>Golpe ({formatTabCost(moveCost, baseMoveCost)})</span>
                   </button>
                   <button
                     type="button"
@@ -1189,7 +1370,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Habilidade ({abilityCost})</span>
+                    <span>Habilidade ({formatTabCost(abilityCost, baseAbilityCost)})</span>
                   </button>
                 </div>
               </div>
@@ -1256,46 +1437,92 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
 
               {/* Passo 2 da Loja: Conteúdo da Aba */}
               {shopMember && shopTab === 'item' && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8793A1] flex flex-wrap items-center gap-1.5">
-                        <span>
-                          2. Escolha o novo item para{' '}
-                          <span className="text-[#F0F2F5]">{shopMember.species}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-mono text-amber-300">
-                          <span>(atual:</span>
-                          {shopMember.item && (
-                            <ItemSprite
-                              name={shopMember.item}
-                              className="w-3.5 h-3.5 object-contain shrink-0"
-                              loading="lazy"
-                            />
-                          )}
-                          <span>{shopMember.item || 'Sem item'})</span>
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[#6E7C8C]">
-                        Estoque aleatório deste andar · {shop.items.length} itens competitivos sorteados
+                isItemShopBlocked ? (
+                  <div className="rounded border border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-xs text-amber-200">
+                      <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <div className="font-semibold text-[#F0F2F5]">
+                          Loja de Itens bloqueada pelo Augment {shop?.itemShopBlockedBy || 'de Risco'}
+                        </div>
+                        <p className="text-amber-200/85">
+                          Você ainda pode trocar golpes e habilidades da sua equipe normalmente nas
+                          outras abas da Loja.
+                        </p>
                       </div>
                     </div>
                     <button
                       type="button"
-                      disabled={mutatingRun || !selectedShopItem || coins < itemCost}
-                      onClick={() => void handleBuyItem()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold bg-amber-400 text-[#080A0E] hover:bg-amber-300 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      onClick={() => setShopTab('move')}
+                      className="px-3 py-1.5 rounded text-xs font-semibold bg-[#1A2029] text-[#F0F2F5] border border-[#28313C] hover:border-[#38C8E8] shrink-0 cursor-pointer"
                     >
-                      <Coins className="w-3.5 h-3.5" />
-                      <span>
-                        {selectedShopItem
-                          ? `Equipar ${selectedShopItem} (-${itemCost})`
-                          : `Selecione um item (${itemCost} moedas)`}
-                      </span>
+                      Ir para Troca de Golpes
                     </button>
                   </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8793A1] flex flex-wrap items-center gap-1.5">
+                          <span>
+                            2. Escolha o novo item para{' '}
+                            <span className="text-[#F0F2F5]">{shopMember.species}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-mono text-amber-300">
+                            <span>(atual:</span>
+                            {shopMember.item && (
+                              <ItemSprite
+                                name={shopMember.item}
+                                className="w-3.5 h-3.5 object-contain shrink-0"
+                                loading="lazy"
+                              />
+                            )}
+                            <span>{shopMember.item || 'Sem item'})</span>
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#6E7C8C]">
+                          Estoque aleatório deste andar · {shop.items.length} itens competitivos
+                          sorteados
+                          {itemCost < baseItemCost && (
+                            <span className="text-emerald-300 font-mono ml-1.5">
+                              · {itemCost === 0 ? 'GRÁTIS (Augment)' : `Desconto ativo (de ${baseItemCost} por ${itemCost})`}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {freeShopRerolls > 0 && (
+                          <button
+                            type="button"
+                            disabled={mutatingRun}
+                            onClick={() => void handleRerollShop()}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold text-[#38C8E8] bg-[#0B0E14] border border-[#38C8E8]/45 hover:border-[#38C8E8] transition-colors cursor-pointer disabled:opacity-45"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>Atualizar vitrine ({freeShopRerolls} grátis)</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={mutatingRun || !selectedShopItem || coins < itemCost}
+                          onClick={() => void handleBuyItem()}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold bg-amber-400 text-[#080A0E] hover:bg-amber-300 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                        >
+                          <Coins className="w-3.5 h-3.5" />
+                          <span>
+                            {selectedShopItem
+                              ? itemCost === 0
+                                ? `Equipar ${selectedShopItem} (Grátis)`
+                                : `Equipar ${selectedShopItem} (-${itemCost})`
+                              : itemCost === 0
+                                ? 'Selecione um item (Grátis)'
+                                : `Selecione um item (${itemCost} moedas)`}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
                     {shop.items.map((it) => {
                       const isCurrent = shopMember.item === it.name;
                       const blockedByFinal = Boolean(it.requiresNotFullyEvolved && shopMember.isFinalStage);
@@ -1348,6 +1575,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                     })}
                   </div>
                 </div>
+                )
               )}
 
               {shopMember && shopTab === 'move' && (
@@ -1392,8 +1620,12 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                         <Coins className="w-3.5 h-3.5" />
                         <span>
                           {selectedNewMove
-                            ? `Aprender ${selectedNewMove} (-${moveCost})`
-                            : `Selecione um golpe (${moveCost} moedas)`}
+                            ? moveCost === 0
+                              ? `Aprender ${selectedNewMove} (Grátis)`
+                              : `Aprender ${selectedNewMove} (-${moveCost})`
+                            : moveCost === 0
+                              ? 'Selecione um golpe (Grátis)'
+                              : `Selecione um golpe (${moveCost} moedas)`}
                         </span>
                       </button>
                     </div>
@@ -1474,8 +1706,12 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                       <Coins className="w-3.5 h-3.5" />
                       <span>
                         {selectedNewAbility
-                          ? `Aplicar ${selectedNewAbility} (-${abilityCost})`
-                          : `Selecione uma habilidade (${abilityCost} moedas)`}
+                          ? abilityCost === 0
+                            ? `Aplicar ${selectedNewAbility} (Grátis)`
+                            : `Aplicar ${selectedNewAbility} (-${abilityCost})`
+                          : abilityCost === 0
+                            ? 'Selecione uma habilidade (Grátis)'
+                            : `Selecione uma habilidade (${abilityCost} moedas)`}
                       </span>
                     </button>
                   </div>
@@ -1528,18 +1764,54 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             </div>
           )}
 
-          {/* RECRUTAMENTO: 3 cards de random seletivo (ou confirmação com botão de avançar) */}
-          {hasPendingRecruitment ? (
+          {/* RECRUTAMENTO: opções de random seletivo (ou aviso de bloqueio/conclusão) */}
+          {isRecruitBlocked ? (
+            <div className="rounded border border-amber-500/40 bg-amber-500/10 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs">
+                <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-semibold text-[#F0F2F5]">
+                    Recrutamento bloqueado por {mods?.recruitBlockedBy || 'Augment de Risco'}
+                  </div>
+                  <p className="text-amber-200/85">
+                    Sua equipe atual segue fortalecida para o próximo andar. Ajuste o que quiser na
+                    Loja acima e avance quando estiver pronto.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={mutatingRun || hasPendingBranch}
+                onClick={() => onPickChoice({ proceed: true })}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <span>{proceedButtonLabel}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : hasPendingRecruitment ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[#8793A1]">
-                  Recrute +1 Pokémon para o Andar {activeRun.currentFloor}{' '}
+                  Recrute +1 Pokémon ({activeRun.pendingChoices.length} opções) para o Andar{' '}
+                  {activeRun.currentFloor}{' '}
                   <span className="normal-case font-normal text-[#6E7C8C]">
                     (a Loja continua aberta após recrutar)
                   </span>
                 </div>
-                <div className="flex items-center gap-3">
-                  {activeRun.currentFloor >= 7 && (
+                <div className="flex flex-wrap items-center gap-3">
+                  {freeRecruitRerolls > 0 && (
+                    <button
+                      type="button"
+                      disabled={mutatingRun || hasPendingBranch}
+                      onClick={() => void handleRerollRecruit()}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold text-[#38C8E8] bg-[#0B0E14] border border-[#38C8E8]/45 hover:border-[#38C8E8] transition-colors cursor-pointer disabled:opacity-45"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Trocar opções ({freeRecruitRerolls} grátis)</span>
+                    </button>
+                  )}
+                  {activeRun.currentFloor >= forceFinalFloor && (
                     <span className="text-[11px] font-mono text-[#38C8E8]">
                       Apenas evoluções finais disponíveis
                     </span>
@@ -1560,7 +1832,11 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <div
+                className={`grid grid-cols-1 gap-3.5 ${
+                  activeRun.pendingChoices.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'
+                }`}
+              >
                 {activeRun.pendingChoices.map((choice) => (
                   <RoguelikeChoiceCard
                     key={choice.choiceId}
@@ -1606,9 +1882,9 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 type="button"
                 disabled={mutatingRun || hasPendingBranch}
                 onClick={() => onPickChoice({ proceed: true })}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
-                <span>Avançar para o Andar {activeRun.currentFloor}</span>
+                <span>{proceedButtonLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -1668,7 +1944,11 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   // FASE 3: PRONTO PARA DESAFIAR O ANDAR ATUAL
   // ==========================================================
   const boss = activeRun.currentBoss;
+  const isAugmentsMode = activeRun.towerMode === 'augments';
+  const readyPendingBranches = activeRun.pendingBranchEvolutions || [];
+  const hasReadyPendingBranch = readyPendingBranches.length > 0;
   const progressPercent = Math.round((activeRun.floorsCleared / activeRun.totalFloors) * 100);
+  const bossLevelSample = boss?.preview?.find((p) => typeof p.level === 'number')?.level;
 
   return (
     <div className="space-y-4">
@@ -1682,6 +1962,12 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               </span>
               <span aria-hidden="true">·</span>
               <span>{activeRun.formatLabel}</span>
+              {isAugmentsMode && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-amber-300">MODO AUGMENTS</span>
+                </>
+              )}
               {boss && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -1770,7 +2056,102 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             style={{ width: `${Math.max(4, progressPercent)}%` }}
           />
         </div>
+
+        {/* HUD de Augments ativos na fase Ready */}
+        {isAugmentsMode && (
+          <div className="pt-2 border-t border-[#1D2430]">
+            <ActiveAugmentsStrip
+              augments={activeRun.activeAugments || []}
+              currentFloor={activeRun.currentFloor}
+            />
+          </div>
+        )}
       </section>
+
+      {/* Aviso do último Augment aplicado */}
+      {isAugmentsMode && activeRun.lastAugmentNotice && (
+        <div className="rounded border border-[#38C8E8]/35 bg-[#0E1822] px-4 py-3 flex items-center gap-2.5 text-xs text-[#D7DFE8]">
+          <Sparkles className="w-4 h-4 text-[#38C8E8] shrink-0" />
+          <span>{activeRun.lastAugmentNotice}</span>
+        </div>
+      )}
+
+      {/* Evolução ramificada disparada por Augment instantâneo (ex: Pedra Precoce / Forma Suprema) */}
+      {hasReadyPendingBranch && (
+        <section className="gls-panel border border-[#38C8E8]/55 p-4 sm:p-5 space-y-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.08em] text-[#38C8E8]">
+              <GitBranch className="w-3.5 h-3.5" />
+              <span>Evolução Ramificada Liberada pelo Augment</span>
+            </div>
+            <h3 className="text-base font-bold text-[#F0F2F5]">
+              Escolha o destino evolutivo antes de entrar na batalha
+            </h3>
+          </div>
+
+          {readyPendingBranches.map((branch) => (
+            <div
+              key={`${branch.lineId}-${branch.partyIndex}`}
+              className="border border-[#28313C] rounded bg-[#0B0E14] p-4 space-y-3"
+            >
+              <div className="flex items-center gap-2.5 text-sm font-semibold text-[#F0F2F5]">
+                <SpriteBox
+                  dexNum={branch.fromDexNum}
+                  species={branch.fromSpecies}
+                  spriteId={branch.fromSpriteId}
+                  size="sm"
+                />
+                <span>{branch.fromSpecies} está pronto para evoluir! Escolha uma forma:</span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {branch.options.map((opt) => (
+                  <div
+                    key={opt.branchId}
+                    className="border border-[#28313C] hover:border-[#38C8E8]/70 rounded bg-[#111722] p-3.5 flex flex-col justify-between gap-3 transition-colors"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start gap-3">
+                        <SpriteBox
+                          dexNum={opt.preview.dexNum}
+                          species={opt.preview.species}
+                          spriteId={opt.preview.spriteId}
+                          size="md"
+                        />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="text-sm font-bold text-[#F0F2F5]">
+                            {opt.preview.species}
+                          </div>
+                          <div className="text-[11px] font-mono text-[#38C8E8]">
+                            {opt.preview.types.join(' / ')}
+                          </div>
+                          <div className="text-[11px] text-[#8793A1] font-mono truncate">
+                            {opt.preview.ability} · {opt.preview.item || 'Sem item'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={mutatingRun}
+                      onClick={() =>
+                        onChooseBranchEvolution({
+                          partyIndex: branch.partyIndex,
+                          branchId: opt.branchId,
+                        })
+                      }
+                      className="w-full py-2 px-3 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Evoluir para {opt.preview.species}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Coluna esquerda: Sua Equipe Roguelike com status de evolução */}
@@ -1821,7 +2202,9 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                           mon.isFinalStage ? 'text-[#38C8E8]' : 'text-[#8793A1]'
                         }`}
                       >
-                        {getStageLabel(mon)}
+                        {typeof mon.level === 'number'
+                          ? `Nv.${mon.level} · ${getStageLabel(mon)}`
+                          : getStageLabel(mon)}
                       </span>
                     </div>
                     <div className="text-[11px] font-mono text-[#8793A1]">
@@ -1884,7 +2267,12 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               <div className="border-b border-[#28313C] pb-3.5 space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#8793A1]">
                   <span>CHEFE DO ANDAR {String(boss.floor).padStart(2, '0')}</span>
-                  <span>{boss.teamSize} Pokémon</span>
+                  <span>
+                    {boss.teamSize} Pokémon
+                    {typeof bossLevelSample === 'number' && bossLevelSample !== 50
+                      ? ` · Nv.${bossLevelSample}`
+                      : ''}
+                  </span>
                 </div>
                 <h2
                   className="text-xl font-bold text-[#F0F2F5] flex items-center gap-2"
@@ -1895,6 +2283,11 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 </h2>
                 <p className="text-xs text-[#8793A1]">{boss.bossTitle}</p>
               </div>
+
+              {/* Augment do Chefe Marco visível ANTES da batalha (Andares 5, 10 e 15) */}
+              {boss.bossAugment && (
+                <BossAugmentCallout bossAugment={boss.bossAugment} bossName={boss.bossName} />
+              )}
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -1914,14 +2307,19 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  disabled={starting || mutatingRun}
+                  disabled={starting || mutatingRun || hasReadyPendingBranch}
                   onClick={onStartBattle}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded text-sm font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-60"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded text-sm font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {starting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
                       <span>Abrindo Arena...</span>
+                    </>
+                  ) : hasReadyPendingBranch ? (
+                    <>
+                      <GitBranch className="w-4 h-4" />
+                      <span>Escolha a evolução ramificada acima</span>
                     </>
                   ) : (
                     <>

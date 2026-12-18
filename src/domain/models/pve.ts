@@ -1,10 +1,14 @@
 export type PvEFormat = 'singles' | 'doubles';
 export type PvEDifficulty = 'tactical' | 'advanced' | 'master';
 export type PvEMode = 'daily' | 'tower';
+export type PvETowerMode = 'classic' | 'augments';
+export type PvEAugmentTier = 'silver' | 'gold' | 'prismatic';
+export type PvEAugmentCategory = 'economy' | 'team' | 'risk';
 export type PvETeamSource = 'rental' | 'own';
 export type PvERoguelikeRole = 'physical' | 'special' | 'bulky' | 'support';
 export type PvERoguelikePhase =
   | 'drafting_starter'
+  | 'augment_draft'
   | 'ready'
   | 'reward_draft'
   | 'defeated'
@@ -105,6 +109,7 @@ export interface PvERoguelikeMemberPreview extends PvEPokemonPreview {
   branchId?: string | null;
   setIndex?: number;
   setLabel?: string;
+  level?: number;
   battlesWon: number;
   nextEvolutionSpecies: string | null;
   nextEvolutionIsBranched?: boolean;
@@ -117,6 +122,7 @@ export interface PvERoguelikeChoice {
   stageIndex: number;
   branchId?: string | null;
   setIndex?: number;
+  levelOffset?: number;
   preview: PvERoguelikeMemberPreview;
 }
 
@@ -140,6 +146,59 @@ export interface PvEPendingBranchEvolution {
   targetStageIndex: number;
   autoTriggeredByFloor7?: boolean;
   options: PvEPendingBranchEvolutionOption[];
+}
+
+export interface PvETowerAugment {
+  id: string;
+  name: string;
+  tier: PvEAugmentTier;
+  tierLabel: string;
+  category: PvEAugmentCategory;
+  categoryLabel: string;
+  icon: string;
+  summary: string;
+  description: string;
+  drawback: string | null;
+  chosenFloor: number | null;
+}
+
+export interface PvEBossAugment {
+  id: string;
+  floor: number;
+  name: string;
+  icon: string;
+  summary: string;
+  description: string;
+}
+
+export interface PvEPendingAugmentDraft {
+  floor: number;
+  pickIndex: number;
+  totalPicks: number;
+  tier: PvEAugmentTier;
+  tierLabel: string;
+  options: PvETowerAugment[];
+  rerolledSlots: boolean[];
+  upcomingBossName: string | null;
+  upcomingBossAugment: PvEBossAugment | null;
+}
+
+export interface PvEAugmentModifiers {
+  shopDiscountPct: number;
+  coinsBonusPct: number;
+  interestRatePct: number;
+  interestMaxCoins: number;
+  playerLevelBonus: number;
+  enemyLevelBonus: number;
+  milestoneBossExtraLevelBonus: number;
+  recruitCount: number;
+  freeRecruitRerollsRemaining: number;
+  recruitBlocked: boolean;
+  recruitBlockedBy: string | null;
+  itemShopBlocked: boolean;
+  itemShopBlockedBy: string | null;
+  forceFinalEvolutionFloor: number;
+  coinPenaltyFloorsLeft: number;
 }
 
 export interface PvETowerShopItemOption {
@@ -172,8 +231,18 @@ export interface PvETowerShopState {
     itemSwap: number;
     moveSwap: number;
     abilitySwap?: number;
+    baseItemSwap?: number;
+    baseMoveSwap?: number;
+    baseAbilitySwap?: number;
   };
   items: PvETowerShopItemOption[];
+  stockSize?: number;
+  freeShopRerollsRemaining?: number;
+  freeAnyShopRemaining?: number;
+  freeMoveSwapRemaining?: number;
+  freeItemSwapRemaining?: number;
+  itemShopBlocked?: boolean;
+  itemShopBlockedBy?: string | null;
   moveOptionsByPartyIndex: PvETowerShopMoveOption[][];
   abilityOptionsByPartyIndex?: PvETowerShopAbilityOption[][];
 }
@@ -189,6 +258,7 @@ export interface PvERoguelikeBoss {
   bossTitle: string;
   teamSize: number;
   preview: PvERoguelikeMemberPreview[];
+  bossAugment?: PvEBossAugment | null;
 }
 
 export interface PvEWeeklyTowerInfo {
@@ -214,6 +284,8 @@ export interface PvETowerSaveSummary {
   themeName: string;
   format: PvEFormat;
   formatLabel: string;
+  towerMode?: PvETowerMode;
+  activeAugmentsCount?: number;
   phase: PvERoguelikePhase;
   currentFloor: number;
   totalFloors: number;
@@ -232,6 +304,7 @@ export interface PvERoguelikeRun {
   themeName?: string;
   isToday?: boolean;
   weekKey?: string;
+  towerMode?: PvETowerMode;
   format: PvEFormat;
   formatLabel: string;
   phase: PvERoguelikePhase;
@@ -246,6 +319,10 @@ export interface PvERoguelikeRun {
   pendingChoices: PvERoguelikeChoice[];
   pendingBranchEvolutions?: PvEPendingBranchEvolution[];
   lastEvolutions: PvEEvolutionEvent[];
+  activeAugments?: PvETowerAugment[];
+  pendingAugmentDraft?: PvEPendingAugmentDraft | null;
+  lastAugmentNotice?: string | null;
+  augmentModifiers?: PvEAugmentModifiers | null;
   shop?: PvETowerShopState;
   currentBoss: PvERoguelikeBoss | null;
   startedAt: string | null;

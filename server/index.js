@@ -3387,8 +3387,8 @@ app.post('/api/pve/tower/run/start', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Sessão inválida para iniciar a Torre.' });
     }
     presenceTracker.markOnline(userId);
-    const { format } = req.body ?? {};
-    const result = await pveManager.startTowerRun({ userId, format });
+    const { format, towerMode } = req.body ?? {};
+    const result = await pveManager.startTowerRun({ userId, format, towerMode });
     return res.json(result);
   } catch (err) {
     return res.status(400).json({
@@ -3419,6 +3419,42 @@ app.post('/api/pve/tower/run/pick', async (req, res) => {
     return res.status(400).json({
       ok: false,
       error: err instanceof Error ? err.message : 'Não foi possível registrar a escolha.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/augment/pick', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { augmentId } = req.body ?? {};
+    const result = await pveManager.chooseTowerAugment({ userId, augmentId });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível confirmar o Augment.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/augment/reroll', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { slotIndex } = req.body ?? {};
+    const result = await pveManager.rerollTowerAugmentSlot({ userId, slotIndex });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível trocar esta carta de Augment.',
     });
   }
 });
@@ -3467,6 +3503,40 @@ app.post('/api/pve/tower/run/shop/buy', async (req, res) => {
     return res.status(400).json({
       ok: false,
       error: err instanceof Error ? err.message : 'Não foi possível concluir a compra na loja.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/shop/reroll', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const result = await pveManager.rerollTowerShopStock({ userId });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível atualizar a vitrine da loja.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/recruit/reroll', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const result = await pveManager.rerollTowerRecruitChoices({ userId });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível atualizar as opções de recrutamento.',
     });
   }
 });

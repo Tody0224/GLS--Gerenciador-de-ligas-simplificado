@@ -2364,14 +2364,16 @@ export function getCuratedShopMovesForMember(member, format = 'singles', limit =
 }
 
 /**
- * A partir do Andar 7, todas as ofertas de recrutamento são 100% estágio final evoluído.
+ * A partir do Andar 7 (ou antes com Augments), todas as ofertas de recrutamento são 100% estágio final evoluído.
  */
-export function getRecruitStageForFloor(line, floorNumber) {
+export function getRecruitStageForFloor(line, floorNumber, options = {}) {
   if (!line) return 0;
   const maxIdx = line.stages.length - 1;
-  if (floorNumber >= 7) return maxIdx;
-  if (floorNumber <= 3) return 0;
-  return Math.min(maxIdx, maxIdx === 2 ? 1 : 0);
+  const forceFinalFloor = Math.max(1, Number(options.forceFinalFloor) || 7);
+  if (options.forceFinal || floorNumber >= forceFinalFloor) return maxIdx;
+  const baseStage = floorNumber <= 3 ? 0 : Math.min(maxIdx, maxIdx === 2 ? 1 : 0);
+  const boost = Math.max(0, Number(options.stageBoost) || 0);
+  return Math.min(maxIdx, baseStage + boost);
 }
 
 export function getNextEvolutionInfo(lineId, stageIndex, battlesWon) {
@@ -2396,7 +2398,7 @@ export function getNextEvolutionInfo(lineId, stageIndex, battlesWon) {
   };
 }
 
-export function buildMemberPreview(member, format = 'singles') {
+export function buildMemberPreview(member, format = 'singles', options = {}) {
   const line = getEvolutionLine(member.lineId);
   if (!line) return null;
   const resolved = getBuildForMember(member, format);
@@ -2404,6 +2406,16 @@ export function buildMemberPreview(member, format = 'singles') {
   const { stage, stageIdx } = resolved;
   const sp = Dex.species.get(stage.species);
   const nextEvo = getNextEvolutionInfo(member.lineId, stageIdx, member.battlesWon || 0);
+  const explicitLevelBase =
+    typeof options.explicitLevelBase === 'number' ? options.explicitLevelBase : null;
+  const teamLevelBonus = Number(options.teamLevelBonus) || 0;
+  const computedLevel =
+    explicitLevelBase !== null
+      ? Math.max(
+          1,
+          Math.min(100, explicitLevelBase + teamLevelBonus + (Number(member.levelOffset) || 0))
+        )
+      : undefined;
 
   return {
     lineId: line.lineId,
@@ -2418,6 +2430,7 @@ export function buildMemberPreview(member, format = 'singles') {
     nextEvolutionSpecies: nextEvo?.nextSpecies || null,
     nextEvolutionIsBranched: Boolean(nextEvo?.isBranched),
     battlesUntilEvolution: nextEvo?.battlesRemaining ?? null,
+    ...(typeof computedLevel === 'number' ? { level: computedLevel } : {}),
     species: sp && sp.exists ? sp.name : stage.species,
     speciesId: sp && sp.exists ? sp.id : stage.species.toLowerCase().replace(/[^a-z0-9]/g, ''),
     spriteId: sp && sp.exists && sp.spriteid ? sp.spriteid : stage.species.toLowerCase().replace(/[^a-z0-9-]/g, ''),
@@ -2433,9 +2446,13 @@ export function buildMemberPreview(member, format = 'singles') {
 /**
  * Converte a equipe atual da run roguelike em PokéPaste válido para Showdown,
  * garantindo Item Clause (itens únicos) em Doubles e 0 Terastallization.
+ * No modo Augments, aplica nível explícito por Pokémon (ex.: Nv. 50 + bônus de Augment).
  */
-export function buildRoguelikePartyPokePaste(party, format = 'singles') {
+export function buildRoguelikePartyPokePaste(party, format = 'singles', options = {}) {
   const normalizedFormat = format === 'doubles' ? 'doubles' : 'singles';
+  const explicitLevelBase =
+    typeof options.explicitLevelBase === 'number' ? options.explicitLevelBase : null;
+  const teamLevelBonus = Number(options.teamLevelBonus) || 0;
   const usedItems = new Set();
 
   const blocks = party
@@ -2459,7 +2476,13 @@ export function buildRoguelikePartyPokePaste(party, format = 'singles') {
         `${stage.species} @ ${chosenItem}`,
         `Ability: ${resolved.ability}`,
       ];
-      if (normalizedFormat === 'doubles') {
+      if (explicitLevelBase !== null) {
+        const memberLevel = Math.max(
+          1,
+          Math.min(100, explicitLevelBase + teamLevelBonus + (Number(member.levelOffset) || 0))
+        );
+        lines.push(`Level: ${memberLevel}`);
+      } else if (normalizedFormat === 'doubles') {
         lines.push('Level: 50');
       }
       lines.push(`EVs: ${resolved.evs}`);
@@ -2475,11 +2498,11 @@ export function buildRoguelikePartyPokePaste(party, format = 'singles') {
 }
 
 /**
- * Random Seletivo: sorteia 3 opções distintas de Pokémon garantindo:
+ * Random Seletivo: sorteia opções distintas de Pokémon garantindo:
  * - Nenhuma linha evolutiva repetida com a equipe atual
  * - Papéis variados (prioriza papéis que faltam na equipe)
- * - Tipos primários distintos entre as 3 escolhas
- * - A partir do Andar 7, apenas Pokémon totalmente evoluídos (estágio final)
+ * - Tipos primários distintos entre as escolhas
+ * - A partir do Andar 7 (ou antes com Augments), apenas Pokémon totalmente evoluídos (estágio final)
  * - Sorteia também variante de moveset (setIndex) e ramo evolutivo quando já no estágio final
  */
 export function rollSelectiveRandomChoices({
@@ -2488,10 +2511,22 @@ export function rollSelectiveRandomChoices({
   format = 'singles',
   seedKey = '',
   count = 3,
+  excludeLineIds = [],
+  forceFinalFloor = 7,
+  stageBoost = 0,
+  forceFinal = false,
+  bonusLevel = 0,
+  explicitLevelBase = null,
+  teamLevelBonus = 0,
 }) {
+  if (count <= 0) return [];
   const rng = createSeededRng(hashSeed(`${seedKey}:${floorNumber}:${party.length}`));
-  const ownedLines = new Set(party.map((m) => m.lineId));
-  const available = ROGUELIKE_EVOLUTION_LINES.filter((line) => !ownedLines.has(line.lineId));
+  const ownedLines = new Set([...party.map((m) => m.lineId), ...(excludeLineIds || [])]);
+  let available = ROGUELIKE_EVOLUTION_LINES.filter((line) => !ownedLines.has(line.lineId));
+  if (available.length < count) {
+    const strictlyOwned = new Set(party.map((m) => m.lineId));
+    available = ROGUELIKE_EVOLUTION_LINES.filter((line) => !strictlyOwned.has(line.lineId));
+  }
 
   const roleCount = { physical: 0, special: 0, bulky: 0, support: 0 };
   for (const m of party) {
@@ -2508,6 +2543,7 @@ export function rollSelectiveRandomChoices({
 
   const chosenLines = [];
   const chosenPrimaryTypes = new Set();
+  const stageOpts = { forceFinalFloor, stageBoost, forceFinal };
 
   for (let i = 0; i < count; i++) {
     const preferredRole = sortedRoles[i % sortedRoles.length];
@@ -2517,7 +2553,7 @@ export function rollSelectiveRandomChoices({
     let best = null;
     let bestScore = -Infinity;
     for (const line of remaining) {
-      const stageIdx = getRecruitStageForFloor(line, floorNumber);
+      const stageIdx = getRecruitStageForFloor(line, floorNumber, stageOpts);
       const stage = resolveStageFromLine(line, stageIdx);
       const sp = Dex.species.get(stage.species);
       const primaryType = sp?.types?.[0] || 'Normal';
@@ -2532,7 +2568,7 @@ export function rollSelectiveRandomChoices({
 
     if (best) {
       chosenLines.push(best);
-      const stageIdx = getRecruitStageForFloor(best, floorNumber);
+      const stageIdx = getRecruitStageForFloor(best, floorNumber, stageOpts);
       const stage = resolveStageFromLine(best, stageIdx);
       const sp = Dex.species.get(stage.species);
       if (sp?.types?.[0]) chosenPrimaryTypes.add(sp.types[0]);
@@ -2540,14 +2576,16 @@ export function rollSelectiveRandomChoices({
   }
 
   return chosenLines.map((line, idx) => {
-    const stageIndex = getRecruitStageForFloor(line, floorNumber);
+    const stageIndex = getRecruitStageForFloor(line, floorNumber, stageOpts);
     const branches = getStageBranches(line, stageIndex);
     const branchId =
       branches.length > 0 ? branches[Math.floor(rng() * branches.length)].branchId : null;
     const setIndex = Math.floor(rng() * 2);
+    const levelOffset = Number(bonusLevel) || 0;
     const preview = buildMemberPreview(
-      { lineId: line.lineId, stageIndex, branchId, setIndex, battlesWon: 0 },
-      format
+      { lineId: line.lineId, stageIndex, branchId, setIndex, battlesWon: 0, levelOffset },
+      format,
+      { explicitLevelBase, teamLevelBonus }
     );
     return {
       choiceId: `${line.lineId}-s${stageIndex}${branchId ? `-${branchId}` : ''}-v${setIndex}-${idx}`,
@@ -2555,6 +2593,7 @@ export function rollSelectiveRandomChoices({
       stageIndex,
       branchId,
       setIndex,
+      levelOffset,
       preview,
     };
   });
@@ -2562,15 +2601,21 @@ export function rollSelectiveRandomChoices({
 
 /**
  * Aplica XP de vitória à equipe atual e evolui Pokémon que atingiram o marco.
- * - A partir da entrada no Andar 7 (clearedFloor >= 6), TODOS os Pokémon pendentes evoluem
- *   automaticamente para o estágio final (zero Pokémon não evoluídos no andar 7+).
+ * - A partir da entrada no Andar 7 (ou antes com Augments), TODOS os Pokémon pendentes evoluem
+ *   automaticamente para o estágio final.
  * - Se o próximo estágio for ramificado (ex: Scyther -> Scizor ou Kleavor), retorna
  *   `pendingBranchEvolutions` para o jogador escolher o ramo desejado antes da próxima batalha.
  */
-export function advancePartyEvolutions({ party = [], clearedFloor = 1, format = 'singles' }) {
+export function advancePartyEvolutions({
+  party = [],
+  clearedFloor = 1,
+  format = 'singles',
+  forceFinalFloor = 7,
+}) {
   const evolutions = [];
   const pendingBranchEvolutions = [];
-  const forceFinalEvolution = clearedFloor >= 6; // Entrando no Andar 7+
+  const safeForceFinalFloor = Math.max(1, Number(forceFinalFloor) || 7);
+  const forceFinalEvolution = clearedFloor >= safeForceFinalFloor - 1;
 
   const nextParty = party.map((member, partyIndex) => {
     const line = getEvolutionLine(member.lineId);
@@ -2620,8 +2665,6 @@ export function advancePartyEvolutions({ party = [], clearedFloor = 1, format = 
           })),
         });
 
-        // Se for linha de 3 estágios indo de 0 direto pra 2 (Floor 7+), mantém no estágio intermediário
-        // até o jogador escolher o ramo final (obrigatório antes de iniciar o Andar 7).
         const interimStage = targetStage - prevStage > 1 ? targetStage - 1 : prevStage;
         return {
           ...member,
@@ -2698,6 +2741,9 @@ export function buildRoguelikeBossForFloor({
   format = 'singles',
   seedKey = '',
   excludeLineIds = [],
+  transformMembers = null,
+  explicitLevelBase = null,
+  teamLevelBonus = 0,
 }) {
   const rng = createSeededRng(hashSeed(`boss:${seedKey}:f${floorNumber}`));
   const teamSize = Math.min(6, Math.max(4, floorNumber + 3));
@@ -2707,7 +2753,7 @@ export function buildRoguelikeBossForFloor({
   // Escala peso de BST nos andares mais altos para dificuldade crescente real
   const bstWeight = floorNumber >= 12 ? 0.032 : floorNumber >= 9 ? 0.02 : floorNumber >= 7 ? 0.012 : 0;
 
-  const pickedMembers = [];
+  let pickedMembers = [];
   const usedLineIds = new Set();
 
   for (let i = 0; i < teamSize; i++) {
@@ -2770,13 +2816,24 @@ export function buildRoguelikeBossForFloor({
     });
   }
 
-  const pokePasteText = buildRoguelikePartyPokePaste(pickedMembers, format);
+  if (typeof transformMembers === 'function') {
+    const transformed = transformMembers(pickedMembers);
+    if (Array.isArray(transformed) && transformed.length > 0) {
+      pickedMembers = transformed;
+    }
+  }
+
+  const pokePasteText = buildRoguelikePartyPokePaste(pickedMembers, format, {
+    explicitLevelBase,
+    teamLevelBonus,
+  });
   const preview = pickedMembers
-    .map((m) => buildMemberPreview(m, format))
+    .map((m) => buildMemberPreview(m, format, { explicitLevelBase, teamLevelBonus }))
     .filter(Boolean);
 
   return {
     teamSize: pickedMembers.length,
+    members: pickedMembers,
     pokePasteText,
     preview,
   };

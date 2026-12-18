@@ -9,6 +9,8 @@ import {
   getTodayDateKey,
   getTowerFloorMeta,
   MAX_DAILY_RANKED_ATTEMPTS,
+  ROGUELIKE_AUGMENTS_DOUBLES_FORMAT,
+  ROGUELIKE_AUGMENTS_SINGLES_FORMAT,
   ROGUELIKE_DOUBLES_FORMAT,
   ROGUELIKE_SINGLES_FORMAT,
   TOWER_SECTORS,
@@ -35,6 +37,19 @@ import {
   TOWER_SHOP_COSTS,
   TOWER_SHOP_ITEMS,
 } from './roguelikeTowerEngine.js';
+import {
+  applyAugmentImmediateEffects,
+  applyBossAugmentToMembers,
+  AUGMENT_BASE_LEVEL,
+  AUGMENT_TIER_LABELS,
+  computeAugmentModifiers,
+  getBossAugmentForFloor,
+  getPlayerAugmentById,
+  PLAYER_AUGMENT_FLOORS,
+  rerollAugmentDraftSlot,
+  rollAugmentDraftForFloor,
+  serializePlayerAugment,
+} from './towerAugments.js';
 
 const { Dex } = showdownPkg;
 
@@ -130,10 +145,12 @@ export class PvEManager {
 
   isSaveableTowerRun(run) {
     if (!run || !run.runId) return false;
-    if (!['drafting_starter', 'ready', 'reward_draft'].includes(run.phase)) return false;
+    if (!['drafting_starter', 'augment_draft', 'ready', 'reward_draft'].includes(run.phase)) {
+      return false;
+    }
     if (run.phase === 'drafting_starter' && (run.pendingChoices || []).length !== 6) return false;
     if (
-      (run.phase === 'ready' || run.phase === 'reward_draft') &&
+      (run.phase === 'ready' || run.phase === 'reward_draft' || run.phase === 'augment_draft') &&
       (run.party || []).length < 4
     ) {
       return false;
@@ -217,6 +234,9 @@ export class PvEManager {
         dexNum: p.dexNum,
       }));
 
+    const towerMode = run.towerMode === 'augments' ? 'augments' : 'classic';
+    const activeAugmentsCount = Array.isArray(run.activeAugments) ? run.activeAugments.length : 0;
+
     return {
       runId: run.runId,
       dateKey: cycleKey,
@@ -226,6 +246,8 @@ export class PvEManager {
       format,
       formatLabel:
         format === 'doubles' ? 'Doubles (VGC · Escolhe 4)' : 'Singles (Gen 9)',
+      towerMode,
+      activeAugmentsCount,
       phase: run.phase,
       currentFloor: Math.max(1, Math.min(TOWER_TOTAL_FLOORS, Number(run.currentFloor) || 1)),
       totalFloors: TOWER_TOTAL_FLOORS,
@@ -275,12 +297,80 @@ export class PvEManager {
     };
   }
 
+  ensureFloorUsage(run, floorNum) {
+    const safeFloor = Math.max(1, Number(floorNum ?? run?.currentFloor) || 1);
+    const prevRuntime = run?.augmentRuntime || {};
+    const prevUsage =
+      prevRuntime.floorUsage && prevRuntime.floorUsage.floor === safeFloor
+        ? { ...prevRuntime.floorUsage }
+        : {
+            floor: safeFloor,
+            shopRerollsUsed: 0,
+            freeAnyUsed: 0,
+            freeMoveUsed: 0,
+            freeItemUsed: 0,
+            recruitRerollsUsed: 0,
+          };
+    return {
+      ...prevRuntime,
+      floorUsage: prevUsage,
+    };
+  }
+
+  buildBossDataForRun({ run, floorNum, format, cycleKey }) {
+    const towerMode = run?.towerMode === 'augments' ? 'augments' : 'classic';
+    const mods = computeAugmentModifiers(run);
+    const floorMeta = getTowerFloorMeta(floorNum, cycleKey);
+    const bossAugment =
+      towerMode === 'augments'
+        ? getBossAugmentForFloor({ floorNumber: floorNum, cycleKey })
+        : null;
+    const extraEnemyLevelBonus =
+      towerMode === 'augments'
+        ? mods.enemyLevelBonus + (floorMeta.isMilestone ? mods.milestoneBossExtraLevelBonus : 0)
+        : 0;
+    const explicitLevelBase = towerMode === 'augments' ? AUGMENT_BASE_LEVEL : null;
+
+    const bossData = buildRoguelikeBossForFloor({
+      floorNumber: floorNum,
+      format,
+      seedKey: `daily-tower-${cycleKey}`,
+      excludeLineIds: [],
+      explicitLevelBase,
+      transformMembers:
+        towerMode === 'augments' && (bossAugment || extraEnemyLevelBonus !== 0)
+          ? (members) =>
+              applyBossAugmentToMembers({
+                members,
+                bossAugment,
+                format,
+                extraEnemyLevelBonus,
+              }).members
+          : null,
+    });
+
+    return {
+      bossData,
+      bossAugment,
+      floorMeta,
+    };
+  }
+
   serializeTowerRun(run, currentCycleKey = getTodayDateKey()) {
     if (!run || !run.runId) return null;
     const format = run.format === 'doubles' ? 'doubles' : 'singles';
+    const towerMode = run.towerMode === 'augments' ? 'augments' : 'classic';
     const cycleKey = run.dateKey || run.weekKey || currentCycleKey;
+    const mods = computeAugmentModifiers(run);
+    const explicitLevelBase = towerMode === 'augments' ? AUGMENT_BASE_LEVEL : null;
+
     const party = (run.party || [])
-      .map((member) => buildMemberPreview(member, format))
+      .map((member) =>
+        buildMemberPreview(member, format, {
+          explicitLevelBase,
+          teamLevelBonus: mods.playerLevelBonus,
+        })
+      )
       .filter(Boolean);
 
     const pendingChoices = (run.pendingChoices || [])
@@ -291,9 +381,14 @@ export class PvEManager {
             stageIndex: choice.stageIndex || 0,
             branchId: choice.branchId || null,
             setIndex: choice.setIndex || 0,
+            levelOffset: Number(choice.levelOffset) || 0,
             battlesWon: 0,
           },
-          format
+          format,
+          {
+            explicitLevelBase,
+            teamLevelBonus: mods.playerLevelBonus,
+          }
         );
         if (!preview) return null;
         return {
@@ -302,6 +397,7 @@ export class PvEManager {
           stageIndex: choice.stageIndex || 0,
           branchId: choice.branchId || null,
           setIndex: choice.setIndex || 0,
+          levelOffset: Number(choice.levelOffset) || 0,
           preview,
         };
       })
@@ -319,7 +415,10 @@ export class PvEManager {
           partyIndex: pending.partyIndex,
           lineId: member.lineId,
           fromSpecies: pending.fromSpecies,
-          fromSpriteId: fromSp?.exists && fromSp.spriteid ? fromSp.spriteid : String(pending.fromSpecies || '').toLowerCase(),
+          fromSpriteId:
+            fromSp?.exists && fromSp.spriteid
+              ? fromSp.spriteid
+              : String(pending.fromSpecies || '').toLowerCase(),
           fromDexNum: fromSp?.exists ? fromSp.num : 0,
           targetStageIndex: pending.targetStageIndex,
           autoTriggeredByFloor7: Boolean(pending.autoTriggeredByFloor7),
@@ -331,7 +430,11 @@ export class PvEManager {
                   stageIndex: pending.targetStageIndex,
                   branchId,
                 },
-                format
+                format,
+                {
+                  explicitLevelBase,
+                  teamLevelBonus: mods.playerLevelBonus,
+                }
               );
               return preview ? { branchId, preview } : null;
             })
@@ -341,15 +444,14 @@ export class PvEManager {
       .filter(Boolean);
 
     const floorNum = Math.max(1, Math.min(TOWER_TOTAL_FLOORS, Number(run.currentFloor) || 1));
-    const floorMeta = getTowerFloorMeta(floorNum, cycleKey);
     let currentBoss = null;
 
     if (run.phase === 'ready' || run.phase === 'defeated') {
-      const bossData = buildRoguelikeBossForFloor({
-        floorNumber: floorNum,
+      const { bossData, bossAugment, floorMeta } = this.buildBossDataForRun({
+        run,
+        floorNum,
         format,
-        seedKey: `daily-tower-${cycleKey}`,
-        excludeLineIds: [],
+        cycleKey,
       });
       currentBoss = {
         floor: floorMeta.floor,
@@ -362,17 +464,73 @@ export class PvEManager {
         bossTitle: floorMeta.bossTitle,
         teamSize: bossData.teamSize,
         preview: bossData.preview,
+        bossAugment: bossAugment
+          ? {
+              id: bossAugment.id,
+              floor: bossAugment.floor,
+              name: bossAugment.name,
+              icon: bossAugment.icon,
+              summary: bossAugment.summary,
+              description: bossAugment.description,
+            }
+          : null,
+      };
+    }
+
+    const activeAugments =
+      towerMode === 'augments' && Array.isArray(run.activeAugments)
+        ? run.activeAugments
+            .map((entry) => serializePlayerAugment(getPlayerAugmentById(entry.id), entry.floor))
+            .filter(Boolean)
+        : [];
+
+    let pendingAugmentDraft = null;
+    if (towerMode === 'augments' && run.phase === 'augment_draft' && run.pendingAugmentDraft) {
+      const draft = run.pendingAugmentDraft;
+      const upcomingBossAugment = getBossAugmentForFloor({
+        floorNumber: draft.floor,
+        cycleKey,
+      });
+      const upcomingMeta = getTowerFloorMeta(draft.floor, cycleKey);
+      pendingAugmentDraft = {
+        floor: draft.floor,
+        pickIndex: activeAugments.length + 1,
+        totalPicks: PLAYER_AUGMENT_FLOORS.length,
+        tier: draft.tier,
+        tierLabel: AUGMENT_TIER_LABELS[draft.tier] || draft.tier,
+        options: (draft.optionIds || [])
+          .map((id) => serializePlayerAugment(getPlayerAugmentById(id)))
+          .filter(Boolean),
+        rerolledSlots: Array.isArray(draft.rerolledSlots)
+          ? draft.rerolledSlots.slice(0, 3).map(Boolean)
+          : [false, false, false],
+        upcomingBossName: upcomingBossAugment ? upcomingMeta.bossName : null,
+        upcomingBossAugment: upcomingBossAugment
+          ? {
+              id: upcomingBossAugment.id,
+              floor: upcomingBossAugment.floor,
+              name: upcomingBossAugment.name,
+              icon: upcomingBossAugment.icon,
+              summary: upcomingBossAugment.summary,
+              description: upcomingBossAugment.description,
+            }
+          : null,
       };
     }
 
     const shopAvailable = run.phase === 'reward_draft';
-    const shopStock = shopAvailable
-      ? this.getShopStockForRun(run, format, floorNum)
-      : [];
+    const shopStock = shopAvailable ? this.getShopStockForRun(run, format, floorNum) : [];
     const shop = {
       available: shopAvailable,
-      costs: TOWER_SHOP_COSTS,
+      costs: mods.shopCosts,
       items: shopStock,
+      stockSize: mods.shopStockSize,
+      freeShopRerollsRemaining: mods.freeShopRerollsRemaining,
+      freeAnyShopRemaining: mods.freeAnyShopRemaining,
+      freeMoveSwapRemaining: mods.freeMoveSwapRemaining,
+      freeItemSwapRemaining: mods.freeItemSwapRemaining,
+      itemShopBlocked: mods.itemShopBlocked,
+      itemShopBlockedBy: mods.itemShopBlockedBy,
       moveOptionsByPartyIndex: shopAvailable
         ? (run.party || []).map((member) => getCuratedShopMovesForMember(member, format, 18))
         : [],
@@ -389,9 +547,16 @@ export class PvEManager {
       themeName: dailyInfo.themeName,
       isToday: cycleKey === currentCycleKey,
       weekKey: cycleKey,
+      towerMode,
       format,
       formatLabel:
-        format === 'doubles' ? 'Doubles (VGC · Escolhe 4 · Nv. 50)' : 'Singles (Gen 9)',
+        format === 'doubles'
+          ? towerMode === 'augments'
+            ? 'Doubles (VGC · Escolhe 4 · Augments)'
+            : 'Doubles (VGC · Escolhe 4 · Nv. 50)'
+          : towerMode === 'augments'
+            ? 'Singles (Gen 9 · Augments)'
+            : 'Singles (Gen 9)',
       phase: run.phase,
       currentFloor: floorNum,
       totalFloors: TOWER_TOTAL_FLOORS,
@@ -404,6 +569,29 @@ export class PvEManager {
       pendingChoices,
       pendingBranchEvolutions,
       lastEvolutions: Array.isArray(run.lastEvolutions) ? run.lastEvolutions : [],
+      activeAugments,
+      pendingAugmentDraft,
+      lastAugmentNotice: run.lastAugmentNotice || null,
+      augmentModifiers:
+        towerMode === 'augments'
+          ? {
+              shopDiscountPct: mods.shopDiscountPct,
+              coinsBonusPct: mods.coinsBonusPct,
+              interestRatePct: mods.interestRatePct,
+              interestMaxCoins: mods.interestMaxCoins,
+              playerLevelBonus: mods.playerLevelBonus,
+              enemyLevelBonus: mods.enemyLevelBonus,
+              milestoneBossExtraLevelBonus: mods.milestoneBossExtraLevelBonus,
+              recruitCount: mods.recruitCount,
+              freeRecruitRerollsRemaining: mods.freeRecruitRerollsRemaining,
+              recruitBlocked: mods.recruitBlocked,
+              recruitBlockedBy: mods.recruitBlockedBy,
+              itemShopBlocked: mods.itemShopBlocked,
+              itemShopBlockedBy: mods.itemShopBlockedBy,
+              forceFinalEvolutionFloor: mods.forceFinalEvolutionFloor,
+              coinPenaltyFloorsLeft: mods.coinPenaltyFloorsLeft,
+            }
+          : null,
       shop,
       currentBoss,
       startedAt: run.startedAt || null,
@@ -428,11 +616,17 @@ export class PvEManager {
 
   getShopStockForRun(run, format = 'singles', floorNum = null) {
     const safeFloor = Math.max(1, Number(floorNum ?? run?.currentFloor) || 1);
-    const seedKey = `${run?.runId || 'run'}:f${safeFloor}:c${Number(run?.floorsCleared) || 0}`;
+    const mods = computeAugmentModifiers(run);
+    const floorUsage = run?.augmentRuntime?.floorUsage;
+    const rerollsUsed =
+      floorUsage && floorUsage.floor === safeFloor ? Number(floorUsage.shopRerollsUsed) || 0 : 0;
+    const seedKey = `${run?.runId || 'run'}:f${safeFloor}:c${Number(run?.floorsCleared) || 0}:r${rerollsUsed}`;
+    const hasPreEvoFloor = safeFloor < mods.forceFinalEvolutionFloor;
     return rollTowerShopItems({
       seedKey,
       format,
-      party: safeFloor < 7 ? [{ lineId: 'trapinch', stageIndex: 0 }] : [],
+      party: hasPreEvoFloor ? [{ lineId: 'trapinch', stageIndex: 0 }] : [],
+      count: mods.shopStockSize,
     });
   }
 
@@ -510,7 +704,9 @@ export class PvEManager {
       const isOldDraftFormat =
         activeRawRun.phase === 'drafting_starter' && (activeRawRun.pendingChoices || []).length !== 6;
       const isOldPartySize =
-        (activeRawRun.phase === 'ready' || activeRawRun.phase === 'reward_draft') &&
+        (activeRawRun.phase === 'ready' ||
+          activeRawRun.phase === 'reward_draft' ||
+          activeRawRun.phase === 'augment_draft') &&
         (activeRawRun.party || []).length < 4;
       if (isOldDraftFormat || isOldPartySize) {
         activeRawRun = null;
@@ -640,12 +836,13 @@ export class PvEManager {
   // TORRE ROGUELIKE: INICIAR, DRAFTAR E REINICIAR RUN
   // ======================================================
 
-  async startTowerRun({ userId, format = 'singles' }) {
+  async startTowerRun({ userId, format = 'singles', towerMode = 'classic' }) {
     if (!userId) {
       throw new Error('Sessão inválida para iniciar a Torre Roguelike.');
     }
 
     const normalizedFormat = format === 'doubles' ? 'doubles' : 'singles';
+    const normalizedTowerMode = towerMode === 'augments' ? 'augments' : 'classic';
     const todayDateKey = getTodayDateKey();
     const profile =
       (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
@@ -664,6 +861,7 @@ export class PvEManager {
       format: normalizedFormat,
       seedKey: `${userId}:${runId}:${todayDateKey}:starter-6`,
       count: 6,
+      explicitLevelBase: normalizedTowerMode === 'augments' ? AUGMENT_BASE_LEVEL : null,
     });
 
     const now = new Date().toISOString();
@@ -671,6 +869,7 @@ export class PvEManager {
       runId,
       dateKey: todayDateKey,
       weekKey: todayDateKey,
+      towerMode: normalizedTowerMode,
       format: normalizedFormat,
       phase: 'drafting_starter',
       currentFloor: 1,
@@ -684,9 +883,14 @@ export class PvEManager {
         stageIndex: 0,
         branchId: c.branchId || null,
         setIndex: c.setIndex || 0,
+        levelOffset: 0,
       })),
       pendingBranchEvolutions: [],
       lastEvolutions: [],
+      activeAugments: [],
+      pendingAugmentDraft: null,
+      augmentRuntime: {},
+      lastAugmentNotice: null,
       startedAt: now,
       updatedAt: now,
     };
@@ -725,7 +929,7 @@ export class PvEManager {
     }
 
     const todayDateKey = getTodayDateKey();
-
+    const mods = computeAugmentModifiers(run);
     const nextParty = Array.isArray(run.party) ? run.party.map((m) => ({ ...m })) : [];
     const now = new Date().toISOString();
 
@@ -751,30 +955,60 @@ export class PvEManager {
         stageIndex: 0,
         branchId: picked.branchId || null,
         setIndex: picked.setIndex || 0,
+        levelOffset: 0,
         battlesWon: 0,
       }));
-      run.phase = 'ready';
       run.currentFloor = 1;
       run.pendingChoices = [];
       run.pendingBranchEvolutions = [];
+
+      // No modo Augments, o Andar 1 (Nível 1) exige obrigatoriamente a escolha do 1º Augment antes da 1ª luta!
+      if (run.towerMode === 'augments') {
+        run.phase = 'augment_draft';
+        run.pendingAugmentDraft = rollAugmentDraftForFloor({
+          floorNumber: 1,
+          runId: run.runId,
+          userId,
+          activeAugmentIds: [],
+        });
+      } else {
+        run.phase = 'ready';
+      }
     } else if (run.phase === 'reward_draft') {
       if (Array.isArray(run.pendingBranchEvolutions) && run.pendingBranchEvolutions.length > 0) {
         throw new Error('Escolha primeiro a evolução ramificada pendente da sua equipe.');
       }
       if (proceed) {
         const hasPendingRecruit = Array.isArray(run.pendingChoices) && run.pendingChoices.length > 0;
-        if (hasPendingRecruit && nextParty.length < 6) {
-          throw new Error('Escolha 1 dos 3 Pokémon para fortalecer sua equipe antes de avançar.');
+        if (hasPendingRecruit && nextParty.length < 6 && !mods.recruitBlocked) {
+          throw new Error('Escolha 1 dos Pokémon disponíveis para fortalecer sua equipe antes de avançar.');
         }
-        run.phase = 'ready';
+
+        const activeAugs = Array.isArray(run.activeAugments) ? run.activeAugments : [];
+        const needsFloorAugment =
+          run.towerMode === 'augments' &&
+          PLAYER_AUGMENT_FLOORS.includes(run.currentFloor) &&
+          !activeAugs.some((a) => a.floor === run.currentFloor);
+
         run.pendingChoices = [];
         run.lastEvolutions = [];
         run.lastCoinsEarned = 0;
-      } else if (skip) {
-        if (nextParty.length < 6) {
-          throw new Error('Escolha 1 dos 3 Pokémon para fortalecer sua equipe.');
+
+        if (needsFloorAugment) {
+          run.phase = 'augment_draft';
+          run.pendingAugmentDraft = rollAugmentDraftForFloor({
+            floorNumber: run.currentFloor,
+            runId: run.runId,
+            userId,
+            activeAugmentIds: activeAugs.map((a) => a.id),
+          });
+        } else {
+          run.phase = 'ready';
         }
-        // Mantém em reward_draft para o jogador continuar usando a Loja da Torre antes de avançar
+      } else if (skip) {
+        if (nextParty.length < 6 && !mods.recruitBlocked) {
+          throw new Error('Escolha 1 dos Pokémon disponíveis para fortalecer sua equipe.');
+        }
         run.pendingChoices = [];
       } else {
         const picked = (run.pendingChoices || []).find((c) => c.choiceId === choiceId);
@@ -786,6 +1020,7 @@ export class PvEManager {
           stageIndex: picked.stageIndex || 0,
           branchId: picked.branchId || null,
           setIndex: picked.setIndex || 0,
+          levelOffset: Number(picked.levelOffset) || 0,
           battlesWon: 0,
         };
 
@@ -806,6 +1041,196 @@ export class PvEManager {
     }
 
     run.updatedAt = now;
+    const nextProfile = this.applyTowerRunState(profile, run);
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(run, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
+  }
+
+  async chooseTowerAugment({ userId, augmentId }) {
+    if (!userId) {
+      throw new Error('Sessão inválida para escolher Augment.');
+    }
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const run = profile.towerRun ? { ...profile.towerRun } : null;
+    if (!run || run.towerMode !== 'augments' || run.phase !== 'augment_draft' || !run.pendingAugmentDraft) {
+      throw new Error('Não há escolha de Augment pendente nesta etapa.');
+    }
+
+    const requestedId = String(augmentId || '').trim();
+    const draft = run.pendingAugmentDraft;
+    if (!Array.isArray(draft.optionIds) || !draft.optionIds.includes(requestedId)) {
+      throw new Error('Carta de Augment selecionada não faz parte das opções atuais.');
+    }
+    const aug = getPlayerAugmentById(requestedId);
+    if (!aug) {
+      throw new Error('Augment inválido.');
+    }
+
+    const format = run.format === 'doubles' ? 'doubles' : 'singles';
+    const todayDateKey = getTodayDateKey();
+    const now = new Date().toISOString();
+
+    const activeAugments = Array.isArray(run.activeAugments) ? [...run.activeAugments] : [];
+    activeAugments.push({
+      id: aug.id,
+      floor: draft.floor,
+      tier: aug.tier,
+    });
+
+    const applied = applyAugmentImmediateEffects({ run, augment: aug, format });
+
+    run.activeAugments = activeAugments;
+    run.party = applied.nextParty;
+    run.coins = applied.nextCoins;
+    run.lastEvolutions = applied.evolutions;
+    run.pendingBranchEvolutions = applied.pendingBranchEvolutions;
+    run.augmentRuntime = applied.augmentRuntime;
+    run.lastAugmentNotice =
+      applied.notices.length > 0
+        ? `${aug.name}: ${applied.notices.join(' · ')}.`
+        : `${aug.name} ativado na run!`;
+    run.pendingAugmentDraft = null;
+    run.phase = 'ready';
+    run.updatedAt = now;
+
+    const nextProfile = this.applyTowerRunState(profile, run);
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(run, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
+  }
+
+  async rerollTowerAugmentSlot({ userId, slotIndex }) {
+    if (!userId) {
+      throw new Error('Sessão inválida para trocar carta de Augment.');
+    }
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const run = profile.towerRun ? { ...profile.towerRun } : null;
+    if (!run || run.towerMode !== 'augments' || run.phase !== 'augment_draft' || !run.pendingAugmentDraft) {
+      throw new Error('Não há seleção de Augment aberta para trocar cartas.');
+    }
+
+    const activeIds = (run.activeAugments || []).map((a) => a.id);
+    const nextDraft = rerollAugmentDraftSlot({
+      draft: run.pendingAugmentDraft,
+      slotIndex,
+      activeAugmentIds: activeIds,
+      seedKey: `${userId}:${run.runId}`,
+    });
+
+    const todayDateKey = getTodayDateKey();
+    run.pendingAugmentDraft = nextDraft;
+    run.updatedAt = new Date().toISOString();
+
+    const nextProfile = this.applyTowerRunState(profile, run);
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(run, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
+  }
+
+  async rerollTowerShopStock({ userId }) {
+    if (!userId) {
+      throw new Error('Sessão inválida para atualizar vitrine.');
+    }
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const run = profile.towerRun ? { ...profile.towerRun } : null;
+    if (!run || run.phase !== 'reward_draft') {
+      throw new Error('A vitrine da Loja só pode ser atualizada na tela de recompensa.');
+    }
+
+    const mods = computeAugmentModifiers(run);
+    if (mods.itemShopBlocked) {
+      throw new Error(`A aba de itens está bloqueada pelo Augment ${mods.itemShopBlockedBy}.`);
+    }
+    if (mods.freeShopRerollsRemaining <= 0) {
+      throw new Error('Você não tem mais atualizações gratuitas da vitrine neste andar.');
+    }
+
+    const todayDateKey = getTodayDateKey();
+    const runtime = this.ensureFloorUsage(run, run.currentFloor);
+    runtime.floorUsage.shopRerollsUsed = (Number(runtime.floorUsage.shopRerollsUsed) || 0) + 1;
+    run.augmentRuntime = runtime;
+    run.updatedAt = new Date().toISOString();
+
+    const nextProfile = this.applyTowerRunState(profile, run);
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(run, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
+  }
+
+  async rerollTowerRecruitChoices({ userId }) {
+    if (!userId) {
+      throw new Error('Sessão inválida para atualizar opções de recrutamento.');
+    }
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const run = profile.towerRun ? { ...profile.towerRun } : null;
+    if (!run || run.phase !== 'reward_draft' || !(run.pendingChoices || []).length) {
+      throw new Error('Não há draft de recrutamento aberto para atualizar.');
+    }
+
+    const mods = computeAugmentModifiers(run);
+    if (mods.recruitBlocked) {
+      throw new Error(`Recrutamento bloqueado pelo Augment ${mods.recruitBlockedBy}.`);
+    }
+    if (mods.freeRecruitRerollsRemaining <= 0) {
+      throw new Error('Você não tem reroll gratuito de recrutamento disponível neste andar.');
+    }
+
+    const todayDateKey = getTodayDateKey();
+    const runtime = this.ensureFloorUsage(run, run.currentFloor);
+    runtime.floorUsage.recruitRerollsUsed = (Number(runtime.floorUsage.recruitRerollsUsed) || 0) + 1;
+    const prevLineIds = (run.pendingChoices || []).map((c) => c.lineId);
+
+    const nextChoices = rollSelectiveRandomChoices({
+      party: run.party || [],
+      floorNumber: run.currentFloor,
+      format: run.format || 'singles',
+      seedKey: `${userId}:${run.runId}:recruit-reroll-f${run.currentFloor}-${runtime.floorUsage.recruitRerollsUsed}`,
+      count: mods.recruitCount,
+      excludeLineIds: prevLineIds,
+      forceFinalFloor: mods.forceFinalEvolutionFloor,
+      stageBoost: mods.recruitStageBoost,
+      forceFinal: mods.recruitForceFinal,
+      bonusLevel: mods.recruitBonusLevel,
+      explicitLevelBase: run.towerMode === 'augments' ? AUGMENT_BASE_LEVEL : null,
+      teamLevelBonus: mods.playerLevelBonus,
+    });
+
+    run.augmentRuntime = runtime;
+    run.pendingChoices = nextChoices.map((c) => ({
+      choiceId: c.choiceId,
+      lineId: c.lineId,
+      stageIndex: c.stageIndex,
+      branchId: c.branchId || null,
+      setIndex: c.setIndex || 0,
+      levelOffset: Number(c.levelOffset) || 0,
+    }));
+    run.updatedAt = new Date().toISOString();
+
     const nextProfile = this.applyTowerRunState(profile, run);
     await this.storage.savePvEProfile(nextProfile);
 
@@ -945,11 +1370,17 @@ export class PvEManager {
       throw new Error('Não foi possível resolver os dados deste Pokémon.');
     }
 
+    const mods = computeAugmentModifiers(run);
     const currentCoins = Number(run.coins) || 0;
     const now = new Date().toISOString();
 
     if (kind === 'item') {
-      const cost = TOWER_SHOP_COSTS.itemSwap;
+      if (mods.itemShopBlocked) {
+        throw new Error(
+          `A aba de troca de itens está bloqueada pelo Augment ${mods.itemShopBlockedBy}.`
+        );
+      }
+      const cost = mods.shopCosts.itemSwap;
       if (currentCoins < cost) {
         throw new Error(`Moedas insuficientes (${currentCoins}/${cost}).`);
       }
@@ -996,6 +1427,16 @@ export class PvEManager {
         }
       }
 
+      if (mods.freeItemSwapRemaining > 0) {
+        const runtime = this.ensureFloorUsage(run, run.currentFloor);
+        runtime.floorUsage.freeItemUsed = (Number(runtime.floorUsage.freeItemUsed) || 0) + 1;
+        run.augmentRuntime = runtime;
+      } else if (mods.freeAnyShopRemaining > 0) {
+        const runtime = this.ensureFloorUsage(run, run.currentFloor);
+        runtime.floorUsage.freeAnyUsed = (Number(runtime.floorUsage.freeAnyUsed) || 0) + 1;
+        run.augmentRuntime = runtime;
+      }
+
       member.customItem = catalogEntry.name;
       run.party = run.party.map((m, i) => (i === idx ? member : m));
       run.coins = currentCoins - cost;
@@ -1014,7 +1455,7 @@ export class PvEManager {
     }
 
     if (kind === 'move') {
-      const cost = TOWER_SHOP_COSTS.moveSwap;
+      const cost = mods.shopCosts.moveSwap;
       if (currentCoins < cost) {
         throw new Error(`Moedas insuficientes (${currentCoins}/${cost}).`);
       }
@@ -1044,6 +1485,16 @@ export class PvEManager {
         throw new Error(`${resolved.stage.species} já conhece ${canonicalMove.name}.`);
       }
 
+      if (mods.freeMoveSwapRemaining > 0) {
+        const runtime = this.ensureFloorUsage(run, run.currentFloor);
+        runtime.floorUsage.freeMoveUsed = (Number(runtime.floorUsage.freeMoveUsed) || 0) + 1;
+        run.augmentRuntime = runtime;
+      } else if (mods.freeAnyShopRemaining > 0) {
+        const runtime = this.ensureFloorUsage(run, run.currentFloor);
+        runtime.floorUsage.freeAnyUsed = (Number(runtime.floorUsage.freeAnyUsed) || 0) + 1;
+        run.augmentRuntime = runtime;
+      }
+
       nextMoves[slot] = canonicalMove.name;
       member.customMoves = nextMoves;
       run.party = run.party.map((m, i) => (i === idx ? member : m));
@@ -1063,7 +1514,7 @@ export class PvEManager {
     }
 
     if (kind === 'ability') {
-      const cost = TOWER_SHOP_COSTS.abilitySwap;
+      const cost = mods.shopCosts.abilitySwap;
       if (currentCoins < cost) {
         throw new Error(`Moedas insuficientes (${currentCoins}/${cost}).`);
       }
@@ -1078,6 +1529,12 @@ export class PvEManager {
       const canonicalAbility = Dex.abilities.get(requestedAbility);
       if (Dex.toID(resolved.ability) === canonicalAbility.id) {
         throw new Error(`${resolved.stage.species} já está usando ${canonicalAbility.name}.`);
+      }
+
+      if (!mods.freeAbilitySwap && mods.freeAnyShopRemaining > 0) {
+        const runtime = this.ensureFloorUsage(run, run.currentFloor);
+        runtime.floorUsage.freeAnyUsed = (Number(runtime.floorUsage.freeAnyUsed) || 0) + 1;
+        run.augmentRuntime = runtime;
       }
 
       member.customAbility = canonicalAbility.name;
@@ -1277,7 +1734,9 @@ export class PvEManager {
       const run = profile.towerRun;
       if (!run || run.phase !== 'ready' || !Array.isArray(run.party) || run.party.length < 4) {
         throw new Error(
-          'Inicie a Torre Roguelike e escolha seus 4 Pokémon iniciais antes de batalhar.'
+          run?.phase === 'augment_draft'
+            ? 'Escolha seu Augment antes de iniciar a batalha deste andar.'
+            : 'Inicie a Torre Roguelike e escolha seus 4 Pokémon iniciais antes de batalhar.'
         );
       }
       if (Array.isArray(run.pendingBranchEvolutions) && run.pendingBranchEvolutions.length > 0) {
@@ -1286,20 +1745,34 @@ export class PvEManager {
       const runCycleKey = run.dateKey || run.weekKey;
       const cycleKey = runCycleKey || todayDateKey;
       const floorNum = Math.max(1, Math.min(TOWER_TOTAL_FLOORS, Number(run.currentFloor) || 1));
-      const floorMeta = getTowerFloorMeta(floorNum, cycleKey);
       const runFormat = run.format === 'doubles' ? 'doubles' : 'singles';
-      const showdownFormat =
-        runFormat === 'doubles' ? ROGUELIKE_DOUBLES_FORMAT : ROGUELIKE_SINGLES_FORMAT;
+      const towerMode = run.towerMode === 'augments' ? 'augments' : 'classic';
+      const mods = computeAugmentModifiers(run);
 
-      const bossData = buildRoguelikeBossForFloor({
-        floorNumber: floorNum,
+      const showdownFormat =
+        towerMode === 'augments'
+          ? runFormat === 'doubles'
+            ? ROGUELIKE_AUGMENTS_DOUBLES_FORMAT
+            : ROGUELIKE_AUGMENTS_SINGLES_FORMAT
+          : runFormat === 'doubles'
+            ? ROGUELIKE_DOUBLES_FORMAT
+            : ROGUELIKE_SINGLES_FORMAT;
+
+      const { bossData, floorMeta } = this.buildBossDataForRun({
+        run,
+        floorNum,
         format: runFormat,
-        seedKey: `daily-tower-${cycleKey}`,
-        excludeLineIds: [],
+        cycleKey,
       });
 
-      finalPlayerPaste = buildRoguelikePartyPokePaste(run.party, runFormat);
-      finalTeamName = `Equipe Roguelike (${run.party.length} Pokémon)`;
+      finalPlayerPaste = buildRoguelikePartyPokePaste(run.party, runFormat, {
+        explicitLevelBase: towerMode === 'augments' ? AUGMENT_BASE_LEVEL : null,
+        teamLevelBonus: towerMode === 'augments' ? mods.playerLevelBonus : 0,
+      });
+      finalTeamName =
+        towerMode === 'augments'
+          ? `Equipe Roguelike · Augments (${run.party.length} Pokémon)`
+          : `Equipe Roguelike (${run.party.length} Pokémon)`;
       playerTeamSize = run.party.length;
       aiTeamSize = bossData.teamSize;
       runId = run.runId;
@@ -1312,8 +1785,12 @@ export class PvEManager {
         format: runFormat,
         formatLabel:
           runFormat === 'doubles'
-            ? `Doubles Roguelike (Escolhe 4 de ${run.party.length} · Nv. 50)`
-            : `Singles Roguelike (${run.party.length}v${bossData.teamSize})`,
+            ? towerMode === 'augments'
+              ? `Doubles Augments (Escolhe 4 de ${run.party.length})`
+              : `Doubles Roguelike (Escolhe 4 de ${run.party.length} · Nv. 50)`
+            : towerMode === 'augments'
+              ? `Singles Augments (${run.party.length}v${bossData.teamSize})`
+              : `Singles Roguelike (${run.party.length}v${bossData.teamSize})`,
         showdownFormat,
         difficulty: floorMeta.difficulty,
         difficultyLabel: floorMeta.difficultyLabel,
@@ -1549,10 +2026,12 @@ export class PvEManager {
         );
 
         if (run && (!session.runId || run.runId === session.runId)) {
+          const mods = computeAugmentModifiers(run);
           const evoResult = advancePartyEvolutions({
             party: run.party || [],
             clearedFloor: floorNum,
             format: run.format || 'singles',
+            forceFinalFloor: mods.forceFinalEvolutionFloor,
           });
           evolutions = evoResult.evolutions;
           const pendingBranches = (evoResult.pendingBranchEvolutions || []).map((p) => ({
@@ -1564,29 +2043,54 @@ export class PvEManager {
           }));
           pendingBranchEvolutionsCount = pendingBranches.length;
 
-          coinsEarned = getTowerCoinsRewardForFloor(floorNum, floorMeta.isMilestone);
+          const baseCoins = getTowerCoinsRewardForFloor(floorNum, floorMeta.isMilestone);
+          const scaledCoins = Math.round(baseCoins * mods.coinsMultiplier);
+          const interestCoins =
+            mods.interestRatePct > 0
+              ? Math.min(
+                  mods.interestMaxCoins,
+                  Math.floor((Number(run.coins) || 0) * (mods.interestRatePct / 100))
+                )
+              : 0;
+          coinsEarned = Math.max(0, scaledCoins + interestCoins);
           run.coins = (Number(run.coins) || 0) + coinsEarned;
           run.lastCoinsEarned = coinsEarned;
           run.party = evoResult.nextParty;
           run.floorsCleared = floorNum;
           run.lastEvolutions = evolutions;
           run.pendingBranchEvolutions = pendingBranches;
+          run.lastAugmentNotice = null;
+          if (run.augmentRuntime && Number(run.augmentRuntime.coinPenaltyFloorsLeft) > 0) {
+            run.augmentRuntime = {
+              ...run.augmentRuntime,
+              coinPenaltyFloorsLeft: Math.max(0, Number(run.augmentRuntime.coinPenaltyFloorsLeft) - 1),
+            };
+          }
           run.updatedAt = now;
 
           if (floorNum >= TOWER_TOTAL_FLOORS) {
             run.phase = 'victory';
             run.pendingChoices = [];
             run.pendingBranchEvolutions = [];
+            run.pendingAugmentDraft = null;
             runEnded = true;
           } else {
             const nextFloor = floorNum + 1;
-            const rewardChoices = rollSelectiveRandomChoices({
-              party: run.party,
-              floorNumber: nextFloor,
-              format: run.format,
-              seedKey: `${session.userId}:${run.runId}:reward-f${floorNum}:${crypto.randomBytes(4).toString('hex')}`,
-              count: 3,
-            });
+            const rewardChoices = mods.recruitBlocked
+              ? []
+              : rollSelectiveRandomChoices({
+                  party: run.party,
+                  floorNumber: nextFloor,
+                  format: run.format,
+                  seedKey: `${session.userId}:${run.runId}:reward-f${floorNum}:${crypto.randomBytes(4).toString('hex')}`,
+                  count: mods.recruitCount,
+                  forceFinalFloor: mods.forceFinalEvolutionFloor,
+                  stageBoost: mods.recruitStageBoost,
+                  forceFinal: mods.recruitForceFinal,
+                  bonusLevel: mods.recruitBonusLevel,
+                  explicitLevelBase: run.towerMode === 'augments' ? AUGMENT_BASE_LEVEL : null,
+                  teamLevelBonus: mods.playerLevelBonus,
+                });
             run.phase = 'reward_draft';
             run.currentFloor = nextFloor;
             run.pendingChoices = rewardChoices.map((c) => ({
@@ -1595,6 +2099,7 @@ export class PvEManager {
               stageIndex: c.stageIndex,
               branchId: c.branchId || null,
               setIndex: c.setIndex || 0,
+              levelOffset: Number(c.levelOffset) || 0,
             }));
             needsRewardDraft = true;
           }

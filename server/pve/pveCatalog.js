@@ -27,6 +27,10 @@ export const DOUBLES_SHOWDOWN_FORMAT =
   'gen9doublescustomgame@@@Species Clause,Item Clause=1,Picked Team Size=4,Adjust Level=50,Terastal Clause';
 export const ROGUELIKE_SINGLES_FORMAT = SINGLES_SHOWDOWN_FORMAT;
 export const ROGUELIKE_DOUBLES_FORMAT = DOUBLES_SHOWDOWN_FORMAT;
+export const ROGUELIKE_AUGMENTS_SINGLES_FORMAT =
+  'gen9customgame@@@Species Clause,Sleep Clause Mod,OHKO Clause,Evasion Clause,Terastal Clause';
+export const ROGUELIKE_AUGMENTS_DOUBLES_FORMAT =
+  'gen9doublescustomgame@@@Species Clause,Item Clause=1,Picked Team Size=4,Terastal Clause';
 
 // ======================================================
 // UTILITÁRIO DE EXTRAÇÃO DE PREVIEW DE POKÉPASTE

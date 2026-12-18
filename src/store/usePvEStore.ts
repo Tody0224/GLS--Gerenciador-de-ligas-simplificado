@@ -5,6 +5,7 @@ import {
   PvEMode,
   PvEOverviewResponse,
   PvERoguelikeRun,
+  PvETowerMode,
   PvETowerSaveSummary,
 } from '../domain/models/pve';
 import { useAuthStore } from './useAuthStore';
@@ -52,12 +53,19 @@ interface PvEState {
   clearError: () => void;
   fetchOverview: (silent?: boolean) => Promise<void>;
   startBattle: (params: StartPvEParams) => Promise<{ ok: boolean; error?: string }>;
-  startTowerRun: (format: PvEFormat) => Promise<{ ok: boolean; error?: string }>;
+  startTowerRun: (
+    format: PvEFormat,
+    towerMode?: PvETowerMode
+  ) => Promise<{ ok: boolean; error?: string }>;
   pickTowerChoice: (params: PickTowerChoiceParams) => Promise<{ ok: boolean; error?: string }>;
+  pickTowerAugment: (augmentId: string) => Promise<{ ok: boolean; error?: string }>;
+  rerollTowerAugmentSlot: (slotIndex: number) => Promise<{ ok: boolean; error?: string }>;
   chooseTowerBranchEvolution: (
     params: ChooseTowerBranchParams
   ) => Promise<{ ok: boolean; error?: string }>;
   buyTowerShop: (params: BuyTowerShopParams) => Promise<{ ok: boolean; error?: string }>;
+  rerollTowerShop: () => Promise<{ ok: boolean; error?: string }>;
+  rerollTowerRecruit: () => Promise<{ ok: boolean; error?: string }>;
   loadTowerSave: (runId: string) => Promise<{ ok: boolean; error?: string }>;
   pauseTowerRun: () => Promise<{ ok: boolean; error?: string }>;
   deleteTowerSave: (runId: string) => Promise<{ ok: boolean; error?: string }>;
@@ -170,7 +178,7 @@ export const usePvEStore = create<PvEState>((set, get) => ({
     }
   },
 
-  startTowerRun: async (format) => {
+  startTowerRun: async (format, towerMode = 'classic') => {
     const token = useAuthStore.getState().session?.token;
     if (!token) {
       const msg = 'Sessão expirada. Entre novamente para jogar.';
@@ -183,7 +191,7 @@ export const usePvEStore = create<PvEState>((set, get) => ({
       const res = await fetch('/api/pve/tower/run/start', {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ format }),
+        body: JSON.stringify({ format, towerMode }),
       });
       const data = await res.json();
       if (!res.ok || !data?.ok || !data?.towerRun) {
@@ -267,6 +275,108 @@ export const usePvEStore = create<PvEState>((set, get) => ({
       return { ok: true };
     } catch {
       const msg = 'Falha de rede ao confirmar Pokémon escolhido.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  pickTowerAugment: async (augmentId) => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada. Entre novamente para jogar.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/run/augment/pick', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ augmentId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.towerRun) {
+        const msg = data?.error || 'Não foi possível confirmar o Augment.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+        await get().fetchOverview(true);
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao confirmar o Augment.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  rerollTowerAugmentSlot: async (slotIndex) => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada. Entre novamente para jogar.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/run/augment/reroll', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ slotIndex }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.towerRun) {
+        const msg = data?.error || 'Não foi possível trocar a carta de Augment.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+        await get().fetchOverview(true);
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao trocar a carta de Augment.';
       set({ mutatingRun: false, error: msg });
       return { ok: false, error: msg };
     }
@@ -369,6 +479,104 @@ export const usePvEStore = create<PvEState>((set, get) => ({
       return { ok: true };
     } catch {
       const msg = 'Falha de rede ao comprar na Loja da Torre.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  rerollTowerShop: async () => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada. Entre novamente para jogar.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/run/shop/reroll', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.towerRun) {
+        const msg = data?.error || 'Não foi possível atualizar a vitrine da loja.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao atualizar a vitrine da loja.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  rerollTowerRecruit: async () => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada. Entre novamente para jogar.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/run/recruit/reroll', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.towerRun) {
+        const msg = data?.error || 'Não foi possível atualizar o draft de recrutamento.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao atualizar o draft de recrutamento.';
       set({ mutatingRun: false, error: msg });
       return { ok: false, error: msg };
     }

@@ -24,6 +24,10 @@ export const PvEPage: React.FC = () => {
   const startBattle = usePvEStore((s) => s.startBattle);
   const startTowerRun = usePvEStore((s) => s.startTowerRun);
   const pickTowerChoice = usePvEStore((s) => s.pickTowerChoice);
+  const pickTowerAugment = usePvEStore((s) => s.pickTowerAugment);
+  const rerollTowerAugmentSlot = usePvEStore((s) => s.rerollTowerAugmentSlot);
+  const rerollTowerShop = usePvEStore((s) => s.rerollTowerShop);
+  const rerollTowerRecruit = usePvEStore((s) => s.rerollTowerRecruit);
   const chooseTowerBranchEvolution = usePvEStore((s) => s.chooseTowerBranchEvolution);
   const buyTowerShop = usePvEStore((s) => s.buyTowerShop);
   const loadTowerSave = usePvEStore((s) => s.loadTowerSave);
@@ -230,8 +234,12 @@ export const PvEPage: React.FC = () => {
             maxSaves={overview.tower.maxSaves ?? 3}
             starting={starting}
             mutatingRun={mutatingRun}
-            onStartRun={(fmt) => void startTowerRun(fmt)}
+            onStartRun={(fmt, towerMode) => void startTowerRun(fmt, towerMode)}
             onPickChoice={(params) => void pickTowerChoice(params)}
+            onPickAugment={(augmentId) => void pickTowerAugment(augmentId)}
+            onRerollAugmentSlot={(slotIndex) => void rerollTowerAugmentSlot(slotIndex)}
+            onRerollShop={() => rerollTowerShop()}
+            onRerollRecruit={() => rerollTowerRecruit()}
             onChooseBranchEvolution={(params) => void chooseTowerBranchEvolution(params)}
             onBuyShop={(params) => buyTowerShop(params)}
             onLoadSave={(runId) => void loadTowerSave(runId)}
