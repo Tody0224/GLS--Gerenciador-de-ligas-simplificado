@@ -300,6 +300,14 @@ export class ShowdownBridge {
     return null;
   }
 
+  findFriendlyBattleByRoomId(roomId) {
+    if (!roomId) return null;
+    for (const fb of this.friendlyBattles.values()) {
+      if (fb.battleRoomId === roomId) return fb;
+    }
+    return null;
+  }
+
   handleLocalBattleCreated({ roomId, p1Id, p2Id }) {
     if (!roomId || !String(roomId).startsWith('battle-')) return;
     const state = this.findPendingStateByPlayerNicks(p1Id, p2Id);
@@ -339,7 +347,7 @@ export class ShowdownBridge {
       return;
     }
 
-    const fb = this.findFriendlyBattleByPlayerNicks(p1Id, p2Id);
+    const fb = this.findFriendlyBattleByPlayerNicks(p1Id, p2Id) || this.findFriendlyBattleByRoomId(roomId);
     if (fb) {
       this.finalizeFriendlyBattle(fb, roomId, winnerName);
     }
@@ -1175,16 +1183,71 @@ export class ShowdownBridge {
     return this.serializeFriendlyBattleSummary(fb);
   }
 
-  leaveFriendlyBattle({ inviteId, userId }) {
+  leaveFriendlyBattle({ inviteId, userId, forfeit = false }) {
     const fb = this.friendlyBattles.get(inviteId);
-    if (!fb) return;
-    if (fb.playerA.userId === userId) {
-      fb.playerA.ready = false;
-      fb.playerA.lastSeenAt = 0;
-    } else if (fb.playerB.userId === userId) {
-      fb.playerB.ready = false;
-      fb.playerB.lastSeenAt = 0;
+    if (!fb) return null;
+    if (forfeit) {
+      return this.forfeitFriendlyBattle({ inviteId, userId });
     }
+    if (fb.status === 'pending' || fb.status === 'ready') {
+      if (fb.playerA.userId === userId) {
+        fb.playerA.ready = false;
+        fb.playerA.lastSeenAt = 0;
+      } else if (fb.playerB.userId === userId) {
+        fb.playerB.ready = false;
+        fb.playerB.lastSeenAt = 0;
+      }
+    }
+    return this.serializeFriendlyBattleSummary(fb);
+  }
+
+  forfeitFriendlyBattle({ inviteId, userId }) {
+    const fb = this.friendlyBattles.get(inviteId);
+    if (!fb) return null;
+
+    const isPlayerA = fb.playerA.userId === userId;
+    const isPlayerB = fb.playerB.userId === userId;
+    if (!isPlayerA && !isPlayerB) return null;
+
+    if (fb.status === 'completed' || fb.status === 'declined' || fb.status === 'cancelled') {
+      return this.serializeFriendlyBattleSummary(fb);
+    }
+
+    const forfeitingPlayer = isPlayerA ? fb.playerA : fb.playerB;
+    const winningPlayer = isPlayerA ? fb.playerB : fb.playerA;
+
+    let targetRoomId = fb.battleRoomId || null;
+    if (!targetRoomId && this.showdownLocalServer?.findActiveBattleBetween) {
+      const nickAId = this.sanitizeNick(fb.playerA.nick).toLowerCase();
+      const nickBId = this.sanitizeNick(fb.playerB.nick).toLowerCase();
+      const activeRoom = this.showdownLocalServer.findActiveBattleBetween(nickAId, nickBId);
+      if (activeRoom?.roomId) {
+        targetRoomId = activeRoom.roomId;
+      }
+    }
+
+    // Marca a sala como finalizada antes de encerrar no ShowdownLocalServer para evitar pontuação duplicada via onBattleWin
+    if (targetRoomId) {
+      this.finalizedRooms.add(targetRoomId);
+      fb.battleRoomId = targetRoomId;
+    }
+
+    fb.winnerId = winningPlayer.userId;
+    fb.winnerName = winningPlayer.displayName;
+    if (isPlayerA) {
+      fb.scoreB = (fb.scoreB || 0) + 1;
+    } else {
+      fb.scoreA = (fb.scoreA || 0) + 1;
+    }
+    fb.status = 'completed';
+    fb.updatedAt = new Date().toISOString();
+    fb.updatedAtMs = Date.now();
+
+    if (targetRoomId && this.showdownLocalServer?.forfeitBattleRoom) {
+      this.showdownLocalServer.forfeitBattleRoom(targetRoomId, forfeitingPlayer.nick);
+    }
+
+    return this.serializeFriendlyBattleSummary(fb);
   }
 
   getFriendlyBattleStatus({

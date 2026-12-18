@@ -2,28 +2,44 @@ import crypto from 'node:crypto';
 import { CompetitiveBattleAI } from './battleAiEngine.js';
 import {
   computeNextStreak,
-  getCurrentWeekKey,
   getDailyChallengeForDate,
   getDailyEntryKey,
+  getDailyTowerSummary,
   getEffectiveCurrentStreak,
   getTodayDateKey,
   getTowerFloorMeta,
-  getWeeklyTowerSummary,
   MAX_DAILY_RANKED_ATTEMPTS,
   ROGUELIKE_DOUBLES_FORMAT,
   ROGUELIKE_SINGLES_FORMAT,
   TOWER_SECTORS,
   TOWER_TOTAL_FLOORS,
 } from './pveCatalog.js';
+import showdownPkg from 'pokemon-showdown';
 import {
   advancePartyEvolutions,
   buildMemberPreview,
   buildRoguelikeBossForFloor,
   buildRoguelikePartyPokePaste,
+  getBuildForMember,
+  getCuratedShopMovesForMember,
+  getEvolutionLine,
+  getLegalAbilitiesForMember,
+  getStageBranches,
+  getTowerCoinsRewardForFloor,
+  isAbilityLegalForSpecies,
+  isMoveLegalForSpecies,
+  resolveStageFromLine,
   rollSelectiveRandomChoices,
+  rollTowerShopItems,
+  sanitizeCustomMovesForStage,
+  TOWER_SHOP_COSTS,
+  TOWER_SHOP_ITEMS,
 } from './roguelikeTowerEngine.js';
 
+const { Dex } = showdownPkg;
+
 const PVE_SESSION_TTL_MS = 45 * 60 * 1000;
+export const MAX_TOWER_SAVES = 3;
 const PVE_TOKEN_SECRET =
   process.env.SHOWDOWN_TOKEN_SECRET ||
   process.env.SESSION_SECRET ||
@@ -107,8 +123,126 @@ export class PvEManager {
       totalWins: 0,
       totalBattles: 0,
       towerRun: null,
+      towerSaves: [],
       updatedAt: new Date().toISOString(),
     };
+  }
+
+  isSaveableTowerRun(run) {
+    if (!run || !run.runId) return false;
+    if (!['drafting_starter', 'ready', 'reward_draft'].includes(run.phase)) return false;
+    if (run.phase === 'drafting_starter' && (run.pendingChoices || []).length !== 6) return false;
+    if (
+      (run.phase === 'ready' || run.phase === 'reward_draft') &&
+      (run.party || []).length < 4
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  normalizeTowerSaves(profile) {
+    const rawList = [];
+    if (Array.isArray(profile?.towerSaves)) {
+      rawList.push(...profile.towerSaves);
+    }
+    if (profile?.towerRun && this.isSaveableTowerRun(profile.towerRun)) {
+      rawList.push(profile.towerRun);
+    }
+
+    const byId = new Map();
+    for (const candidate of rawList) {
+      if (!this.isSaveableTowerRun(candidate)) continue;
+      const existing = byId.get(candidate.runId);
+      if (
+        !existing ||
+        String(candidate.updatedAt || '') >= String(existing.updatedAt || '')
+      ) {
+        byId.set(candidate.runId, candidate);
+      }
+    }
+
+    return Array.from(byId.values())
+      .sort((a, b) =>
+        String(b.updatedAt || b.startedAt || '').localeCompare(
+          String(a.updatedAt || a.startedAt || '')
+        )
+      )
+      .slice(0, MAX_TOWER_SAVES);
+  }
+
+  applyTowerRunState(profile, nextActiveRun, { removeRunId = null } = {}) {
+    const now = new Date().toISOString();
+    let saves = this.normalizeTowerSaves(profile);
+
+    if (removeRunId) {
+      saves = saves.filter((s) => s.runId !== removeRunId);
+    }
+
+    if (nextActiveRun && nextActiveRun.runId) {
+      if (this.isSaveableTowerRun(nextActiveRun)) {
+        const filtered = saves.filter((s) => s.runId !== nextActiveRun.runId);
+        saves = [nextActiveRun, ...filtered]
+          .sort((a, b) =>
+            String(b.updatedAt || b.startedAt || '').localeCompare(
+              String(a.updatedAt || a.startedAt || '')
+            )
+          )
+          .slice(0, MAX_TOWER_SAVES);
+      } else {
+        // Run encerrada (vitória/derrota) libera o slot de save automaticamente
+        saves = saves.filter((s) => s.runId !== nextActiveRun.runId);
+      }
+    }
+
+    return {
+      ...profile,
+      towerRun: nextActiveRun,
+      towerSaves: saves,
+      updatedAt: now,
+    };
+  }
+
+  serializeTowerSaveSummary(run, todayDateKey = getTodayDateKey(), activeRunId = null) {
+    if (!run || !run.runId) return null;
+    const format = run.format === 'doubles' ? 'doubles' : 'singles';
+    const cycleKey = run.dateKey || run.weekKey || todayDateKey;
+    const dailyInfo = getDailyTowerSummary(cycleKey);
+    const party = (run.party || [])
+      .map((member) => buildMemberPreview(member, format))
+      .filter(Boolean)
+      .map((p) => ({
+        species: p.species,
+        spriteId: p.spriteId,
+        dexNum: p.dexNum,
+      }));
+
+    return {
+      runId: run.runId,
+      dateKey: cycleKey,
+      dateLabel: dailyInfo.dateRangeLabel,
+      isToday: cycleKey === todayDateKey,
+      themeName: dailyInfo.themeName,
+      format,
+      formatLabel:
+        format === 'doubles' ? 'Doubles (VGC · Escolhe 4)' : 'Singles (Gen 9)',
+      phase: run.phase,
+      currentFloor: Math.max(1, Math.min(TOWER_TOTAL_FLOORS, Number(run.currentFloor) || 1)),
+      totalFloors: TOWER_TOTAL_FLOORS,
+      floorsCleared: Number(run.floorsCleared) || 0,
+      coins: Number(run.coins) || 0,
+      party,
+      isActive: Boolean(activeRunId && activeRunId === run.runId),
+      startedAt: run.startedAt || null,
+      updatedAt: run.updatedAt || null,
+    };
+  }
+
+  serializeTowerSavesList(profile, todayDateKey = getTodayDateKey()) {
+    const activeRunId = profile?.towerRun?.runId || null;
+    return this.normalizeTowerSaves(profile)
+      .map((r) => this.serializeTowerSaveSummary(r, todayDateKey, activeRunId))
+      .filter(Boolean);
   }
 
   serializeDailyChallenge(dailyChallenge) {
@@ -141,10 +275,10 @@ export class PvEManager {
     };
   }
 
-  serializeTowerRun(run, currentWeekKey = getCurrentWeekKey()) {
+  serializeTowerRun(run, currentCycleKey = getTodayDateKey()) {
     if (!run || !run.runId) return null;
     const format = run.format === 'doubles' ? 'doubles' : 'singles';
-    const weekKey = run.weekKey || currentWeekKey;
+    const cycleKey = run.dateKey || run.weekKey || currentCycleKey;
     const party = (run.party || [])
       .map((member) => buildMemberPreview(member, format))
       .filter(Boolean);
@@ -152,7 +286,13 @@ export class PvEManager {
     const pendingChoices = (run.pendingChoices || [])
       .map((choice) => {
         const preview = buildMemberPreview(
-          { lineId: choice.lineId, stageIndex: choice.stageIndex || 0, battlesWon: 0 },
+          {
+            lineId: choice.lineId,
+            stageIndex: choice.stageIndex || 0,
+            branchId: choice.branchId || null,
+            setIndex: choice.setIndex || 0,
+            battlesWon: 0,
+          },
           format
         );
         if (!preview) return null;
@@ -160,20 +300,55 @@ export class PvEManager {
           choiceId: choice.choiceId,
           lineId: choice.lineId,
           stageIndex: choice.stageIndex || 0,
+          branchId: choice.branchId || null,
+          setIndex: choice.setIndex || 0,
           preview,
         };
       })
       .filter(Boolean);
 
+    const pendingBranchEvolutions = (run.pendingBranchEvolutions || [])
+      .map((pending) => {
+        const member = (run.party || [])[pending.partyIndex];
+        const line = member ? getEvolutionLine(member.lineId) : null;
+        if (!member || !line) return null;
+        const branches = getStageBranches(line, pending.targetStageIndex);
+        if (branches.length === 0) return null;
+        const fromSp = Dex.species.get(pending.fromSpecies || '');
+        return {
+          partyIndex: pending.partyIndex,
+          lineId: member.lineId,
+          fromSpecies: pending.fromSpecies,
+          fromSpriteId: fromSp?.exists && fromSp.spriteid ? fromSp.spriteid : String(pending.fromSpecies || '').toLowerCase(),
+          fromDexNum: fromSp?.exists ? fromSp.num : 0,
+          targetStageIndex: pending.targetStageIndex,
+          autoTriggeredByFloor7: Boolean(pending.autoTriggeredByFloor7),
+          options: branches
+            .map(({ branchId }) => {
+              const preview = buildMemberPreview(
+                {
+                  ...member,
+                  stageIndex: pending.targetStageIndex,
+                  branchId,
+                },
+                format
+              );
+              return preview ? { branchId, preview } : null;
+            })
+            .filter(Boolean),
+        };
+      })
+      .filter(Boolean);
+
     const floorNum = Math.max(1, Math.min(TOWER_TOTAL_FLOORS, Number(run.currentFloor) || 1));
-    const floorMeta = getTowerFloorMeta(floorNum, weekKey);
+    const floorMeta = getTowerFloorMeta(floorNum, cycleKey);
     let currentBoss = null;
 
     if (run.phase === 'ready' || run.phase === 'defeated') {
       const bossData = buildRoguelikeBossForFloor({
         floorNumber: floorNum,
         format,
-        seedKey: `weekly-tower-${weekKey}`,
+        seedKey: `daily-tower-${cycleKey}`,
         excludeLineIds: [],
       });
       currentBoss = {
@@ -190,20 +365,46 @@ export class PvEManager {
       };
     }
 
+    const shopAvailable = run.phase === 'reward_draft';
+    const shopStock = shopAvailable
+      ? this.getShopStockForRun(run, format, floorNum)
+      : [];
+    const shop = {
+      available: shopAvailable,
+      costs: TOWER_SHOP_COSTS,
+      items: shopStock,
+      moveOptionsByPartyIndex: shopAvailable
+        ? (run.party || []).map((member) => getCuratedShopMovesForMember(member, format, 18))
+        : [],
+      abilityOptionsByPartyIndex: shopAvailable
+        ? (run.party || []).map((member) => getLegalAbilitiesForMember(member, format))
+        : [],
+    };
+
+    const dailyInfo = getDailyTowerSummary(cycleKey);
     return {
       runId: run.runId,
-      weekKey,
+      dateKey: cycleKey,
+      dateLabel: dailyInfo.dateRangeLabel,
+      themeName: dailyInfo.themeName,
+      isToday: cycleKey === currentCycleKey,
+      weekKey: cycleKey,
       format,
-      formatLabel: format === 'doubles' ? 'Doubles (VGC · Nv. 50)' : 'Singles (Gen 9)',
+      formatLabel:
+        format === 'doubles' ? 'Doubles (VGC · Escolhe 4 · Nv. 50)' : 'Singles (Gen 9)',
       phase: run.phase,
       currentFloor: floorNum,
       totalFloors: TOWER_TOTAL_FLOORS,
       floorsCleared: run.floorsCleared || 0,
+      coins: Number(run.coins) || 0,
+      lastCoinsEarned: Number(run.lastCoinsEarned) || 0,
       starterTarget: 4,
       starterPoolSize: 6,
       party,
       pendingChoices,
+      pendingBranchEvolutions,
       lastEvolutions: Array.isArray(run.lastEvolutions) ? run.lastEvolutions : [],
+      shop,
       currentBoss,
       startedAt: run.startedAt || null,
       updatedAt: run.updatedAt || null,
@@ -225,10 +426,19 @@ export class PvEManager {
     };
   }
 
+  getShopStockForRun(run, format = 'singles', floorNum = null) {
+    const safeFloor = Math.max(1, Number(floorNum ?? run?.currentFloor) || 1);
+    const seedKey = `${run?.runId || 'run'}:f${safeFloor}:c${Number(run?.floorsCleared) || 0}`;
+    return rollTowerShopItems({
+      seedKey,
+      format,
+      party: safeFloor < 7 ? [{ lineId: 'trapinch', stageIndex: 0 }] : [],
+    });
+  }
+
   async getOverviewForUser(userId, username) {
     const todayDateKey = getTodayDateKey();
-    const currentWeekKey = getCurrentWeekKey();
-    const weeklyTower = getWeeklyTowerSummary(currentWeekKey);
+    const dailyTower = getDailyTowerSummary(todayDateKey);
     const singlesChallenge = getDailyChallengeForDate(todayDateKey, 'singles', userId);
     const doublesChallenge = getDailyChallengeForDate(todayDateKey, 'doubles', userId);
 
@@ -294,26 +504,25 @@ export class PvEManager {
     const defaultEntry = defaultFormat === 'doubles' ? doublesEntry : singlesEntry;
     const defaultLeaderboard = defaultFormat === 'doubles' ? doublesLeaderboard : singlesLeaderboard;
 
-    // Se a run ativa for de uma semana anterior ou do formato antigo (< 4 iniciais), renova automaticamente
+    // Mantém runs salvas (inclusive de dias anteriores); só descarta formatos legados corrompidos (< 4 iniciais)
     let activeRawRun = rawProfile.towerRun || null;
     if (activeRawRun) {
-      const isOldWeek = activeRawRun.weekKey !== currentWeekKey;
       const isOldDraftFormat =
         activeRawRun.phase === 'drafting_starter' && (activeRawRun.pendingChoices || []).length !== 6;
       const isOldPartySize =
         (activeRawRun.phase === 'ready' || activeRawRun.phase === 'reward_draft') &&
         (activeRawRun.party || []).length < 4;
-      if (isOldWeek || isOldDraftFormat || isOldPartySize) {
+      if (isOldDraftFormat || isOldPartySize) {
         activeRawRun = null;
-        await this.storage.savePvEProfile({
-          ...rawProfile,
-          towerRun: null,
-          updatedAt: new Date().toISOString(),
-        });
+        await this.storage.savePvEProfile(
+          this.applyTowerRunState(rawProfile, null, { removeRunId: rawProfile.towerRun?.runId })
+        );
       }
     }
 
-    const towerRun = this.serializeTowerRun(activeRawRun, currentWeekKey);
+    const hydratedProfile = { ...rawProfile, towerRun: activeRawRun };
+    const towerRun = this.serializeTowerRun(activeRawRun, todayDateKey);
+    const savedRuns = this.serializeTowerSavesList(hydratedProfile, todayDateKey);
 
     return {
       todayDateKey,
@@ -334,7 +543,7 @@ export class PvEManager {
         },
       },
       tower: {
-        weekly: weeklyTower,
+        weekly: dailyTower,
         sectors: TOWER_SECTORS.map((s) => ({
           id: s.id,
           name: s.name,
@@ -345,6 +554,8 @@ export class PvEManager {
         bestFloor: profile.bestTowerFloor,
         totalFloors: TOWER_TOTAL_FLOORS,
         activeRun: towerRun,
+        savedRuns,
+        maxSaves: MAX_TOWER_SAVES,
       },
     };
   }
@@ -435,59 +646,77 @@ export class PvEManager {
     }
 
     const normalizedFormat = format === 'doubles' ? 'doubles' : 'singles';
-    const currentWeekKey = getCurrentWeekKey();
+    const todayDateKey = getTodayDateKey();
     const profile =
       (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+
+    const existingSaves = this.normalizeTowerSaves(profile);
+    if (existingSaves.length >= MAX_TOWER_SAVES) {
+      throw new Error(
+        `Limite de ${MAX_TOWER_SAVES} saves na Torre atingido. Apague um save antigo para iniciar uma nova escalada.`
+      );
+    }
 
     const runId = `run-${crypto.randomBytes(8).toString('hex')}`;
     const choices = rollSelectiveRandomChoices({
       party: [],
       floorNumber: 1,
       format: normalizedFormat,
-      seedKey: `${userId}:${runId}:${currentWeekKey}:starter-6`,
+      seedKey: `${userId}:${runId}:${todayDateKey}:starter-6`,
       count: 6,
     });
 
     const now = new Date().toISOString();
     const towerRun = {
       runId,
-      weekKey: currentWeekKey,
+      dateKey: todayDateKey,
+      weekKey: todayDateKey,
       format: normalizedFormat,
       phase: 'drafting_starter',
       currentFloor: 1,
       floorsCleared: 0,
+      coins: 0,
+      lastCoinsEarned: 0,
       party: [],
       pendingChoices: choices.map((c) => ({
         choiceId: c.choiceId,
         lineId: c.lineId,
         stageIndex: 0,
+        branchId: c.branchId || null,
+        setIndex: c.setIndex || 0,
       })),
+      pendingBranchEvolutions: [],
       lastEvolutions: [],
       startedAt: now,
       updatedAt: now,
     };
 
-    const nextProfile = {
-      ...profile,
-      towerRun,
-      updatedAt: now,
-    };
+    const nextProfile = this.applyTowerRunState(profile, towerRun);
     await this.storage.savePvEProfile(nextProfile);
 
     return {
       ok: true,
-      towerRun: this.serializeTowerRun(towerRun, currentWeekKey),
+      towerRun: this.serializeTowerRun(towerRun, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
     };
   }
 
-  async pickTowerChoice({ userId, choiceId, choiceIds = null, replaceIndex = null, skip = false }) {
+  async pickTowerChoice({
+    userId,
+    choiceId,
+    choiceIds = null,
+    replaceIndex = null,
+    skip = false,
+    proceed = false,
+  }) {
     if (!userId) {
       throw new Error('Sessão inválida para escolher Pokémon.');
     }
 
     const profile =
       (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
-    const run = profile.towerRun;
+    const run = profile.towerRun ? { ...profile.towerRun } : null;
     if (!run) {
       throw new Error('Nenhuma escalada ativa na Torre Roguelike.');
     }
@@ -495,10 +724,7 @@ export class PvEManager {
       throw new Error('Não há escolha de Pokémon pendente nesta etapa.');
     }
 
-    const currentWeekKey = getCurrentWeekKey();
-    if (run.weekKey && run.weekKey !== currentWeekKey) {
-      throw new Error('A Torre Semanal foi renovada! Inicie uma nova escalada para esta semana.');
-    }
+    const todayDateKey = getTodayDateKey();
 
     const nextParty = Array.isArray(run.party) ? run.party.map((m) => ({ ...m })) : [];
     const now = new Date().toISOString();
@@ -523,19 +749,33 @@ export class PvEManager {
       run.party = pickedList.map((picked) => ({
         lineId: picked.lineId,
         stageIndex: 0,
+        branchId: picked.branchId || null,
+        setIndex: picked.setIndex || 0,
         battlesWon: 0,
       }));
       run.phase = 'ready';
       run.currentFloor = 1;
       run.pendingChoices = [];
+      run.pendingBranchEvolutions = [];
     } else if (run.phase === 'reward_draft') {
-      if (skip) {
-        if (nextParty.length < 6) {
-          throw new Error('Escolha 1 dos 3 Pokémon para fortalecer sua equipe.');
+      if (Array.isArray(run.pendingBranchEvolutions) && run.pendingBranchEvolutions.length > 0) {
+        throw new Error('Escolha primeiro a evolução ramificada pendente da sua equipe.');
+      }
+      if (proceed) {
+        const hasPendingRecruit = Array.isArray(run.pendingChoices) && run.pendingChoices.length > 0;
+        if (hasPendingRecruit && nextParty.length < 6) {
+          throw new Error('Escolha 1 dos 3 Pokémon para fortalecer sua equipe antes de avançar.');
         }
         run.phase = 'ready';
         run.pendingChoices = [];
         run.lastEvolutions = [];
+        run.lastCoinsEarned = 0;
+      } else if (skip) {
+        if (nextParty.length < 6) {
+          throw new Error('Escolha 1 dos 3 Pokémon para fortalecer sua equipe.');
+        }
+        // Mantém em reward_draft para o jogador continuar usando a Loja da Torre antes de avançar
+        run.pendingChoices = [];
       } else {
         const picked = (run.pendingChoices || []).find((c) => c.choiceId === choiceId);
         if (!picked) {
@@ -544,6 +784,8 @@ export class PvEManager {
         const newMember = {
           lineId: picked.lineId,
           stageIndex: picked.stageIndex || 0,
+          branchId: picked.branchId || null,
+          setIndex: picked.setIndex || 0,
           battlesWon: 0,
         };
 
@@ -557,39 +799,412 @@ export class PvEManager {
           nextParty[idx] = newMember;
         }
 
+        // Mantém em reward_draft para NÃO pular a Loja da Torre automaticamente
         run.party = nextParty;
-        run.phase = 'ready';
         run.pendingChoices = [];
-        run.lastEvolutions = [];
       }
     }
 
     run.updatedAt = now;
-    await this.storage.savePvEProfile({
-      ...profile,
-      towerRun: run,
-      updatedAt: now,
-    });
+    const nextProfile = this.applyTowerRunState(profile, run);
+    await this.storage.savePvEProfile(nextProfile);
 
     return {
       ok: true,
-      towerRun: this.serializeTowerRun(run, currentWeekKey),
+      towerRun: this.serializeTowerRun(run, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
     };
   }
 
-  async abandonTowerRun({ userId }) {
+  async chooseTowerBranchEvolution({ userId, partyIndex, branchId }) {
+    if (!userId) {
+      throw new Error('Sessão inválida para escolher evolução.');
+    }
+
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const run = profile.towerRun ? { ...profile.towerRun } : null;
+    if (!run) {
+      throw new Error('Nenhuma escalada ativa na Torre Roguelike.');
+    }
+
+    const todayDateKey = getTodayDateKey();
+
+    const idx = Number(partyIndex);
+    const pendingList = Array.isArray(run.pendingBranchEvolutions)
+      ? [...run.pendingBranchEvolutions]
+      : [];
+    const pendingPos = pendingList.findIndex((p) => p.partyIndex === idx);
+    if (pendingPos === -1) {
+      throw new Error('Nenhuma evolução ramificada pendente para este Pokémon.');
+    }
+
+    const pending = pendingList[pendingPos];
+    const member = Array.isArray(run.party) ? run.party[idx] : null;
+    if (!member) {
+      throw new Error('Pokémon não encontrado na equipe.');
+    }
+
+    const line = getEvolutionLine(member.lineId);
+    const branches = getStageBranches(line, pending.targetStageIndex);
+    const chosenBranch = branches.find((b) => b.branchId === String(branchId || '').trim());
+    if (!chosenBranch) {
+      throw new Error('Opção de evolução ramificada inválida.');
+    }
+
+    const format = run.format === 'doubles' ? 'doubles' : 'singles';
+    const targetStage = resolveStageFromLine(line, pending.targetStageIndex, chosenBranch.branchId);
+    const isFinal = pending.targetStageIndex >= line.stages.length - 1;
+
+    let nextCustomItem = member.customItem || null;
+    if (isFinal && nextCustomItem === 'Eviolite') {
+      nextCustomItem = null;
+    }
+    let nextCustomMoves = member.customMoves || null;
+    if (Array.isArray(nextCustomMoves) && nextCustomMoves.length === 4) {
+      const baseBuild = format === 'doubles' ? targetStage.doubles : targetStage.singles;
+      nextCustomMoves = sanitizeCustomMovesForStage(targetStage.species, nextCustomMoves, baseBuild.moves);
+    }
+
+    const nextCustomAbility =
+      member.customAbility && isAbilityLegalForSpecies(targetStage.species, member.customAbility)
+        ? member.customAbility
+        : null;
+
+    const nextParty = run.party.map((m, i) =>
+      i === idx
+        ? {
+            ...m,
+            stageIndex: pending.targetStageIndex,
+            branchId: chosenBranch.branchId,
+            customItem: nextCustomItem,
+            customMoves: nextCustomMoves,
+            customAbility: nextCustomAbility,
+          }
+        : m
+    );
+
+    pendingList.splice(pendingPos, 1);
+
+    const now = new Date().toISOString();
+    run.party = nextParty;
+    run.pendingBranchEvolutions = pendingList;
+    run.lastEvolutions = [
+      ...(Array.isArray(run.lastEvolutions) ? run.lastEvolutions : []),
+      {
+        lineId: member.lineId,
+        fromSpecies: pending.fromSpecies,
+        toSpecies: targetStage.species,
+      },
+    ];
+    run.updatedAt = now;
+
+    const nextProfile = this.applyTowerRunState(profile, run);
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(run, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
+  }
+
+  async buyTowerShop({
+    userId,
+    kind,
+    partyIndex,
+    itemName,
+    moveSlotIndex,
+    moveName,
+    abilityName,
+  }) {
+    if (!userId) {
+      throw new Error('Sessão inválida para usar a Loja da Torre.');
+    }
+
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const run = profile.towerRun ? { ...profile.towerRun } : null;
+    if (!run || run.phase !== 'reward_draft') {
+      throw new Error('A Loja da Torre só fica aberta entre vitórias na tela de recompensa.');
+    }
+
+    const todayDateKey = getTodayDateKey();
+
+    const idx = Number(partyIndex);
+    if (!Number.isInteger(idx) || !Array.isArray(run.party) || idx < 0 || idx >= run.party.length) {
+      throw new Error('Selecione um Pokémon válido da sua equipe.');
+    }
+
+    const format = run.format === 'doubles' ? 'doubles' : 'singles';
+    const member = { ...run.party[idx] };
+    const resolved = getBuildForMember(member, format);
+    if (!resolved) {
+      throw new Error('Não foi possível resolver os dados deste Pokémon.');
+    }
+
+    const currentCoins = Number(run.coins) || 0;
+    const now = new Date().toISOString();
+
+    if (kind === 'item') {
+      const cost = TOWER_SHOP_COSTS.itemSwap;
+      if (currentCoins < cost) {
+        throw new Error(`Moedas insuficientes (${currentCoins}/${cost}).`);
+      }
+
+      const floorNum = Math.max(1, Number(run.currentFloor) || 1);
+      const currentStock = this.getShopStockForRun(run, format, floorNum);
+      const requestedItemName = String(itemName || '').trim();
+      const catalogEntry = currentStock.find((it) => it.name === requestedItemName);
+      if (!catalogEntry) {
+        const existsInGlobal = TOWER_SHOP_ITEMS.some((it) => it.name === requestedItemName);
+        throw new Error(
+          existsInGlobal
+            ? 'Este item não está no estoque sorteado deste andar.'
+            : 'Item selecionado não está disponível na Loja da Torre.'
+        );
+      }
+
+      const line = getEvolutionLine(member.lineId);
+      const isFinal = line ? resolved.stageIdx >= line.stages.length - 1 : true;
+      if (catalogEntry.requiresNotFullyEvolved && isFinal) {
+        throw new Error('Eviolite só pode ser equipado em Pokémon que ainda podem evoluir.');
+      }
+      if (resolved.item === catalogEntry.name) {
+        throw new Error(`${resolved.stage.species} já está segurando ${catalogEntry.name}.`);
+      }
+      if (
+        catalogEntry.name === 'Assault Vest' &&
+        resolved.moves.some((mv) => Dex.moves.get(mv)?.category === 'Status')
+      ) {
+        throw new Error(
+          `${resolved.stage.species} possui golpe de Status e não pode usar Assault Vest.`
+        );
+      }
+      if (format === 'doubles') {
+        const duplicateHolder = run.party.find((other, otherIdx) => {
+          if (otherIdx === idx) return false;
+          const otherBuild = getBuildForMember(other, format);
+          return otherBuild?.item === catalogEntry.name;
+        });
+        if (duplicateHolder) {
+          throw new Error(
+            `Item Clause (Doubles): outro Pokémon da equipe já está usando ${catalogEntry.name}.`
+          );
+        }
+      }
+
+      member.customItem = catalogEntry.name;
+      run.party = run.party.map((m, i) => (i === idx ? member : m));
+      run.coins = currentCoins - cost;
+      run.updatedAt = now;
+
+      const nextProfile = this.applyTowerRunState(profile, run);
+      await this.storage.savePvEProfile(nextProfile);
+
+      return {
+        ok: true,
+        coinsSpent: cost,
+        towerRun: this.serializeTowerRun(run, todayDateKey),
+        savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+        maxSaves: MAX_TOWER_SAVES,
+      };
+    }
+
+    if (kind === 'move') {
+      const cost = TOWER_SHOP_COSTS.moveSwap;
+      if (currentCoins < cost) {
+        throw new Error(`Moedas insuficientes (${currentCoins}/${cost}).`);
+      }
+
+      const slot = Number(moveSlotIndex);
+      if (!Number.isInteger(slot) || slot < 0 || slot > 3) {
+        throw new Error('Escolha qual dos 4 golpes será substituído.');
+      }
+
+      const requestedMove = String(moveName || '').trim();
+      if (!isMoveLegalForSpecies(resolved.stage.species, requestedMove)) {
+        throw new Error(`${resolved.stage.species} não pode aprender ${requestedMove}.`);
+      }
+
+      const canonicalMove = Dex.moves.get(requestedMove);
+      if (
+        resolved.item === 'Assault Vest' &&
+        canonicalMove.category === 'Status'
+      ) {
+        throw new Error(
+          `${resolved.stage.species} usa Assault Vest e não pode aprender golpe de Status. Troque o item primeiro.`
+        );
+      }
+
+      const nextMoves = resolved.moves.slice(0, 4);
+      if (nextMoves.some((m) => Dex.toID(m) === canonicalMove.id)) {
+        throw new Error(`${resolved.stage.species} já conhece ${canonicalMove.name}.`);
+      }
+
+      nextMoves[slot] = canonicalMove.name;
+      member.customMoves = nextMoves;
+      run.party = run.party.map((m, i) => (i === idx ? member : m));
+      run.coins = currentCoins - cost;
+      run.updatedAt = now;
+
+      const nextProfile = this.applyTowerRunState(profile, run);
+      await this.storage.savePvEProfile(nextProfile);
+
+      return {
+        ok: true,
+        coinsSpent: cost,
+        towerRun: this.serializeTowerRun(run, todayDateKey),
+        savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+        maxSaves: MAX_TOWER_SAVES,
+      };
+    }
+
+    if (kind === 'ability') {
+      const cost = TOWER_SHOP_COSTS.abilitySwap;
+      if (currentCoins < cost) {
+        throw new Error(`Moedas insuficientes (${currentCoins}/${cost}).`);
+      }
+
+      const requestedAbility = String(abilityName || '').trim();
+      if (!isAbilityLegalForSpecies(resolved.stage.species, requestedAbility)) {
+        throw new Error(
+          `${resolved.stage.species} não pode possuir a habilidade ${requestedAbility}.`
+        );
+      }
+
+      const canonicalAbility = Dex.abilities.get(requestedAbility);
+      if (Dex.toID(resolved.ability) === canonicalAbility.id) {
+        throw new Error(`${resolved.stage.species} já está usando ${canonicalAbility.name}.`);
+      }
+
+      member.customAbility = canonicalAbility.name;
+      run.party = run.party.map((m, i) => (i === idx ? member : m));
+      run.coins = currentCoins - cost;
+      run.updatedAt = now;
+
+      const nextProfile = this.applyTowerRunState(profile, run);
+      await this.storage.savePvEProfile(nextProfile);
+
+      return {
+        ok: true,
+        coinsSpent: cost,
+        towerRun: this.serializeTowerRun(run, todayDateKey),
+        savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+        maxSaves: MAX_TOWER_SAVES,
+      };
+    }
+
+    throw new Error('Ação da Loja da Torre inválida.');
+  }
+
+  async loadTowerSave({ userId, runId }) {
     if (!userId) {
       throw new Error('Sessão inválida.');
     }
+    const targetRunId = String(runId || '').trim();
+    if (!targetRunId) {
+      throw new Error('Informe qual save da Torre deseja continuar.');
+    }
+
+    const todayDateKey = getTodayDateKey();
     const profile =
       (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
-    const now = new Date().toISOString();
-    await this.storage.savePvEProfile({
+    const saves = this.normalizeTowerSaves(profile);
+    const found = saves.find((s) => s.runId === targetRunId);
+    if (!found) {
+      throw new Error('Save da Torre não encontrado.');
+    }
+
+    const resumedRun = {
+      ...found,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextProfile = this.applyTowerRunState(profile, resumedRun);
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(resumedRun, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
+  }
+
+  async pauseTowerRun({ userId }) {
+    if (!userId) {
+      throw new Error('Sessão inválida.');
+    }
+    const todayDateKey = getTodayDateKey();
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const preservedSaves = this.normalizeTowerSaves(profile);
+    const nextProfile = {
       ...profile,
       towerRun: null,
-      updatedAt: now,
+      towerSaves: preservedSaves,
+      updatedAt: new Date().toISOString(),
+    };
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: null,
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
+  }
+
+  async deleteTowerSave({ userId, runId }) {
+    if (!userId) {
+      throw new Error('Sessão inválida.');
+    }
+    const targetRunId = String(runId || '').trim();
+    if (!targetRunId) {
+      throw new Error('Informe qual save da Torre deseja apagar.');
+    }
+
+    const todayDateKey = getTodayDateKey();
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const nextActive =
+      profile.towerRun && profile.towerRun.runId === targetRunId ? null : profile.towerRun;
+    const nextProfile = this.applyTowerRunState(profile, nextActive, {
+      removeRunId: targetRunId,
     });
-    return { ok: true };
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(nextProfile.towerRun, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
+  }
+
+  async abandonTowerRun({ userId, runId = null }) {
+    if (!userId) {
+      throw new Error('Sessão inválida.');
+    }
+    const todayDateKey = getTodayDateKey();
+    const profile =
+      (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
+    const targetId = String(runId || profile.towerRun?.runId || '').trim() || null;
+    const nextActive =
+      !targetId || profile.towerRun?.runId === targetId ? null : profile.towerRun;
+    const nextProfile = this.applyTowerRunState(profile, nextActive, {
+      removeRunId: targetId,
+    });
+    await this.storage.savePvEProfile(nextProfile);
+
+    return {
+      ok: true,
+      towerRun: this.serializeTowerRun(nextProfile.towerRun, todayDateKey),
+      savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+      maxSaves: MAX_TOWER_SAVES,
+    };
   }
 
   // ======================================================
@@ -657,7 +1272,6 @@ export class PvEManager {
         floorNumber: null,
       };
     } else {
-      const currentWeekKey = getCurrentWeekKey();
       const profile =
         (await this.storage.getPvEProfile(userId)) || this.createDefaultProfile(userId);
       const run = profile.towerRun;
@@ -666,13 +1280,13 @@ export class PvEManager {
           'Inicie a Torre Roguelike e escolha seus 4 Pokémon iniciais antes de batalhar.'
         );
       }
-      if (run.weekKey && run.weekKey !== currentWeekKey) {
-        throw new Error('A Torre Semanal mudou! Inicie uma nova escalada para esta semana.');
+      if (Array.isArray(run.pendingBranchEvolutions) && run.pendingBranchEvolutions.length > 0) {
+        throw new Error('Escolha a evolução ramificada pendente antes de iniciar a batalha.');
       }
-
-      const weekKey = run.weekKey || currentWeekKey;
+      const runCycleKey = run.dateKey || run.weekKey;
+      const cycleKey = runCycleKey || todayDateKey;
       const floorNum = Math.max(1, Math.min(TOWER_TOTAL_FLOORS, Number(run.currentFloor) || 1));
-      const floorMeta = getTowerFloorMeta(floorNum, weekKey);
+      const floorMeta = getTowerFloorMeta(floorNum, cycleKey);
       const runFormat = run.format === 'doubles' ? 'doubles' : 'singles';
       const showdownFormat =
         runFormat === 'doubles' ? ROGUELIKE_DOUBLES_FORMAT : ROGUELIKE_SINGLES_FORMAT;
@@ -680,7 +1294,7 @@ export class PvEManager {
       const bossData = buildRoguelikeBossForFloor({
         floorNumber: floorNum,
         format: runFormat,
-        seedKey: `weekly-tower-${weekKey}`,
+        seedKey: `daily-tower-${cycleKey}`,
         excludeLineIds: [],
       });
 
@@ -693,12 +1307,12 @@ export class PvEManager {
       targetConfig = {
         mode: 'tower',
         dateKey: todayDateKey,
-        challengeId: `roguelike-${weekKey}-${run.runId}-f${floorNum}`,
+        challengeId: `roguelike-${cycleKey}-${run.runId}-f${floorNum}`,
         title: `Andar ${floorNum} · ${floorMeta.bossName}`,
         format: runFormat,
         formatLabel:
           runFormat === 'doubles'
-            ? `Doubles Roguelike (${run.party.length}v${bossData.teamSize} · Nv. 50)`
+            ? `Doubles Roguelike (Escolhe 4 de ${run.party.length} · Nv. 50)`
             : `Singles Roguelike (${run.party.length}v${bossData.teamSize})`,
         showdownFormat,
         difficulty: floorMeta.difficulty,
@@ -922,6 +1536,10 @@ export class PvEManager {
       let runEnded = false;
       let nextBest = prevBest;
 
+      const floorMeta = getTowerFloorMeta(floorNum, run?.dateKey || run?.weekKey || getTodayDateKey());
+      let coinsEarned = 0;
+      let pendingBranchEvolutionsCount = 0;
+
       if (session.playerWon) {
         nextBest = Math.max(prevBest, floorNum);
         nextProfile.bestTowerFloor = nextBest;
@@ -934,16 +1552,31 @@ export class PvEManager {
           const evoResult = advancePartyEvolutions({
             party: run.party || [],
             clearedFloor: floorNum,
+            format: run.format || 'singles',
           });
           evolutions = evoResult.evolutions;
+          const pendingBranches = (evoResult.pendingBranchEvolutions || []).map((p) => ({
+            partyIndex: p.partyIndex,
+            lineId: p.lineId,
+            fromSpecies: p.fromSpecies,
+            targetStageIndex: p.targetStageIndex,
+            autoTriggeredByFloor7: Boolean(p.autoTriggeredByFloor7),
+          }));
+          pendingBranchEvolutionsCount = pendingBranches.length;
+
+          coinsEarned = getTowerCoinsRewardForFloor(floorNum, floorMeta.isMilestone);
+          run.coins = (Number(run.coins) || 0) + coinsEarned;
+          run.lastCoinsEarned = coinsEarned;
           run.party = evoResult.nextParty;
           run.floorsCleared = floorNum;
           run.lastEvolutions = evolutions;
+          run.pendingBranchEvolutions = pendingBranches;
           run.updatedAt = now;
 
           if (floorNum >= TOWER_TOTAL_FLOORS) {
             run.phase = 'victory';
             run.pendingChoices = [];
+            run.pendingBranchEvolutions = [];
             runEnded = true;
           } else {
             const nextFloor = floorNum + 1;
@@ -960,23 +1593,30 @@ export class PvEManager {
               choiceId: c.choiceId,
               lineId: c.lineId,
               stageIndex: c.stageIndex,
+              branchId: c.branchId || null,
+              setIndex: c.setIndex || 0,
             }));
             needsRewardDraft = true;
           }
-          nextProfile.towerRun = run;
+          const savedProfile = this.applyTowerRunState(nextProfile, run);
+          nextProfile.towerRun = savedProfile.towerRun;
+          nextProfile.towerSaves = savedProfile.towerSaves;
         }
       } else {
         if (run && (!session.runId || run.runId === session.runId)) {
           run.phase = 'defeated';
           run.pendingChoices = [];
+          run.pendingBranchEvolutions = [];
           run.lastEvolutions = [];
+          run.lastCoinsEarned = 0;
           run.updatedAt = now;
-          nextProfile.towerRun = run;
+          const savedProfile = this.applyTowerRunState(nextProfile, run);
+          nextProfile.towerRun = savedProfile.towerRun;
+          nextProfile.towerSaves = savedProfile.towerSaves;
         }
         runEnded = true;
       }
 
-      const floorMeta = getTowerFloorMeta(floorNum, run?.weekKey || getCurrentWeekKey());
       towerUpdate = {
         floorNumber: floorNum,
         clearedNow: session.playerWon,
@@ -986,6 +1626,8 @@ export class PvEManager {
         isMilestoneCleared: Boolean(session.playerWon && floorMeta.isMilestone),
         towerCompleted: session.playerWon && floorNum >= TOWER_TOTAL_FLOORS,
         evolutions,
+        coinsEarned,
+        pendingBranchEvolutionsCount,
         needsRewardDraft,
         runEnded,
       };

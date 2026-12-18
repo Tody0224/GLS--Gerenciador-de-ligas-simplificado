@@ -297,4 +297,116 @@ describe('ShowdownBridge friendly battle rules and regulations', () => {
     expect(p1Session.challengerId).toBe('u1');
     expect(p2Session.targetId).toBe('u2');
   });
+
+  it('forfeitFriendlyBattle encerra a partida corretamente, atribui vitória ao adversário sem duplicar placar, e Minimizar não desiste', async () => {
+    const bridge = new ShowdownBridge({
+      updateTournamentAtomically: async () => ({ ok: true }),
+    });
+    const { createShowdownLocalServer } = await import('./showdownLocalServer.js');
+    const server = createShowdownLocalServer({
+      getFallbackTeamForNick: (nick) => bridge.getFallbackTeamForNick(nick),
+      onBattleCreated: (evt) => bridge.handleLocalBattleCreated(evt),
+      onBattleWin: (evt) => bridge.handleLocalBattleWin(evt),
+    });
+    bridge.showdownLocalServer = server;
+
+    const invite = bridge.createFriendlyBattle({
+      challenger: { id: 'u1', username: 'Ash' },
+      target: { id: 'u2', username: 'Gary' },
+      teamSnapshot: makeValidDoublesTeam(),
+    });
+    bridge.acceptFriendlyBattle({
+      inviteId: invite.id,
+      userId: 'u2',
+      teamSnapshot: makeValidDoublesTeam(),
+    });
+
+    const fb = bridge.friendlyBattles.get(invite.id);
+    const sentA = [];
+    const sentB = [];
+    const clientA = {
+      ws: { readyState: 1, OPEN: 1, send: (m) => sentA.push(m) },
+      isSockJs: false,
+      nick: fb.playerA.nick,
+      userid: fb.playerA.nick.toLowerCase(),
+      named: true,
+      packedTeam: fb.playerA.packedTeam,
+      rooms: new Set(),
+    };
+    const clientB = {
+      ws: { readyState: 1, OPEN: 1, send: (m) => sentB.push(m) },
+      isSockJs: false,
+      nick: fb.playerB.nick,
+      userid: fb.playerB.nick.toLowerCase(),
+      named: true,
+      packedTeam: fb.playerB.packedTeam,
+      rooms: new Set(),
+    };
+    server.clients.add(clientA);
+    server.clients.add(clientB);
+    server.addClientUserIndex(clientA);
+    server.addClientUserIndex(clientB);
+
+    await server.startBattle({
+      p1Client: clientA,
+      p2Client: clientB,
+      format: invite.format,
+    });
+    await new Promise((r) => setTimeout(r, 40));
+    const roomId1 = bridge.getFriendlyBattleStatus({ inviteId: invite.id, userId: 'u1' }).battleRoomId;
+    const room = server.rooms.get(roomId1);
+    expect(room).toBeTruthy();
+
+    // Minimizar (forfeit: false) NÃO pode encerrar nem dar vitória
+    const minimized = bridge.leaveFriendlyBattle({
+      inviteId: invite.id,
+      userId: 'u1',
+      forfeit: false,
+    });
+    expect(minimized.status).toBe('active');
+    expect(room.ended).toBe(false);
+
+    // Desistir pelo botão (forfeitFriendlyBattle) encerra a sala e dá +1 exato para o adversário
+    const afterForfeit = bridge.forfeitFriendlyBattle({
+      inviteId: invite.id,
+      userId: 'u1',
+    });
+    await new Promise((r) => setTimeout(r, 60));
+
+    expect(afterForfeit.status).toBe('completed');
+    expect(afterForfeit.winnerId).toBe('u2');
+    expect(afterForfeit.scoreA).toBe(0);
+    expect(afterForfeit.scoreB).toBe(1);
+    expect(room.ended).toBe(true);
+    expect(room.winner).toBe(fb.playerB.nick);
+
+    // Chamar novamente é idempotente e nunca soma placar duplicado
+    const repeat = bridge.forfeitFriendlyBattle({
+      inviteId: invite.id,
+      userId: 'u1',
+    });
+    expect(repeat.scoreB).toBe(1);
+
+    // Agora testa /forfeit direto na sala em um Game 2 via comando Showdown
+    await server.startBattle({
+      p1Client: clientA,
+      p2Client: clientB,
+      format: invite.format,
+    });
+    await new Promise((r) => setTimeout(r, 40));
+    const roomId2 = bridge.getFriendlyBattleStatus({ inviteId: invite.id, userId: 'u1' }).battleRoomId;
+    const room2 = server.rooms.get(roomId2);
+    expect(room2).toBeTruthy();
+    expect(room2.roomId).not.toBe(room.roomId);
+
+    server.handleRoomCommand(clientB, room2.roomId, '/forfeit');
+    await new Promise((r) => setTimeout(r, 80));
+
+    const summary2 = bridge.getFriendlyBattleStatus({ inviteId: invite.id, userId: 'u1' });
+    expect(room2.ended).toBe(true);
+    expect(summary2.status).toBe('completed');
+    expect(summary2.winnerId).toBe('u1');
+    expect(summary2.scoreA).toBe(1);
+    expect(summary2.scoreB).toBe(1);
+  });
 });

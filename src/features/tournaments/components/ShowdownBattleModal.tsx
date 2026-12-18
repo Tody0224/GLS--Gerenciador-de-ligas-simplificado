@@ -12,6 +12,7 @@ import {
   VolumeX,
   Maximize2,
   Minimize2,
+  Flag,
 } from 'lucide-react';
 import { useEscapeKey } from '../../../hooks/useEscapeKey';
 import { SeriesFormat } from '../../../domain/models/tournament';
@@ -96,6 +97,8 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
 
   const [isMuted, setIsMuted] = useState(true);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [showForfeitConfirm, setShowForfeitConfirm] = useState(false);
+  const [isSubmittingForfeit, setIsSubmittingForfeit] = useState(false);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const lastKnownTotalGamesRef = useRef(initialScoreA + initialScoreB);
@@ -130,6 +133,8 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
     setSeriesFinished(false);
     setInviteCancelled(false);
     setGameEndedBanner(null);
+    setShowForfeitConfirm(false);
+    setIsSubmittingForfeit(false);
     setLiveBattleRoomId(null);
     setBothPlayersReady(false);
     setGameNumber(startA + startB + 1);
@@ -428,6 +433,65 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
     onClose();
   };
 
+  const handleForfeit = async () => {
+    setIsSubmittingForfeit(true);
+    try {
+      let winnerNameFromServer: string | null = null;
+      if (isFriendly) {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (authToken) {
+          headers.Authorization = `Bearer ${authToken}`;
+        }
+        const res = await fetch(`/api/friendly-battles/${encodeURIComponent(matchId)}/forfeit`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ userId: currentUserId }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            ok?: boolean;
+            battle?: { scoreA?: number; scoreB?: number; winnerName?: string | null };
+          };
+          if (data.battle) {
+            if (typeof data.battle.scoreA === 'number') setScoreA(data.battle.scoreA);
+            if (typeof data.battle.scoreB === 'number') setScoreB(data.battle.scoreB);
+            if (data.battle.winnerName) winnerNameFromServer = data.battle.winnerName;
+          }
+        }
+      } else {
+        const targetLeaveUrl =
+          leaveUrl ||
+          (tournamentId && matchId
+            ? `/api/tournaments/${tournamentId}/matches/${matchId}/battle/leave`
+            : '');
+        if (targetLeaveUrl) {
+          const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+          if (authToken) {
+            headers.Authorization = `Bearer ${authToken}`;
+          }
+          await fetch(targetLeaveUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ userId: currentUserId, gameNumber, forfeit: true }),
+          });
+        }
+      }
+      completedNotifiedRef.current = true;
+      setSeriesFinished(true);
+      setGameEndedBanner(
+        winnerNameFromServer
+          ? `Você desistiu da partida. Vitória atribuída a ${winnerNameFromServer}.`
+          : 'Você desistiu da partida. Vitória atribuída ao oponente.'
+      );
+      setShowForfeitConfirm(false);
+      await onSyncRequiredRef.current?.();
+    } catch (err) {
+      console.error('Erro ao desistir da partida:', err);
+    } finally {
+      setIsSubmittingForfeit(false);
+    }
+  };
+
   if (!isOpen) return null;
 
   const showWaitingLobby = shouldShowBattleWaitingLobby({
@@ -557,6 +621,18 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
               </span>
             </button>
 
+            {mode === 'player' && !seriesFinished && !inviteCancelled && (
+              <button
+                type="button"
+                onClick={() => setShowForfeitConfirm(true)}
+                title="Desistir da partida"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/80 text-xs font-semibold text-rose-200 transition-colors cursor-pointer"
+              >
+                <Flag className="w-3.5 h-3.5 text-rose-400" />
+                <span>Desistir</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleCloseModal}
@@ -597,6 +673,44 @@ export const ShowdownBattleModal: React.FC<ShowdownBattleModalProps> = ({
 
         {/* Viewport da Arena em Largura Total */}
         <div className="relative flex-1 min-h-0 w-full h-full bg-[#080A0E]">
+          {/* Confirmação de desistência na arena */}
+          {showForfeitConfirm && (
+            <div className="absolute inset-0 z-30 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="w-full max-w-sm bg-[#11151B] border border-rose-800/60 rounded p-5 space-y-4 shadow-2xl">
+                <h3
+                  className="text-base font-bold text-[#F0F2F5]"
+                  style={{ fontFamily: 'Space Grotesk, sans-serif' }}
+                >
+                  Desistir da partida?
+                </h3>
+                <p className="text-xs text-[#8793A1] leading-relaxed">
+                  {isFriendly
+                    ? 'Tem certeza de que deseja desistir desta partida amistosa? A vitória será concedida ao oponente.'
+                    : 'Tem certeza de que deseja desistir deste confronto? A vitória será concedida ao oponente.'}
+                </p>
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isSubmittingForfeit}
+                    onClick={() => setShowForfeitConfirm(false)}
+                    className="px-3.5 py-2 rounded text-xs font-semibold text-[#F0F2F5] bg-[#1A2029] border border-[#28313C] hover:border-[#38C8E8] cursor-pointer"
+                  >
+                    Continuar Jogando
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSubmittingForfeit}
+                    onClick={() => void handleForfeit()}
+                    className="px-3.5 py-2 rounded text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    {isSubmittingForfeit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    <span>Confirmar Desistência</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {isLoadingFrame && (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 text-xs text-[#8793A1] bg-[#080A0E]">
               <GlsGeoLoader className="w-7 h-7" />

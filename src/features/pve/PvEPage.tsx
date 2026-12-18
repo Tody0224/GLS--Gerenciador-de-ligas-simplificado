@@ -24,6 +24,11 @@ export const PvEPage: React.FC = () => {
   const startBattle = usePvEStore((s) => s.startBattle);
   const startTowerRun = usePvEStore((s) => s.startTowerRun);
   const pickTowerChoice = usePvEStore((s) => s.pickTowerChoice);
+  const chooseTowerBranchEvolution = usePvEStore((s) => s.chooseTowerBranchEvolution);
+  const buyTowerShop = usePvEStore((s) => s.buyTowerShop);
+  const loadTowerSave = usePvEStore((s) => s.loadTowerSave);
+  const pauseTowerRun = usePvEStore((s) => s.pauseTowerRun);
+  const deleteTowerSave = usePvEStore((s) => s.deleteTowerSave);
   const abandonTowerRun = usePvEStore((s) => s.abandonTowerRun);
   const closeArena = usePvEStore((s) => s.closeArena);
 
@@ -221,10 +226,17 @@ export const PvEPage: React.FC = () => {
             totalFloors={overview.tower.totalFloors}
             weekly={overview.tower.weekly}
             activeRun={overview.tower.activeRun}
+            savedRuns={overview.tower.savedRuns || []}
+            maxSaves={overview.tower.maxSaves ?? 3}
             starting={starting}
             mutatingRun={mutatingRun}
             onStartRun={(fmt) => void startTowerRun(fmt)}
             onPickChoice={(params) => void pickTowerChoice(params)}
+            onChooseBranchEvolution={(params) => void chooseTowerBranchEvolution(params)}
+            onBuyShop={(params) => buyTowerShop(params)}
+            onLoadSave={(runId) => void loadTowerSave(runId)}
+            onPauseRun={() => void pauseTowerRun()}
+            onDeleteSave={(runId) => void deleteTowerSave(runId)}
             onAbandonRun={() => void abandonTowerRun()}
             onStartBattle={() => void handleStartTowerBattle()}
           />

@@ -1,17 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Bookmark,
   Calendar,
   Check,
   CheckCircle2,
+  Coins,
   Crown,
   Eye,
   EyeOff,
+  GitBranch,
   Loader2,
-  RotateCcw,
+  Package,
+  Play,
+  ShoppingBag,
   Sparkles,
   Swords,
+  Trash2,
   Trophy,
+  Wand2,
   XCircle,
 } from 'lucide-react';
 import {
@@ -20,10 +27,13 @@ import {
   PvERoguelikeMemberPreview,
   PvERoguelikeRole,
   PvERoguelikeRun,
+  PvETowerSaveSummary,
   PvETowerSector,
   PvEWeeklyTowerInfo,
 } from '../../../domain/models/pve';
-import { getDifficultyAccentClass, getPvESpriteUrl } from '../../../domain/pveRules';
+import { getDifficultyAccentClass, getPvESpriteCandidates } from '../../../domain/pveRules';
+import { BuyTowerShopParams, ChooseTowerBranchParams } from '../../../store/usePvEStore';
+import { ItemSprite } from '../../../components/pokemon/ItemSprite';
 import { PvEPokemonStrip } from './PvEPokemonStrip';
 
 interface BossTowerViewProps {
@@ -32,6 +42,8 @@ interface BossTowerViewProps {
   totalFloors: number;
   weekly?: PvEWeeklyTowerInfo;
   activeRun: PvERoguelikeRun | null;
+  savedRuns?: PvETowerSaveSummary[];
+  maxSaves?: number;
   starting: boolean;
   mutatingRun: boolean;
   onStartRun: (format: PvEFormat) => void;
@@ -40,7 +52,13 @@ interface BossTowerViewProps {
     choiceIds?: string[];
     replaceIndex?: number;
     skip?: boolean;
+    proceed?: boolean;
   }) => void;
+  onChooseBranchEvolution: (params: ChooseTowerBranchParams) => void;
+  onBuyShop: (params: BuyTowerShopParams) => Promise<{ ok: boolean; error?: string }>;
+  onLoadSave: (runId: string) => void;
+  onPauseRun: () => void;
+  onDeleteSave: (runId: string) => void;
   onAbandonRun: () => void;
   onStartBattle: () => void;
 }
@@ -65,13 +83,24 @@ function getStageLabel(member: PvERoguelikeMemberPreview): string {
   return 'Intermediário';
 }
 
-const SpriteBox: React.FC<{ dexNum: number; species: string; size?: 'sm' | 'md' }> = ({
-  dexNum,
-  species,
-  size = 'md',
-}) => {
-  const [failed, setFailed] = useState(false);
-  const url = failed ? null : getPvESpriteUrl(dexNum);
+const SpriteBox: React.FC<{
+  dexNum: number;
+  species: string;
+  spriteId?: string;
+  size?: 'sm' | 'md';
+}> = ({ dexNum, species, spriteId, size = 'md' }) => {
+  const candidates = useMemo(
+    () => getPvESpriteCandidates(dexNum, spriteId, species),
+    [dexNum, spriteId, species]
+  );
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    setStep(0);
+  }, [dexNum, spriteId, species]);
+
+  const url = candidates[step] ?? null;
+  const isPixelSprite = Boolean(url && !url.includes('/sprites/dex/'));
   const boxClass = size === 'sm' ? 'w-10 h-10' : 'w-14 h-14';
 
   return (
@@ -84,8 +113,8 @@ const SpriteBox: React.FC<{ dexNum: number; species: string; size?: 'sm' | 'md' 
           alt={species}
           loading="lazy"
           className={`${boxClass} object-contain`}
-          style={{ imageRendering: 'pixelated' }}
-          onError={() => setFailed(true)}
+          style={isPixelSprite ? { imageRendering: 'pixelated' } : undefined}
+          onError={() => setStep((prev) => prev + 1)}
         />
       ) : (
         <span className="font-mono text-xs font-semibold text-[#8793A1]">
@@ -124,7 +153,7 @@ const RoguelikeChoiceCard: React.FC<{
       <div className="space-y-3">
         {/* Topo: sprite + nome + estágio/papel */}
         <div className="flex items-start gap-3">
-          <SpriteBox dexNum={mon.dexNum} species={mon.species} size="md" />
+          <SpriteBox dexNum={mon.dexNum} species={mon.species} spriteId={mon.spriteId} size="md" />
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-center justify-between gap-1.5">
               <h3 className="text-sm font-bold text-[#F0F2F5] truncate">{mon.species}</h3>
@@ -158,20 +187,29 @@ const RoguelikeChoiceCard: React.FC<{
           </div>
         </div>
 
-        {/* Build individual coerente */}
+        {/* Build individual coerente (sem Terastallization) */}
         <div className="border-t border-[#1D2430] pt-2.5 space-y-1.5 text-[11px]">
           <div className="flex items-center justify-between gap-2 text-[#C3CCD6]">
             <span className="text-[#8793A1]">Item</span>
-            <span className="font-mono truncate">{mon.item || '—'}</span>
+            <span className="inline-flex items-center gap-1.5 font-mono truncate min-w-0">
+              {mon.item && (
+                <ItemSprite
+                  name={mon.item}
+                  className="w-4 h-4 object-contain shrink-0"
+                  loading="lazy"
+                />
+              )}
+              <span className="truncate">{mon.item || '—'}</span>
+            </span>
           </div>
           <div className="flex items-center justify-between gap-2 text-[#C3CCD6]">
             <span className="text-[#8793A1]">Habilidade</span>
             <span className="font-mono truncate">{mon.ability || '—'}</span>
           </div>
-          {mon.teraType && (
+          {mon.setLabel && (
             <div className="flex items-center justify-between gap-2 text-[#C3CCD6]">
-              <span className="text-[#8793A1]">Tera</span>
-              <span className="font-mono">{mon.teraType}</span>
+              <span className="text-[#8793A1]">Moveset</span>
+              <span className="font-mono text-[10px] text-[#38C8E8] truncate">{mon.setLabel}</span>
             </div>
           )}
         </div>
@@ -213,10 +251,17 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   totalFloors,
   weekly,
   activeRun,
+  savedRuns = [],
+  maxSaves = 3,
   starting,
   mutatingRun,
   onStartRun,
   onPickChoice,
+  onChooseBranchEvolution,
+  onBuyShop,
+  onLoadSave,
+  onPauseRun,
+  onDeleteSave,
   onAbandonRun,
   onStartBattle,
 }) => {
@@ -225,11 +270,37 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   const [pendingSwapChoiceId, setPendingSwapChoiceId] = useState<string | null>(null);
   const [selectedStarterIds, setSelectedStarterIds] = useState<string[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDeleteSaveId, setConfirmDeleteSaveId] = useState<string | null>(null);
+
+  // Estado local da Loja da Torre (integrada no reward_draft)
+  const [shopTab, setShopTab] = useState<'item' | 'move' | 'ability'>('item');
+  const [shopPartyIndex, setShopPartyIndex] = useState(0);
+  const [selectedShopItem, setSelectedShopItem] = useState<string>('');
+  const [selectedMoveSlot, setSelectedMoveSlot] = useState<number>(0);
+  const [selectedNewMove, setSelectedNewMove] = useState<string>('');
+  const [selectedNewAbility, setSelectedNewAbility] = useState<string>('');
+  const [shopNotice, setShopNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedStarterIds([]);
     setPendingSwapChoiceId(null);
-  }, [activeRun?.runId, activeRun?.phase]);
+    setShopPartyIndex(0);
+    setSelectedShopItem('');
+    setSelectedMoveSlot(0);
+    setSelectedNewMove('');
+    setSelectedNewAbility('');
+    setShopNotice(null);
+    setConfirmDeleteSaveId(null);
+  }, [activeRun?.runId, activeRun?.phase, activeRun?.currentFloor]);
+
+  const savesCount = savedRuns.length;
+  const isSavesFull = savesCount >= maxSaves;
+
+  const getSavePhaseLabel = (phase: PvETowerSaveSummary['phase']) => {
+    if (phase === 'drafting_starter') return 'Draft Inicial';
+    if (phase === 'reward_draft') return 'Loja & Recrutamento';
+    return 'Pronto p/ Batalha';
+  };
 
   // ==========================================================
   // TELA INICIAL (SEM RUN ATIVA) OU FIM DE RUN (DERROTA/VITÓRIA)
@@ -282,13 +353,13 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             </div>
           )}
 
-          {/* Faixa da Rotação Semanal da Torre */}
+          {/* Faixa da Rotação Diária da Torre */}
           {weekly && (
             <div className="rounded border border-[#38C8E8]/30 bg-[#0B0E14] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <Calendar className="w-4 h-4 text-[#38C8E8] shrink-0" />
                 <span className="font-mono font-semibold text-[#38C8E8]">
-                  Semana {String(weekly.weekNumber).padStart(2, '0')} ({weekly.dateRangeLabel})
+                  Torre do Dia ({weekly.dateRangeLabel})
                 </span>
                 <span className="text-[#6E7C8C]" aria-hidden="true">
                   ·
@@ -305,18 +376,18 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
             <div className="space-y-2 max-w-2xl">
               <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#38C8E8]">
-                Torre Roguelike Semanal · Random Seletivo & Evolução
+                Torre Roguelike Diária · Random Seletivo & Evolução
               </div>
               <h2
                 className="text-2xl font-bold text-[#F0F2F5] tracking-tight"
                 style={{ fontFamily: 'Space Grotesk, sans-serif' }}
               >
-                Suba a Torre da Semana evoluindo sua equipe do zero
+                Suba a Torre do Dia evoluindo sua equipe do zero
               </h2>
               <p className="text-sm text-[#8793A1] leading-relaxed">
                 Comece escolhendo 4 entre 6 Pokémon Base sorteados aleatoriamente para sua conta. A
                 cada vitória, seus Pokémon evoluem automaticamente e você recruta +1 Pokémon entre 3
-                opções de random seletivo. Os chefes e elencos da Torre trocam toda segunda-feira.
+                opções de random seletivo. Os chefes e elencos da Torre renovam todos os dias.
               </p>
             </div>
 
@@ -344,19 +415,21 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               </p>
             </div>
             <div className="border border-[#28313C] rounded bg-[#0B0E14] p-3.5 space-y-1">
-              <div className="text-xs font-semibold text-[#F0F2F5]">2. Evolução Automática</div>
+              <div className="text-xs font-semibold text-[#F0F2F5]">
+                2. Evolução & Ramificações (Nv. 7+ Final)
+              </div>
               <p className="text-xs text-[#8793A1] leading-relaxed">
-                Conforme vence andares, seus Pokémon evoluem de Base → Intermediário → Final com
-                golpes e itens atualizados.
+                Seus Pokémon evoluem automaticamente e você escolhe evoluções ramificadas (como
+                Scyther → Scizor ou Kleavor). A partir do Andar 7, todos entram em forma final.
               </p>
             </div>
             <div className="border border-[#28313C] rounded bg-[#0B0E14] p-3.5 space-y-1">
               <div className="text-xs font-semibold text-[#F0F2F5]">
-                3. Recrutamento & Rotação Semanal
+                3. Loja da Torre & Recrutamento
               </div>
               <p className="text-xs text-[#8793A1] leading-relaxed">
-                Após cada vitória, recrute +1 Pokémon entre 3 opções aleatórias. Toda segunda-feira
-                a Torre renova chefes e escalações.
+                Ganhe moedas a cada vitória para trocar itens ou golpes na Loja da Torre, além de
+                recrutar +1 Pokémon entre 3 opções aleatórias sem Terastallization.
               </p>
             </div>
           </div>
@@ -393,6 +466,138 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 </span>
               </div>
             ))}
+          </div>
+
+          {/* SAVES SALVOS DA TORRE (MEMÓRIA AUTOMÁTICA · ATÉ 3 SLOTS, INCLUSIVE DE OUTROS DIAS) */}
+          <div className="border-t border-[#28313C] pt-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bookmark className="w-4 h-4 text-[#38C8E8]" />
+                <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#F0F2F5]">
+                  Saves da Torre ({savesCount}/{maxSaves})
+                </span>
+              </div>
+              <span className="text-[11px] text-[#8793A1]">
+                Seu progresso salva automaticamente (inclusive runs de outros dias).
+              </span>
+            </div>
+
+            {savedRuns.length === 0 ? (
+              <div className="rounded border border-dashed border-[#28313C] bg-[#0B0E14]/70 px-4 py-3 text-xs text-[#6E7C8C]">
+                Nenhum save em andamento. Ao iniciar uma escalada, ela fica salva na sua conta caso
+                feche o site e volte depois (até {maxSaves} saves simultâneos).
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {savedRuns.map((save) => {
+                  const isConfirmingDelete = confirmDeleteSaveId === save.runId;
+                  return (
+                    <div
+                      key={save.runId}
+                      className="rounded border border-[#28313C] bg-[#0B0E14] p-3.5 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`font-mono text-[10px] uppercase px-1.5 py-0.5 rounded border ${
+                              save.isToday
+                                ? 'text-[#38C8E8] border-[#38C8E8]/40 bg-[#38C8E8]/10'
+                                : 'text-amber-300 border-amber-400/40 bg-amber-500/10'
+                            }`}
+                          >
+                            {save.isToday ? `Hoje · ${save.dateLabel}` : `Dia ${save.dateLabel}`}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#8793A1]">
+                            {save.format === 'doubles' ? 'Doubles' : 'Singles'}
+                          </span>
+                        </div>
+
+                        <div>
+                          <div className="text-sm font-bold text-[#F0F2F5] flex items-center justify-between gap-2">
+                            <span>
+                              Andar {String(save.currentFloor).padStart(2, '0')}/{save.totalFloors}
+                            </span>
+                            <span className="font-mono text-[11px] font-normal text-amber-300 inline-flex items-center gap-1 tabular-nums">
+                              <Coins className="w-3 h-3" />
+                              <span>{save.coins}</span>
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#8793A1] truncate">
+                            {getSavePhaseLabel(save.phase)} · {save.themeName}
+                          </div>
+                        </div>
+
+                        {save.party.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {save.party.map((mon, idx) => (
+                              <div key={`${save.runId}-${mon.species}-${idx}`} title={mon.species}>
+                                <SpriteBox
+                                  dexNum={mon.dexNum}
+                                  species={mon.species}
+                                  spriteId={mon.spriteId}
+                                  size="sm"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] font-mono text-[#6E7C8C]">
+                            Aguardando escolha dos 4 iniciais
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-2 border-t border-[#1D2430]">
+                        {isConfirmingDelete ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteSaveId(null)}
+                              className="flex-1 py-1.5 px-2.5 rounded text-xs font-medium text-[#C3CCD6] bg-[#1A2029] border border-[#28313C] cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={mutatingRun}
+                              onClick={() => {
+                                setConfirmDeleteSaveId(null);
+                                onDeleteSave(save.runId);
+                              }}
+                              className="flex-1 py-1.5 px-2.5 rounded text-xs font-semibold text-white bg-red-600 hover:bg-red-500 cursor-pointer disabled:opacity-50"
+                            >
+                              Apagar
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={mutatingRun}
+                              onClick={() => onLoadSave(save.runId)}
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <Play className="w-3.5 h-3.5" />
+                              <span>Continuar</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={mutatingRun}
+                              onClick={() => setConfirmDeleteSaveId(save.runId)}
+                              title="Apagar este save"
+                              aria-label={`Apagar save do dia ${save.dateLabel}`}
+                              className="inline-flex items-center justify-center p-1.5 rounded text-[#8793A1] bg-[#141A24] border border-[#28313C] hover:text-red-300 hover:border-red-500/45 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Escolha de formato + botão Iniciar */}
@@ -435,26 +640,37 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={mutatingRun}
-              onClick={() => onStartRun(newRunFormat)}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded text-sm font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-60"
-            >
-              {mutatingRun ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Gerando Iniciais...</span>
-                </>
-              ) : (
-                <>
-                  <Swords className="w-4 h-4" />
-                  <span>
-                    {isEndedRun ? 'Nova Escalada Roguelike' : 'Iniciar Escalada Roguelike'}
-                  </span>
-                </>
+            <div className="flex flex-col items-stretch sm:items-end gap-1">
+              <button
+                type="button"
+                disabled={mutatingRun || isSavesFull}
+                onClick={() => onStartRun(newRunFormat)}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded text-sm font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {mutatingRun ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Gerando Iniciais...</span>
+                  </>
+                ) : (
+                  <>
+                    <Swords className="w-4 h-4" />
+                    <span>
+                      {isSavesFull
+                        ? `Limite de ${maxSaves} saves atingido`
+                        : isEndedRun
+                          ? 'Nova Escalada Roguelike'
+                          : 'Iniciar Escalada Roguelike'}
+                    </span>
+                  </>
+                )}
+              </button>
+              {isSavesFull && (
+                <span className="text-[11px] text-amber-300">
+                  Apague um dos {maxSaves} saves acima para iniciar uma nova run.
+                </span>
               )}
-            </button>
+            </div>
           </div>
         </div>
       </section>
@@ -493,13 +709,15 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   Torre Roguelike · {activeRun.formatLabel} · Draft Inicial ({selectedStarterIds.length}/
                   {starterTarget})
                 </span>
-                {weekly && (
+                {(activeRun.dateLabel || weekly) && (
                   <>
                     <span className="text-[#6E7C8C]" aria-hidden="true">
                       ·
                     </span>
-                    <span className="text-[#8793A1]">
-                      Semana {String(weekly.weekNumber).padStart(2, '0')}
+                    <span className={activeRun.isToday === false ? 'text-amber-300' : 'text-[#8793A1]'}>
+                      {activeRun.isToday === false
+                        ? `Save de ${activeRun.dateLabel}`
+                        : `Torre do Dia (${activeRun.dateLabel || weekly?.dateRangeLabel})`}
                     </span>
                   </>
                 )}
@@ -516,15 +734,26 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               </p>
             </div>
 
-            <button
-              type="button"
-              disabled={mutatingRun}
-              onClick={onAbandonRun}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium text-[#8793A1] bg-[#0B0E14] border border-[#28313C] hover:text-[#F0F2F5] hover:border-[#3E4C5E] self-start cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Cancelar Run</span>
-            </button>
+            <div className="flex items-center gap-2 self-start shrink-0">
+              <button
+                type="button"
+                disabled={mutatingRun}
+                onClick={onPauseRun}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium text-[#C3CCD6] bg-[#0B0E14] border border-[#28313C] hover:text-[#F0F2F5] hover:border-[#38C8E8]/60 cursor-pointer"
+              >
+                <Bookmark className="w-3.5 h-3.5 text-[#38C8E8]" />
+                <span>Saves ({savesCount}/{maxSaves})</span>
+              </button>
+              <button
+                type="button"
+                disabled={mutatingRun}
+                onClick={onAbandonRun}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium text-[#8793A1] bg-[#0B0E14] border border-[#28313C] hover:text-red-300 hover:border-red-500/45 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Apagar Save</span>
+              </button>
+            </div>
           </div>
 
           {/* Barra de progresso e confirmação do Draft 4 de 6 */}
@@ -606,55 +835,164 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   }
 
   // ==========================================================
-  // FASE 2: RECOMPENSA PÓS-VITÓRIA (EVOLUÇÕES + DRAFT DE +1 POKÉMON)
+  // FASE 2: RECOMPENSA PÓS-VITÓRIA (EVOLUÇÕES RAMIFICADAS + LOJA + DRAFT DE +1 POKÉMON)
   // ==========================================================
   if (activeRun.phase === 'reward_draft') {
     const isPartyFull = activeRun.party.length >= 6;
+    const hasPendingRecruitment = activeRun.pendingChoices.length > 0;
     const selectedChoice = activeRun.pendingChoices.find(
       (c) => c.choiceId === pendingSwapChoiceId
     );
+    const pendingBranches = activeRun.pendingBranchEvolutions || [];
+    const hasPendingBranch = pendingBranches.length > 0;
+    const canProceedToNextFloor = !hasPendingBranch && (!hasPendingRecruitment || isPartyFull);
+    const coins = activeRun.coins ?? 0;
+    const lastCoinsEarned = activeRun.lastCoinsEarned ?? 0;
+    const shop = activeRun.shop;
+    const safeShopPartyIdx = Math.max(
+      0,
+      Math.min(Math.max(0, activeRun.party.length - 1), shopPartyIndex)
+    );
+    const shopMember = activeRun.party[safeShopPartyIdx] || null;
+    const shopMoveOptions = shop?.moveOptionsByPartyIndex?.[safeShopPartyIdx] || [];
+    const shopAbilityOptions = shop?.abilityOptionsByPartyIndex?.[safeShopPartyIdx] || [];
+    const itemCost = shop?.costs?.itemSwap ?? 70;
+    const moveCost = shop?.costs?.moveSwap ?? 90;
+    const abilityCost = shop?.costs?.abilitySwap ?? 80;
+
+    const teammateItemsInDoubles = new Set(
+      activeRun.format === 'doubles'
+        ? activeRun.party
+            .filter((_, i) => i !== safeShopPartyIdx)
+            .map((m) => m.item)
+            .filter((it): it is string => Boolean(it))
+        : []
+    );
+
+    const handleBuyItem = async () => {
+      if (!shopMember || !selectedShopItem) return;
+      setShopNotice(null);
+      const res = await onBuyShop({
+        kind: 'item',
+        partyIndex: safeShopPartyIdx,
+        itemName: selectedShopItem,
+      });
+      if (res.ok) {
+        setShopNotice(`Item de ${shopMember.species} trocado para ${selectedShopItem}!`);
+        setSelectedShopItem('');
+      }
+    };
+
+    const handleBuyMove = async () => {
+      if (!shopMember || !selectedNewMove) return;
+      setShopNotice(null);
+      const oldMove = shopMember.moves[selectedMoveSlot] || 'golpe';
+      const res = await onBuyShop({
+        kind: 'move',
+        partyIndex: safeShopPartyIdx,
+        moveSlotIndex: selectedMoveSlot,
+        moveName: selectedNewMove,
+      });
+      if (res.ok) {
+        setShopNotice(`${shopMember.species} trocou ${oldMove} por ${selectedNewMove}!`);
+        setSelectedNewMove('');
+      }
+    };
+
+    const handleBuyAbility = async () => {
+      if (!shopMember || !selectedNewAbility) return;
+      setShopNotice(null);
+      const res = await onBuyShop({
+        kind: 'ability',
+        partyIndex: safeShopPartyIdx,
+        abilityName: selectedNewAbility,
+      });
+      if (res.ok) {
+        setShopNotice(
+          `Habilidade de ${shopMember.species} trocada para ${selectedNewAbility}!`
+        );
+        setSelectedNewAbility('');
+      }
+    };
 
     return (
       <section className="gls-panel overflow-hidden">
         <div className="h-[2px] w-full" style={{ background: 'var(--gls-rainbow)' }} />
 
-        <div className="p-5 sm:p-6 space-y-5">
+        <div className="p-5 sm:p-6 space-y-6">
+          {/* Cabeçalho da tela de recompensa com saldo de moedas */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#28313C] pb-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-mono text-emerald-400">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-400">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>
                   ANDAR {activeRun.floorsCleared} VENCIDO · PRÓXIMO: ANDAR {activeRun.currentFloor}/
                   {activeRun.totalFloors}
                 </span>
+                {activeRun.currentFloor >= 7 && (
+                  <span className="text-[#38C8E8]">· FASE FINAL (100% EVOLUÍDOS)</span>
+                )}
+                {activeRun.isToday === false && activeRun.dateLabel && (
+                  <span className="text-amber-300">· SAVE DE {activeRun.dateLabel}</span>
+                )}
               </div>
               <h2
                 className="text-xl sm:text-2xl font-bold text-[#F0F2F5]"
                 style={{ fontFamily: 'Space Grotesk, sans-serif' }}
               >
-                Recrute +1 Pokémon (Random Seletivo)
+                Preparação entre Batalhas · Loja & Recrutamento
               </h2>
               <p className="text-xs text-[#8793A1]">
-                {isPartyFull
-                  ? 'Sua equipe já tem 6 Pokémon. Escolha um reforço para substituir alguém ou mantenha sua equipe atual.'
-                  : `Escolha 1 das 3 opções balanceadas para expandir sua equipe (${activeRun.party.length} → ${activeRun.party.length + 1}/6).`}
+                {hasPendingBranch
+                  ? 'Escolha primeiro a evolução ramificada da sua equipe. Depois recrute e use a Loja da Torre antes de avançar.'
+                  : !hasPendingRecruitment
+                    ? 'Recrutamento concluído! Aproveite a Loja da Torre para ajustar itens, golpes ou habilidades e clique em avançar quando estiver pronto.'
+                    : isPartyFull
+                      ? 'Recrute um reforço (opcional) e use a Loja da Torre à vontade — você só avança para o próximo andar quando clicar em continuar.'
+                      : `Escolha 1 das 3 opções para expandir sua equipe (${activeRun.party.length} → ${activeRun.party.length + 1}/6) e use a Loja da Torre antes de avançar.`}
               </p>
             </div>
 
-            {isPartyFull && (
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 disabled={mutatingRun}
-                onClick={() => {
-                  setPendingSwapChoiceId(null);
-                  onPickChoice({ skip: true });
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded text-xs font-semibold text-[#F0F2F5] bg-[#1A2029] border border-[#28313C] hover:border-[#38C8E8] shrink-0 cursor-pointer"
+                onClick={onPauseRun}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium text-[#C3CCD6] bg-[#0B0E14] border border-[#28313C] hover:text-[#F0F2F5] hover:border-[#38C8E8]/60 cursor-pointer"
               >
-                <span>Manter equipe atual</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <Bookmark className="w-3.5 h-3.5 text-[#38C8E8]" />
+                <span>Saves ({savesCount}/{maxSaves})</span>
               </button>
-            )}
+
+              <div className="px-3 py-2 rounded border border-amber-500/40 bg-amber-500/10 flex items-center gap-2">
+                <Coins className="w-4 h-4 text-amber-300 shrink-0" />
+                <div className="leading-tight">
+                  <div className="font-mono text-sm font-bold tabular-nums text-amber-200">
+                    {coins} moedas
+                  </div>
+                  {lastCoinsEarned > 0 && (
+                    <div className="font-mono text-[10px] text-emerald-300 tabular-nums">
+                      +{lastCoinsEarned} pela vitória
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {canProceedToNextFloor && (
+                <button
+                  type="button"
+                  disabled={mutatingRun}
+                  onClick={() => {
+                    setPendingSwapChoiceId(null);
+                    onPickChoice({ proceed: true });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <span>Avançar para o Andar {activeRun.currentFloor}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Banner de evoluções ocorridas nesta vitória */}
@@ -662,11 +1000,11 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             <div className="rounded border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 flex flex-wrap items-center gap-3 text-xs">
               <div className="flex items-center gap-1.5 font-semibold text-emerald-300">
                 <Sparkles className="w-4 h-4 text-emerald-400" />
-                <span>Evolução automática:</span>
+                <span>Evolução concluída:</span>
               </div>
               <div className="flex flex-wrap items-center gap-3 font-mono text-[#F0F2F5]">
-                {activeRun.lastEvolutions.map((evo) => (
-                  <span key={`${evo.lineId}-${evo.toSpecies}`}>
+                {activeRun.lastEvolutions.map((evo, i) => (
+                  <span key={`${evo.lineId}-${evo.toSpecies}-${i}`}>
                     {evo.fromSpecies} →{' '}
                     <strong className="text-emerald-300">{evo.toSpecies}</strong>
                   </span>
@@ -675,34 +1013,609 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             </div>
           )}
 
-          {/* 3 cards de random seletivo */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            {activeRun.pendingChoices.map((choice) => (
-              <RoguelikeChoiceCard
-                key={choice.choiceId}
-                choice={choice}
-                selected={pendingSwapChoiceId === choice.choiceId}
-                disabled={mutatingRun}
-                actionLabel={
-                  isPartyFull
-                    ? pendingSwapChoiceId === choice.choiceId
-                      ? 'Selecionado — escolha quem sai abaixo'
-                      : `Substituir por ${choice.preview.species}`
-                    : `Adicionar ${choice.preview.species}`
-                }
-                onSelect={() => {
-                  if (isPartyFull) {
-                    setPendingSwapChoiceId(choice.choiceId);
-                  } else {
-                    onPickChoice({ choiceId: choice.choiceId });
-                  }
-                }}
-              />
-            ))}
-          </div>
+          {/* SELETOR DE EVOLUÇÃO RAMIFICADA (EX: SCYTHER -> SCIZOR OU KLEAVOR) */}
+          {hasPendingBranch && (
+            <div className="rounded border border-[#38C8E8]/55 bg-[#0E1621] p-4 sm:p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.08em] text-[#38C8E8]">
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span>Evolução Ramificada Disponível</span>
+                  </div>
+                  <h3 className="text-base font-bold text-[#F0F2F5]">
+                    Escolha o destino evolutivo da sua equipe
+                  </h3>
+                  <p className="text-xs text-[#8793A1]">
+                    {pendingBranches[0].autoTriggeredByFloor7
+                      ? 'A partir do Andar 7 todos os Pokémon evoluem para a forma final. Selecione qual evolução você prefere:'
+                      : 'Seu Pokémon atingiu uma evolução com múltiplos caminhos. Escolha qual forma assumir:'}
+                  </p>
+                </div>
+              </div>
+
+              {pendingBranches.map((branch) => (
+                <div
+                  key={`${branch.lineId}-${branch.partyIndex}`}
+                  className="border border-[#28313C] rounded bg-[#0B0E14] p-4 space-y-3"
+                >
+                  <div className="flex items-center gap-2.5 text-sm font-semibold text-[#F0F2F5]">
+                    <SpriteBox
+                      dexNum={branch.fromDexNum}
+                      species={branch.fromSpecies}
+                      spriteId={branch.fromSpriteId}
+                      size="sm"
+                    />
+                    <span>
+                      {branch.fromSpecies} está pronto para evoluir! Escolha uma das formas abaixo:
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {branch.options.map((opt) => (
+                      <div
+                        key={opt.branchId}
+                        className="border border-[#28313C] hover:border-[#38C8E8]/70 rounded bg-[#111722] p-3.5 flex flex-col justify-between gap-3 transition-colors"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-start gap-3">
+                            <SpriteBox
+                              dexNum={opt.preview.dexNum}
+                              species={opt.preview.species}
+                              spriteId={opt.preview.spriteId}
+                              size="md"
+                            />
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="text-sm font-bold text-[#F0F2F5]">
+                                {opt.preview.species}
+                              </div>
+                              <div className="text-[11px] font-mono text-[#38C8E8]">
+                                {opt.preview.types.join(' / ')}
+                              </div>
+                              <div className="flex items-center gap-1.5 text-[11px] text-[#8793A1] font-mono min-w-0">
+                                <span className="truncate">{opt.preview.ability}</span>
+                                <span>·</span>
+                                {opt.preview.item && (
+                                  <ItemSprite
+                                    name={opt.preview.item}
+                                    className="w-4 h-4 object-contain shrink-0"
+                                    loading="lazy"
+                                  />
+                                )}
+                                <span className="truncate">{opt.preview.item || 'Sem item'}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {opt.preview.moves.map((mv) => (
+                              <div
+                                key={mv}
+                                className="px-2 py-1 rounded bg-[#0B0E14] border border-[#222B36] text-[10px] font-mono text-[#D7DFE8] truncate"
+                              >
+                                {mv}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={mutatingRun}
+                          onClick={() =>
+                            onChooseBranchEvolution({
+                              partyIndex: branch.partyIndex,
+                              branchId: opt.branchId,
+                            })
+                          }
+                          className="w-full py-2 px-3 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          Evoluir para {opt.preview.species}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* LOJA DA TORRE (INTEGRADA ENTRE VITÓRIAS) */}
+          {shop?.available && activeRun.party.length > 0 && (
+            <div className="border border-[#28313C] rounded bg-[#0D1219] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1E2633] pb-3.5">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.08em] text-amber-300">
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>Loja da Torre · Preparação Estratégica</span>
+                  </div>
+                  <p className="text-xs text-[#8793A1]">
+                    Gaste suas moedas entre vitórias para trocar o item, ensinar um novo golpe ou
+                    mudar a habilidade de qualquer Pokémon da equipe.
+                  </p>
+                </div>
+
+                {/* Abas da loja: Trocar Item, Trocar Golpe e Trocar Habilidade */}
+                <div
+                  className="inline-grid grid-cols-3 border border-[#28313C] rounded bg-[#080A0E] p-0.5 shrink-0"
+                  role="tablist"
+                  aria-label="Opções da Loja da Torre"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={shopTab === 'item'}
+                    onClick={() => {
+                      setShopTab('item');
+                      setShopNotice(null);
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
+                      shopTab === 'item'
+                        ? 'bg-[#1A2029] text-[#F0F2F5] border border-amber-400/50'
+                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
+                    }`}
+                  >
+                    <Package className="w-3.5 h-3.5" />
+                    <span>Item ({itemCost})</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={shopTab === 'move'}
+                    onClick={() => {
+                      setShopTab('move');
+                      setShopNotice(null);
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
+                      shopTab === 'move'
+                        ? 'bg-[#1A2029] text-[#F0F2F5] border border-amber-400/50'
+                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
+                    }`}
+                  >
+                    <Wand2 className="w-3.5 h-3.5" />
+                    <span>Golpe ({moveCost})</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={shopTab === 'ability'}
+                    onClick={() => {
+                      setShopTab('ability');
+                      setShopNotice(null);
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
+                      shopTab === 'ability'
+                        ? 'bg-[#1A2029] text-[#F0F2F5] border border-amber-400/50'
+                        : 'text-[#8793A1] hover:text-[#F0F2F5] border border-transparent'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Habilidade ({abilityCost})</span>
+                  </button>
+                </div>
+              </div>
+
+              {shopNotice && (
+                <div className="rounded border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{shopNotice}</span>
+                </div>
+              )}
+
+              {/* Passo 1 da Loja: escolher Pokémon alvo */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8793A1]">
+                  1. Selecione o Pokémon da equipe
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  {activeRun.party.map((mon, idx) => {
+                    const isSelected = idx === safeShopPartyIdx;
+                    return (
+                      <button
+                        key={`${mon.lineId}-shop-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setShopPartyIndex(idx);
+                          setSelectedShopItem('');
+                          setSelectedNewMove('');
+                          setSelectedNewAbility('');
+                          setSelectedMoveSlot(0);
+                          setShopNotice(null);
+                        }}
+                        className={`rounded border px-2 py-2 flex items-center gap-2 text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'border-amber-400/70 bg-[#171E29]'
+                            : 'border-[#222B36] bg-[#0B0E14] hover:border-[#3E4C5E]'
+                        }`}
+                      >
+                        <SpriteBox
+                          dexNum={mon.dexNum}
+                          species={mon.species}
+                          spriteId={mon.spriteId}
+                          size="sm"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] font-semibold text-[#F0F2F5] truncate">
+                            {mon.species}
+                          </div>
+                          <div className="flex items-center gap-1 text-[10px] font-mono text-[#8793A1] min-w-0">
+                            {mon.item && (
+                              <ItemSprite
+                                name={mon.item}
+                                className="w-3.5 h-3.5 object-contain shrink-0"
+                                loading="lazy"
+                              />
+                            )}
+                            <span className="truncate">{mon.item || 'Sem item'}</span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Passo 2 da Loja: Conteúdo da Aba */}
+              {shopMember && shopTab === 'item' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8793A1] flex flex-wrap items-center gap-1.5">
+                        <span>
+                          2. Escolha o novo item para{' '}
+                          <span className="text-[#F0F2F5]">{shopMember.species}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono text-amber-300">
+                          <span>(atual:</span>
+                          {shopMember.item && (
+                            <ItemSprite
+                              name={shopMember.item}
+                              className="w-3.5 h-3.5 object-contain shrink-0"
+                              loading="lazy"
+                            />
+                          )}
+                          <span>{shopMember.item || 'Sem item'})</span>
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#6E7C8C]">
+                        Estoque aleatório deste andar · {shop.items.length} itens competitivos sorteados
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={mutatingRun || !selectedShopItem || coins < itemCost}
+                      onClick={() => void handleBuyItem()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold bg-amber-400 text-[#080A0E] hover:bg-amber-300 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      <Coins className="w-3.5 h-3.5" />
+                      <span>
+                        {selectedShopItem
+                          ? `Equipar ${selectedShopItem} (-${itemCost})`
+                          : `Selecione um item (${itemCost} moedas)`}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
+                    {shop.items.map((it) => {
+                      const isCurrent = shopMember.item === it.name;
+                      const blockedByFinal = Boolean(it.requiresNotFullyEvolved && shopMember.isFinalStage);
+                      const blockedByDoublesClause = teammateItemsInDoubles.has(it.name);
+                      const disabled = isCurrent || blockedByFinal || blockedByDoublesClause;
+                      const isSelected = selectedShopItem === it.name;
+
+                      return (
+                        <button
+                          key={it.name}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => setSelectedShopItem(it.name)}
+                          className={`rounded border px-3 py-2 text-left transition-colors flex items-start gap-2.5 ${
+                            disabled
+                              ? 'border-[#1E2633] bg-[#090C11] opacity-45 cursor-not-allowed'
+                              : isSelected
+                                ? 'border-amber-400 bg-amber-500/12 cursor-pointer'
+                                : 'border-[#242E3B] bg-[#0B0E14] hover:border-[#3E4C5E] cursor-pointer'
+                          }`}
+                        >
+                          <div className="w-8 h-8 rounded bg-[#141A24] border border-[#222B36] flex items-center justify-center shrink-0 mt-0.5">
+                            <ItemSprite
+                              name={it.name}
+                              className="w-6 h-6 object-contain"
+                              loading="lazy"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#F0F2F5] truncate">
+                                {it.name}
+                              </span>
+                              <span className="font-mono text-[10px] text-[#8793A1] shrink-0">
+                                {isCurrent
+                                  ? 'Atual'
+                                  : blockedByDoublesClause
+                                    ? 'Em uso'
+                                    : blockedByFinal
+                                      ? 'Só pré-evo'
+                                      : it.category}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-[#8793A1] mt-0.5 line-clamp-2">
+                              {it.description}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {shopMember && shopTab === 'move' && (
+                <div className="space-y-3">
+                  {/* Escolher qual dos 4 golpes atuais substituir */}
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8793A1]">
+                      2. Qual golpe de <span className="text-[#F0F2F5]">{shopMember.species}</span>{' '}
+                      você quer substituir?
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {shopMember.moves.map((mv, slotIdx) => (
+                        <button
+                          key={`${mv}-${slotIdx}`}
+                          type="button"
+                          onClick={() => setSelectedMoveSlot(slotIdx)}
+                          className={`px-3 py-2 rounded border text-xs font-mono text-left transition-colors cursor-pointer ${
+                            selectedMoveSlot === slotIdx
+                              ? 'border-[#38C8E8] bg-[#13202E] text-[#F0F2F5]'
+                              : 'border-[#242E3B] bg-[#0B0E14] text-[#C3CCD6] hover:border-[#3E4C5E]'
+                          }`}
+                        >
+                          <div className="text-[10px] text-[#8793A1]">Slot #{slotIdx + 1}</div>
+                          <div className="truncate font-semibold">{mv}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Escolher o novo golpe válido do learnset */}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8793A1]">
+                        3. Escolha o novo golpe legal para aprender
+                      </div>
+                      <button
+                        type="button"
+                        disabled={mutatingRun || !selectedNewMove || coins < moveCost}
+                        onClick={() => void handleBuyMove()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold bg-amber-400 text-[#080A0E] hover:bg-amber-300 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <Coins className="w-3.5 h-3.5" />
+                        <span>
+                          {selectedNewMove
+                            ? `Aprender ${selectedNewMove} (-${moveCost})`
+                            : `Selecione um golpe (${moveCost} moedas)`}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+                      {shopMoveOptions.map((mv) => {
+                        const isSelected = selectedNewMove === mv.name;
+                        const catLabel =
+                          mv.category === 'Physical'
+                            ? 'Fís'
+                            : mv.category === 'Special'
+                              ? 'Esp'
+                              : 'Status';
+                        return (
+                          <button
+                            key={mv.name}
+                            type="button"
+                            onClick={() => setSelectedNewMove(mv.name)}
+                            className={`rounded border px-3 py-2 text-left transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'border-amber-400 bg-amber-500/12'
+                                : 'border-[#242E3B] bg-[#0B0E14] hover:border-[#3E4C5E]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#F0F2F5] truncate">
+                                {mv.name}
+                              </span>
+                              <span className="font-mono text-[10px] text-[#38C8E8] shrink-0">
+                                {mv.type} · {catLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 text-[10px] font-mono text-[#8793A1] mt-0.5 tabular-nums">
+                              <span>BP: {mv.basePower > 0 ? mv.basePower : '—'}</span>
+                              <span>Prec: {mv.accuracy}%</span>
+                              {mv.priority !== 0 && (
+                                <span className="text-emerald-300">
+                                  Prio {mv.priority > 0 ? `+${mv.priority}` : mv.priority}
+                                </span>
+                              )}
+                            </div>
+                            {mv.shortDesc && (
+                              <p className="text-[10px] text-[#6E7C8C] mt-0.5 line-clamp-1">
+                                {mv.shortDesc}
+                              </p>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {shopMember && shopTab === 'ability' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8793A1]">
+                        2. Escolha a nova habilidade para{' '}
+                        <span className="text-[#F0F2F5]">{shopMember.species}</span>{' '}
+                        <span className="font-mono text-amber-300">
+                          (atual: {shopMember.ability || '—'})
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#6E7C8C]">
+                        {shopAbilityOptions.length <= 1
+                          ? `${shopMember.species} possui apenas uma habilidade possível.`
+                          : 'Todas as habilidades legais desta espécie (incluindo Habilidade Oculta).'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={mutatingRun || !selectedNewAbility || coins < abilityCost}
+                      onClick={() => void handleBuyAbility()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold bg-amber-400 text-[#080A0E] hover:bg-amber-300 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      <Coins className="w-3.5 h-3.5" />
+                      <span>
+                        {selectedNewAbility
+                          ? `Aplicar ${selectedNewAbility} (-${abilityCost})`
+                          : `Selecione uma habilidade (${abilityCost} moedas)`}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {shopAbilityOptions.map((ab) => {
+                      const isCurrent = shopMember.ability === ab.name;
+                      const isSelected = selectedNewAbility === ab.name;
+                      return (
+                        <button
+                          key={ab.name}
+                          type="button"
+                          disabled={isCurrent}
+                          onClick={() => setSelectedNewAbility(ab.name)}
+                          className={`rounded border px-3 py-2.5 text-left transition-colors ${
+                            isCurrent
+                              ? 'border-[#1E2633] bg-[#090C11] opacity-55 cursor-not-allowed'
+                              : isSelected
+                                ? 'border-amber-400 bg-amber-500/12 cursor-pointer'
+                                : 'border-[#242E3B] bg-[#0B0E14] hover:border-[#3E4C5E] cursor-pointer'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#F0F2F5] truncate">
+                              {ab.name}
+                            </span>
+                            <span
+                              className={`font-mono text-[10px] shrink-0 ${
+                                isCurrent
+                                  ? 'text-emerald-300'
+                                  : ab.isHidden
+                                    ? 'text-amber-300'
+                                    : 'text-[#8793A1]'
+                              }`}
+                            >
+                              {isCurrent ? 'Atual' : ab.isHidden ? 'Oculta (HA)' : 'Padrão'}
+                            </span>
+                          </div>
+                          {ab.shortDesc && (
+                            <p className="text-[10px] text-[#8793A1] mt-1 line-clamp-2">
+                              {ab.shortDesc}
+                            </p>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* RECRUTAMENTO: 3 cards de random seletivo (ou confirmação com botão de avançar) */}
+          {hasPendingRecruitment ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[#8793A1]">
+                  Recrute +1 Pokémon para o Andar {activeRun.currentFloor}{' '}
+                  <span className="normal-case font-normal text-[#6E7C8C]">
+                    (a Loja continua aberta após recrutar)
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  {activeRun.currentFloor >= 7 && (
+                    <span className="text-[11px] font-mono text-[#38C8E8]">
+                      Apenas evoluções finais disponíveis
+                    </span>
+                  )}
+                  {isPartyFull && (
+                    <button
+                      type="button"
+                      disabled={mutatingRun || hasPendingBranch}
+                      onClick={() => {
+                        setPendingSwapChoiceId(null);
+                        onPickChoice({ skip: true });
+                      }}
+                      className="text-[11px] font-medium text-[#8793A1] hover:text-[#F0F2F5] underline underline-offset-2 cursor-pointer disabled:opacity-45"
+                    >
+                      Dispensar reforços e manter equipe
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                {activeRun.pendingChoices.map((choice) => (
+                  <RoguelikeChoiceCard
+                    key={choice.choiceId}
+                    choice={choice}
+                    selected={pendingSwapChoiceId === choice.choiceId}
+                    disabled={mutatingRun || hasPendingBranch}
+                    actionLabel={
+                      hasPendingBranch
+                        ? 'Escolha a evolução ramificada acima'
+                        : isPartyFull
+                          ? pendingSwapChoiceId === choice.choiceId
+                            ? 'Selecionado — escolha quem sai abaixo'
+                            : `Substituir por ${choice.preview.species}`
+                          : `Adicionar ${choice.preview.species}`
+                    }
+                    onSelect={() => {
+                      if (hasPendingBranch) return;
+                      if (isPartyFull) {
+                        setPendingSwapChoiceId(choice.choiceId);
+                      } else {
+                        onPickChoice({ choiceId: choice.choiceId });
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded border border-emerald-500/35 bg-emerald-500/8 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-semibold text-[#F0F2F5]">
+                    Recrutamento deste andar concluído!
+                  </div>
+                  <p className="text-[#8793A1]">
+                    A Loja da Torre continua aberta acima — ajuste itens, golpes ou habilidades da
+                    sua equipe e avance quando estiver pronto.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={mutatingRun || hasPendingBranch}
+                onClick={() => onPickChoice({ proceed: true })}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <span>Avançar para o Andar {activeRun.currentFloor}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           {/* Seletor de slot para troca quando equipe já está cheia (6/6) */}
-          {isPartyFull && selectedChoice && (
+          {isPartyFull && selectedChoice && !hasPendingBranch && (
             <div className="border border-[#38C8E8]/45 rounded bg-[#0F1620] p-4 space-y-3">
               <div className="text-xs font-semibold text-[#F0F2F5]">
                 Trocar qual Pokémon da equipe por{' '}
@@ -721,7 +1634,12 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                     }}
                     className="border border-[#28313C] hover:border-red-400/70 bg-[#0B0E14] rounded px-2.5 py-2 flex items-center gap-2 text-left transition-colors cursor-pointer"
                   >
-                    <SpriteBox dexNum={mon.dexNum} species={mon.species} size="sm" />
+                    <SpriteBox
+                      dexNum={mon.dexNum}
+                      species={mon.species}
+                      spriteId={mon.spriteId}
+                      size="sm"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-semibold text-[#F0F2F5] truncate">
                         {mon.species}
@@ -739,7 +1657,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[#8793A1]">
               Sua Equipe Atual ({activeRun.party.length}/6)
             </div>
-            <PvEPokemonStrip pokemon={activeRun.party} />
+            <PvEPokemonStrip pokemon={activeRun.party} detailed />
           </div>
         </div>
       </section>
@@ -772,24 +1690,44 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   </span>
                 </>
               )}
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 text-amber-300 tabular-nums">
+                <Coins className="w-3.5 h-3.5" />
+                <span>{activeRun.coins ?? 0} moedas</span>
+              </span>
             </div>
             <div className="text-xs text-[#8793A1] flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span>
                 {boss ? `${boss.sectorName} · ${activeRun.floorsCleared} vitórias nesta run` : ''}
               </span>
-              {weekly && (
+              {(activeRun.dateLabel || weekly) && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono text-[#6E7C8C]">
-                    Semana {String(weekly.weekNumber).padStart(2, '0')} ({weekly.dateRangeLabel}) ·{' '}
-                    {weekly.themeName}
+                  <span
+                    className={`font-mono ${
+                      activeRun.isToday === false ? 'text-amber-300' : 'text-[#6E7C8C]'
+                    }`}
+                  >
+                    {activeRun.isToday === false
+                      ? `Save de ${activeRun.dateLabel} · ${activeRun.themeName || ''}`
+                      : `Torre do Dia (${activeRun.dateLabel || weekly?.dateRangeLabel}) · ${activeRun.themeName || weekly?.themeName || ''}`}
                   </span>
                 </>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={mutatingRun || starting}
+              onClick={onPauseRun}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium text-[#C3CCD6] bg-[#0B0E14] border border-[#28313C] hover:text-[#F0F2F5] hover:border-[#38C8E8]/60 cursor-pointer"
+            >
+              <Bookmark className="w-3.5 h-3.5 text-[#38C8E8]" />
+              <span>Saves ({savesCount}/{maxSaves})</span>
+            </button>
+
             {confirmReset ? (
               <>
                 <button
@@ -797,7 +1735,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   onClick={() => setConfirmReset(false)}
                   className="px-2.5 py-1.5 rounded text-xs font-medium text-[#C3CCD6] bg-[#1A2029] border border-[#28313C] cursor-pointer"
                 >
-                  Manter Run
+                  Manter Save
                 </button>
                 <button
                   type="button"
@@ -808,7 +1746,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   }}
                   className="px-2.5 py-1.5 rounded text-xs font-semibold text-white bg-red-600 hover:bg-red-500 cursor-pointer"
                 >
-                  Confirmar Reinício
+                  Confirmar Exclusão
                 </button>
               </>
             ) : (
@@ -816,10 +1754,10 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 type="button"
                 disabled={mutatingRun || starting}
                 onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium text-[#8793A1] bg-[#0B0E14] border border-[#28313C] hover:text-[#F0F2F5] hover:border-[#3E4C5E] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium text-[#8793A1] bg-[#0B0E14] border border-[#28313C] hover:text-red-300 hover:border-red-500/45 cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reiniciar Run</span>
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Apagar Save</span>
               </button>
             )}
           </div>
@@ -846,7 +1784,8 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 Sua Equipe Roguelike ({activeRun.party.length}/6)
               </h2>
               <p className="text-xs text-[#8793A1]">
-                Cada vitória evolui sua equipe e libera +1 Pokémon novo.
+                Cada vitória rende moedas para a Loja da Torre, evolui sua equipe e libera +1
+                Pokémon.
               </p>
             </div>
             <button
@@ -866,7 +1805,12 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 className="border border-[#28313C] bg-[#0B0E14] rounded p-3 space-y-2"
               >
                 <div className="flex items-start gap-2.5">
-                  <SpriteBox dexNum={mon.dexNum} species={mon.species} size="sm" />
+                  <SpriteBox
+                    dexNum={mon.dexNum}
+                    species={mon.species}
+                    spriteId={mon.spriteId}
+                    size="sm"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1.5">
                       <span className="text-xs font-bold text-[#F0F2F5] truncate">
@@ -906,8 +1850,17 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
 
                 {showPartyMoves && (
                   <div className="border-t border-[#1D2430] pt-2 space-y-1 text-[10px] font-mono">
-                    <div className="text-[#8793A1] truncate">
-                      {mon.item || 'Sem item'} · {mon.ability || '—'}
+                    <div className="flex items-center gap-1.5 text-[#8793A1] min-w-0">
+                      {mon.item && (
+                        <ItemSprite
+                          name={mon.item}
+                          className="w-3.5 h-3.5 object-contain shrink-0"
+                          loading="lazy"
+                        />
+                      )}
+                      <span className="truncate">
+                        {mon.item || 'Sem item'} · {mon.ability || '—'}
+                      </span>
                     </div>
                     <div className="space-y-0.5 leading-tight text-[#C3CCD6]" title={mon.moves.join(' / ')}>
                       {mon.moves.map((mv) => (
@@ -948,14 +1901,16 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[#8793A1]">
                     Elenco do Chefe
                   </div>
-                  <span className="text-[11px] font-mono text-[#6E7C8C]">Global da Semana</span>
+                  <span className="text-[11px] font-mono text-[#6E7C8C]">Global do Dia</span>
                 </div>
                 <PvEPokemonStrip pokemon={boss.preview} columns={2} />
               </div>
 
               <div className="border-t border-[#28313C] pt-4 space-y-3">
                 <div className="text-xs text-[#8793A1]">
-                  Batalha {activeRun.party.length}v{boss.teamSize} · derrota encerra a run atual.
+                  {activeRun.format === 'doubles'
+                    ? `Batalha Doubles (traz ${activeRun.party.length}, escolhe 4) · derrota encerra a run atual.`
+                    : `Batalha ${activeRun.party.length}v${boss.teamSize} · derrota encerra a run atual.`}
                 </div>
                 <button
                   type="button"

@@ -5,6 +5,7 @@ import {
   PvEMode,
   PvEOverviewResponse,
   PvERoguelikeRun,
+  PvETowerSaveSummary,
 } from '../domain/models/pve';
 import { useAuthStore } from './useAuthStore';
 
@@ -19,6 +20,21 @@ interface PickTowerChoiceParams {
   choiceIds?: string[];
   replaceIndex?: number;
   skip?: boolean;
+  proceed?: boolean;
+}
+
+export interface BuyTowerShopParams {
+  kind: 'item' | 'move' | 'ability';
+  partyIndex: number;
+  itemName?: string;
+  moveSlotIndex?: number;
+  moveName?: string;
+  abilityName?: string;
+}
+
+export interface ChooseTowerBranchParams {
+  partyIndex: number;
+  branchId: string;
 }
 
 interface PvEState {
@@ -38,6 +54,13 @@ interface PvEState {
   startBattle: (params: StartPvEParams) => Promise<{ ok: boolean; error?: string }>;
   startTowerRun: (format: PvEFormat) => Promise<{ ok: boolean; error?: string }>;
   pickTowerChoice: (params: PickTowerChoiceParams) => Promise<{ ok: boolean; error?: string }>;
+  chooseTowerBranchEvolution: (
+    params: ChooseTowerBranchParams
+  ) => Promise<{ ok: boolean; error?: string }>;
+  buyTowerShop: (params: BuyTowerShopParams) => Promise<{ ok: boolean; error?: string }>;
+  loadTowerSave: (runId: string) => Promise<{ ok: boolean; error?: string }>;
+  pauseTowerRun: () => Promise<{ ok: boolean; error?: string }>;
+  deleteTowerSave: (runId: string) => Promise<{ ok: boolean; error?: string }>;
   abandonTowerRun: () => Promise<{ ok: boolean; error?: string }>;
   closeArena: (forfeitIfActive?: boolean) => Promise<void>;
 }
@@ -177,6 +200,10 @@ export const usePvEStore = create<PvEState>((set, get) => ({
             tower: {
               ...prevOverview.tower,
               activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
             },
           },
           mutatingRun: false,
@@ -224,6 +251,10 @@ export const usePvEStore = create<PvEState>((set, get) => ({
             tower: {
               ...prevOverview.tower,
               activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
             },
           },
           mutatingRun: false,
@@ -236,6 +267,257 @@ export const usePvEStore = create<PvEState>((set, get) => ({
       return { ok: true };
     } catch {
       const msg = 'Falha de rede ao confirmar Pokémon escolhido.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  chooseTowerBranchEvolution: async (params) => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada. Entre novamente para jogar.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/run/evolve-branch', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(params),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.towerRun) {
+        const msg = data?.error || 'Não foi possível confirmar a evolução escolhida.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+        await get().fetchOverview(true);
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao escolher evolução ramificada.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  buyTowerShop: async (params) => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada. Entre novamente para jogar.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/run/shop/buy', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(params),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.towerRun) {
+        const msg = data?.error || 'Não foi possível concluir a compra na Loja da Torre.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+        await get().fetchOverview(true);
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao comprar na Loja da Torre.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  loadTowerSave: async (runId) => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada. Entre novamente para jogar.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/saves/load', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ runId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.towerRun) {
+        const msg = data?.error || 'Não foi possível carregar este save da Torre.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: data.towerRun as PvERoguelikeRun,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+        await get().fetchOverview(true);
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao carregar save da Torre.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  pauseTowerRun: async () => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch('/api/pve/tower/saves/pause', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        const msg = data?.error || 'Não foi possível voltar para a lista de saves.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: null,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao pausar a escalada.';
+      set({ mutatingRun: false, error: msg });
+      return { ok: false, error: msg };
+    }
+  },
+
+  deleteTowerSave: async (runId) => {
+    const token = useAuthStore.getState().session?.token;
+    if (!token) {
+      const msg = 'Sessão expirada.';
+      set({ error: msg });
+      return { ok: false, error: msg };
+    }
+
+    set({ mutatingRun: true, error: null });
+    try {
+      const res = await fetch(`/api/pve/tower/saves/${encodeURIComponent(runId)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        const msg = data?.error || 'Não foi possível apagar este save.';
+        set({ mutatingRun: false, error: msg });
+        return { ok: false, error: msg };
+      }
+
+      const prevOverview = get().overview;
+      if (prevOverview) {
+        set({
+          overview: {
+            ...prevOverview,
+            tower: {
+              ...prevOverview.tower,
+              activeRun: (data.towerRun as PvERoguelikeRun | null) ?? null,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
+            },
+          },
+          mutatingRun: false,
+          error: null,
+        });
+      } else {
+        set({ mutatingRun: false, error: null });
+      }
+      return { ok: true };
+    } catch {
+      const msg = 'Falha de rede ao apagar o save.';
       set({ mutatingRun: false, error: msg });
       return { ok: false, error: msg };
     }
@@ -257,7 +539,7 @@ export const usePvEStore = create<PvEState>((set, get) => ({
       });
       const data = await res.json();
       if (!res.ok || !data?.ok) {
-        const msg = data?.error || 'Não foi possível reiniciar a escalada.';
+        const msg = data?.error || 'Não foi possível apagar a escalada.';
         set({ mutatingRun: false, error: msg });
         return { ok: false, error: msg };
       }
@@ -270,6 +552,10 @@ export const usePvEStore = create<PvEState>((set, get) => ({
             tower: {
               ...prevOverview.tower,
               activeRun: null,
+              savedRuns: Array.isArray(data.savedRuns)
+                ? (data.savedRuns as PvETowerSaveSummary[])
+                : prevOverview.tower.savedRuns,
+              maxSaves: typeof data.maxSaves === 'number' ? data.maxSaves : prevOverview.tower.maxSaves,
             },
           },
           mutatingRun: false,
@@ -280,7 +566,7 @@ export const usePvEStore = create<PvEState>((set, get) => ({
       }
       return { ok: true };
     } catch {
-      const msg = 'Falha de rede ao reiniciar a escalada.';
+      const msg = 'Falha de rede ao apagar a escalada.';
       set({ mutatingRun: false, error: msg });
       return { ok: false, error: msg };
     }

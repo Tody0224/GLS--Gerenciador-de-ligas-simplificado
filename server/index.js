@@ -2534,6 +2534,8 @@ const showdownLocalServer = createShowdownLocalServer({
   getFallbackTeamForNick: (userid) => showdownBridge.getFallbackTeamForNick(userid),
 });
 
+showdownBridge.showdownLocalServer = showdownLocalServer;
+
 showdownLocalServer.registerExpressRoutes(app);
 
 const tournamentReadCache = new Map();
@@ -3055,10 +3057,38 @@ app.post('/api/friendly-battles/:inviteId/leave', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
     }
 
-    showdownBridge.leaveFriendlyBattle({ inviteId: req.params.inviteId, userId: callerId });
-    return res.json({ ok: true });
+    const forfeit = Boolean(req.body?.forfeit);
+    const summary = showdownBridge.leaveFriendlyBattle({
+      inviteId: req.params.inviteId,
+      userId: callerId,
+      forfeit,
+    });
+    return res.json({ ok: true, battle: summary });
   } catch {
     return res.status(500).json({ ok: false, error: 'Erro ao sair da arena.' });
+  }
+});
+
+app.post('/api/friendly-battles/:inviteId/forfeit', async (req, res) => {
+  try {
+    const callerId = await accountUser(req);
+    if (!callerId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+
+    const summary = showdownBridge.forfeitFriendlyBattle({
+      inviteId: req.params.inviteId,
+      userId: callerId,
+    });
+    if (!summary) {
+      return res.status(400).json({ ok: false, error: 'Batalha não encontrada ou usuário inválido.' });
+    }
+    return res.json({ ok: true, battle: summary });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Erro ao processar desistência.',
+    });
   }
 });
 
@@ -3375,19 +3405,68 @@ app.post('/api/pve/tower/run/pick', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
     }
     presenceTracker.markOnline(userId);
-    const { choiceId, choiceIds, replaceIndex, skip } = req.body ?? {};
+    const { choiceId, choiceIds, replaceIndex, skip, proceed } = req.body ?? {};
     const result = await pveManager.pickTowerChoice({
       userId,
       choiceId,
       choiceIds: Array.isArray(choiceIds) ? choiceIds : null,
       replaceIndex,
       skip: Boolean(skip),
+      proceed: Boolean(proceed),
     });
     return res.json(result);
   } catch (err) {
     return res.status(400).json({
       ok: false,
       error: err instanceof Error ? err.message : 'Não foi possível registrar a escolha.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/evolve-branch', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { partyIndex, branchId } = req.body ?? {};
+    const result = await pveManager.chooseTowerBranchEvolution({
+      userId,
+      partyIndex,
+      branchId,
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível confirmar a evolução.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/shop/buy', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { kind, partyIndex, itemName, moveSlotIndex, moveName, abilityName } = req.body ?? {};
+    const result = await pveManager.buyTowerShop({
+      userId,
+      kind,
+      partyIndex,
+      itemName,
+      moveSlotIndex,
+      moveName,
+      abilityName,
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível concluir a compra na loja.',
     });
   }
 });
@@ -3399,12 +3478,66 @@ app.post('/api/pve/tower/run/abandon', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
     }
     presenceTracker.markOnline(userId);
-    const result = await pveManager.abandonTowerRun({ userId });
+    const { runId } = req.body ?? {};
+    const result = await pveManager.abandonTowerRun({ userId, runId: runId || null });
     return res.json(result);
   } catch (err) {
     return res.status(400).json({
       ok: false,
-      error: err instanceof Error ? err.message : 'Não foi possível reiniciar a escalada.',
+      error: err instanceof Error ? err.message : 'Não foi possível apagar o save.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/saves/load', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { runId } = req.body ?? {};
+    const result = await pveManager.loadTowerSave({ userId, runId });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível carregar o save da Torre.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/saves/pause', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const result = await pveManager.pauseTowerRun({ userId });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível voltar para a lista de saves.',
+    });
+  }
+});
+
+app.delete('/api/pve/tower/saves/:runId', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { runId } = req.params;
+    const result = await pveManager.deleteTowerSave({ userId, runId });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível apagar o save da Torre.',
     });
   }
 });

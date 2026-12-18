@@ -1,4 +1,8 @@
 import showdownPkg from 'pokemon-showdown';
+import {
+  getLearnsetMoveIdsForSpecies,
+  replaceProtectMovesForSpecies,
+} from './roguelikeTowerEngine.js';
 
 const { Dex } = showdownPkg;
 
@@ -129,7 +133,7 @@ export const BALANCED_POKEMON_POOL = [
       teraType: 'Steel',
       nature: 'Jolly',
       evs: '4 HP / 252 Atk / 252 Spe',
-      moves: ['High Horsepower', 'Dragon Claw', 'Rock Slide', 'Protect'],
+      moves: ['Scorching Sands', 'Dragon Claw', 'Rock Slide', 'Protect'],
     },
   },
   {
@@ -1076,7 +1080,7 @@ export const BALANCED_POKEMON_POOL = [
       teraType: 'Flying',
       nature: 'Quiet',
       evs: '252 HP / 124 Def / 132 SpA',
-      moves: ['Tera Blast', 'Ice Beam', 'Trick Room', 'Recover'],
+      moves: ['Tri Attack', 'Ice Beam', 'Trick Room', 'Recover'],
     },
   },
   {
@@ -1414,7 +1418,7 @@ export const BALANCED_POKEMON_POOL = [
       teraType: 'Ghost',
       nature: 'Calm',
       evs: '252 HP / 4 Def / 252 SpD',
-      moves: ['Foul Play', 'Thunder Wave', 'Roost', 'Haze'],
+      moves: ['Foul Play', 'Thunder Wave', 'Taunt', 'Haze'],
     },
     doubles: {
       ability: 'Prankster',
@@ -1510,9 +1514,262 @@ function getBaseSpeciesKey(speciesName) {
   return speciesName;
 }
 
-function pickUniqueItemForBuild(entry, format, usedItems) {
-  const build = format === 'doubles' ? entry.doubles : entry.singles;
-  const candidates = [build.item, ...(build.altItems || [])].filter(Boolean);
+const CURATED_ALT_SETS_BY_SPECIES = {
+  Lucario: {
+    singles: {
+      ability: 'Inner Focus',
+      item: 'Focus Sash',
+      altItems: ['Life Orb', 'Expert Belt'],
+      nature: 'Timid',
+      evs: '252 SpA / 4 SpD / 252 Spe',
+      moves: ['Aura Sphere', 'Flash Cannon', 'Vacuum Wave', 'Nasty Plot'],
+    },
+    doubles: {
+      ability: 'Inner Focus',
+      item: 'Life Orb',
+      altItems: ['Focus Sash', 'Clear Amulet'],
+      nature: 'Timid',
+      evs: '252 SpA / 4 SpD / 252 Spe',
+      moves: ['Aura Sphere', 'Flash Cannon', 'Vacuum Wave', 'Protect'],
+    },
+  },
+  Scizor: {
+    singles: {
+      ability: 'Technician',
+      item: 'Heavy-Duty Boots',
+      altItems: ['Leftovers', 'Life Orb'],
+      nature: 'Adamant',
+      evs: '248 HP / 112 Atk / 148 SpD',
+      moves: ['Bullet Punch', 'Close Combat', 'Swords Dance', 'Knock Off'],
+    },
+    doubles: {
+      ability: 'Technician',
+      item: 'Sitrus Berry',
+      altItems: ['Clear Amulet', 'Life Orb'],
+      nature: 'Adamant',
+      evs: '252 HP / 252 Atk / 4 SpD',
+      moves: ['Bullet Punch', 'U-turn', 'Swords Dance', 'Protect'],
+    },
+  },
+  Gengar: {
+    singles: {
+      ability: 'Cursed Body',
+      item: 'Focus Sash',
+      altItems: ['Life Orb', 'Heavy-Duty Boots'],
+      nature: 'Timid',
+      evs: '252 SpA / 4 SpD / 252 Spe',
+      moves: ['Shadow Ball', 'Sludge Wave', 'Nasty Plot', 'Destiny Bond'],
+    },
+    doubles: {
+      ability: 'Cursed Body',
+      item: 'Life Orb',
+      altItems: ['Focus Sash', 'Covert Cloak'],
+      nature: 'Timid',
+      evs: '252 SpA / 4 SpD / 252 Spe',
+      moves: ['Shadow Ball', 'Sludge Bomb', 'Dazzling Gleam', 'Protect'],
+    },
+  },
+  Hydreigon: {
+    singles: {
+      ability: 'Levitate',
+      item: 'Choice Scarf',
+      altItems: ['Choice Specs', 'Heavy-Duty Boots'],
+      nature: 'Timid',
+      evs: '252 SpA / 4 SpD / 252 Spe',
+      moves: ['Draco Meteor', 'Dark Pulse', 'Flamethrower', 'U-turn'],
+    },
+    doubles: {
+      ability: 'Levitate',
+      item: 'Life Orb',
+      altItems: ['Safety Goggles', 'Choice Specs'],
+      nature: 'Timid',
+      evs: '252 SpA / 4 SpD / 252 Spe',
+      moves: ['Draco Meteor', 'Snarl', 'Tailwind', 'Protect'],
+    },
+  },
+  Gardevoir: {
+    singles: {
+      ability: 'Trace',
+      item: 'Leftovers',
+      altItems: ['Choice Specs', 'Focus Sash'],
+      nature: 'Timid',
+      evs: '252 SpA / 4 SpD / 252 Spe',
+      moves: ['Moonblast', 'Psyshock', 'Focus Blast', 'Calm Mind'],
+    },
+    doubles: {
+      ability: 'Telepathy',
+      item: 'Focus Sash',
+      altItems: ['Sitrus Berry', 'Covert Cloak'],
+      nature: 'Modest',
+      evs: '252 HP / 252 SpA / 4 SpD',
+      moves: ['Dazzling Gleam', 'Psychic', 'Trick Room', 'Protect'],
+    },
+  },
+  Ceruledge: {
+    singles: {
+      ability: 'Weak Armor',
+      item: 'Focus Sash',
+      altItems: ['Life Orb', 'Heavy-Duty Boots'],
+      nature: 'Adamant',
+      evs: '252 Atk / 4 SpD / 252 Spe',
+      moves: ['Bitter Blade', 'Shadow Claw', 'Close Combat', 'Swords Dance'],
+    },
+    doubles: {
+      ability: 'Flash Fire',
+      item: 'Focus Sash',
+      altItems: ['Clear Amulet', 'Sitrus Berry'],
+      nature: 'Jolly',
+      evs: '252 Atk / 4 SpD / 252 Spe',
+      moves: ['Bitter Blade', 'Poltergeist', 'Shadow Sneak', 'Protect'],
+    },
+  },
+  'Goodra-Hisui': {
+    singles: {
+      ability: 'Sap Sipper',
+      item: 'Assault Vest',
+      altItems: ['Leftovers', 'Sitrus Berry'],
+      nature: 'Modest',
+      evs: '252 HP / 252 SpA / 4 SpD',
+      moves: ['Draco Meteor', 'Flash Cannon', 'Flamethrower', 'Ice Beam'],
+    },
+    doubles: {
+      ability: 'Sap Sipper',
+      item: 'Assault Vest',
+      altItems: ['Sitrus Berry', 'Leftovers'],
+      nature: 'Modest',
+      evs: '252 HP / 252 SpA / 4 SpD',
+      moves: ['Dragon Pulse', 'Flash Cannon', 'Muddy Water', 'Ice Beam'],
+    },
+  },
+  'Arcanine-Hisui': {
+    singles: {
+      ability: 'Rock Head',
+      item: 'Heavy-Duty Boots',
+      altItems: ['Choice Scarf', 'Life Orb'],
+      nature: 'Jolly',
+      evs: '252 Atk / 4 SpD / 252 Spe',
+      moves: ['Flare Blitz', 'Head Smash', 'Extreme Speed', 'Stealth Rock'],
+    },
+    doubles: {
+      ability: 'Intimidate',
+      item: 'Choice Band',
+      altItems: ['Assault Vest', 'Focus Sash'],
+      nature: 'Jolly',
+      evs: '252 Atk / 4 SpD / 252 Spe',
+      moves: ['Flare Blitz', 'Rock Slide', 'Extreme Speed', 'Close Combat'],
+    },
+  },
+};
+
+const POOL_UTILITY_MOVES = new Set([
+  'protect', 'fakeout', 'swordsdance', 'nastyplot', 'dragondance', 'calmmind', 'bulkup',
+  'tailwind', 'trickroom', 'willowisp', 'thunderwave', 'encore', 'taunt', 'recover', 'roost',
+  'slackoff', 'synthesis', 'moonlight', 'stealthrock', 'spikes', 'uturn', 'voltswitch', 'flipturn',
+  'partingshot', 'knockoff', 'helpinghand', 'followme', 'icywind', 'electroweb', 'snarl', 'haze',
+  'clearsmog', 'trick', 'reflect', 'lightscreen', 'yawn', 'spore', 'substitute', 'rapidspin',
+  'wideguard', 'quickguard',
+]);
+
+const POOL_VARIANT_CACHE = new Map();
+
+function buildAutoAltPoolBuild(entry, format) {
+  const base = format === 'doubles' ? entry.doubles : entry.singles;
+  const sp = Dex.species.get(entry.species);
+  if (!sp || !sp.exists) return base;
+
+  const legalIds = getLearnsetMoveIdsForSpecies(entry.species);
+  const primaryIds = new Set(base.moves.map((m) => Dex.toID(m)));
+  const stats = sp.baseStats || { atk: 80, spa: 80 };
+  const attackBias = stats.atk >= stats.spa + 10 ? 'Physical' : stats.spa >= stats.atk + 10 ? 'Special' : 'Mixed';
+
+  const candidates = [];
+  for (const moveId of legalIds) {
+    if (primaryIds.has(moveId)) continue;
+    const mv = Dex.moves.get(moveId);
+    if (!mv || !mv.exists || mv.isNonstandard || mv.id === 'terablast') continue;
+    if (mv.flags?.charge || mv.flags?.recharge || mv.ohko || mv.selfdestruct) continue;
+    if (typeof mv.accuracy === 'number' && mv.accuracy < 75 && mv.id !== 'focusblast' && mv.id !== 'hurricane' && mv.id !== 'hydropump') continue;
+
+    let score = 0;
+    const isStab = sp.types?.includes(mv.type);
+    if (mv.category === 'Status') {
+      if (!POOL_UTILITY_MOVES.has(mv.id)) continue;
+      score = 84;
+    } else {
+      if (mv.basePower < 45 && mv.priority <= 0 && mv.id !== 'bodypress' && mv.id !== 'foulplay' && mv.id !== 'scaleshot' && mv.id !== 'tripleaxel') continue;
+      if (attackBias === 'Physical' && mv.category === 'Special' && !['icywind', 'snarl', 'electroweb'].includes(mv.id)) continue;
+      if (attackBias === 'Special' && mv.category === 'Physical' && !['fakeout', 'uturn', 'knockoff', 'bodypress', 'rapidspin'].includes(mv.id)) continue;
+      score = (mv.basePower || 55) + (isStab ? 26 : 0) + (mv.priority > 0 ? 22 : 0);
+      if (format === 'doubles' && mv.target === 'allAdjacentFoes') score += 18;
+      if (format === 'doubles' && mv.target === 'allAdjacent') score -= 18;
+    }
+    candidates.push({ name: mv.name, type: mv.type, category: mv.category, score });
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  const nextMoves = base.moves.slice(0, 2);
+  const usedIds = new Set(nextMoves.map((m) => Dex.toID(m)));
+  const usedTypes = new Set(nextMoves.map((m) => Dex.moves.get(m).type));
+
+  for (const cand of candidates) {
+    if (nextMoves.length >= 4) break;
+    const cid = Dex.toID(cand.name);
+    if (usedIds.has(cid)) continue;
+    if (cand.category !== 'Status' && usedTypes.has(cand.type) && nextMoves.length < 3) continue;
+    nextMoves.push(cand.name);
+    usedIds.add(cid);
+    if (cand.category !== 'Status') usedTypes.add(cand.type);
+  }
+  for (const fb of base.moves) {
+    if (nextMoves.length >= 4) break;
+    const fid = Dex.toID(fb);
+    if (!usedIds.has(fid)) {
+      nextMoves.push(fb);
+      usedIds.add(fid);
+    }
+  }
+
+  const hasStatus = nextMoves.some((m) => Dex.moves.get(m)?.category === 'Status');
+  const altItemCandidate = (base.altItems || []).find(
+    (it) => it !== base.item && (it !== 'Assault Vest' || !hasStatus)
+  );
+  const chosenItem =
+    altItemCandidate ||
+    (base.item === 'Assault Vest' && hasStatus ? 'Sitrus Berry' : base.item);
+
+  return {
+    ...base,
+    item: chosenItem,
+    altItems: [base.item, ...(base.altItems || [])].filter((it) => it !== chosenItem && (it !== 'Assault Vest' || !hasStatus)),
+    teraType: null,
+    moves: nextMoves.slice(0, 4),
+  };
+}
+
+export function getMovesetVariantsForPoolEntry(entry, format = 'singles') {
+  const normalizedFormat = format === 'doubles' ? 'doubles' : 'singles';
+  const cacheKey = `${entry.species}:${normalizedFormat}`;
+  if (POOL_VARIANT_CACHE.has(cacheKey)) return POOL_VARIANT_CACHE.get(cacheKey);
+
+  const primary = {
+    ...(normalizedFormat === 'doubles' ? entry.doubles : entry.singles),
+    teraType: null,
+  };
+  const curated = CURATED_ALT_SETS_BY_SPECIES[entry.species]?.[normalizedFormat];
+  const secondary = curated
+    ? { ...primary, ...curated, teraType: null }
+    : buildAutoAltPoolBuild(entry, normalizedFormat);
+
+  const variants = [primary, secondary];
+  POOL_VARIANT_CACHE.set(cacheKey, variants);
+  return variants;
+}
+
+function pickUniqueItemForBuild(entry, build, usedItems) {
+  const hasStatusMove = (build.moves || []).some((m) => Dex.moves.get(m)?.category === 'Status');
+  const candidates = [build.item, ...(build.altItems || [])].filter(
+    (it) => Boolean(it) && (it !== 'Assault Vest' || !hasStatusMove)
+  );
 
   for (const item of candidates) {
     if (!usedItems.has(item)) {
@@ -1533,12 +1790,11 @@ function pickUniqueItemForBuild(entry, format, usedItems) {
     }
   }
 
-  // Último recurso absoluto: mantém o item principal (nunca deve acontecer com 6 slots)
   return build.item;
 }
 
-export function formatEntryToPokePasteBlock(entry, format, chosenItem) {
-  const build = format === 'doubles' ? entry.doubles : entry.singles;
+export function formatEntryToPokePasteBlock(entry, format, chosenItem, customBuild = null) {
+  const build = customBuild || (format === 'doubles' ? entry.doubles : entry.singles);
   const lines = [
     `${entry.species} @ ${chosenItem}`,
     `Ability: ${build.ability}`,
@@ -1567,6 +1823,7 @@ function pickBalancedSingleTeam({
   rng,
   excludedSpecies,
   targetPowerSum = 12,
+  forbidProtect = false,
 }) {
   const roleQuota = getRoleQuotaForFormat(format);
   const picked = [];
@@ -1582,7 +1839,6 @@ function pickBalancedSingleTeam({
     const roleMatches = available.filter((p) => p.role === desiredRole);
     const candidates = roleMatches.length > 0 ? roleMatches : available;
 
-    // Pontua candidatos por diversidade de tipos + equilíbrio de poder + ruído aleatório
     let bestCandidate = null;
     let bestScore = -Infinity;
 
@@ -1615,8 +1871,16 @@ function pickBalancedSingleTeam({
 
   const usedItems = new Set();
   const blocks = picked.map((entry) => {
-    const chosenItem = pickUniqueItemForBuild(entry, format, usedItems);
-    return formatEntryToPokePasteBlock(entry, format, chosenItem);
+    const variants = getMovesetVariantsForPoolEntry(entry, format);
+    const rawBuild = variants[Math.floor(rng() * variants.length)] || variants[0];
+    const chosenItem = pickUniqueItemForBuild(entry, rawBuild, usedItems);
+    const chosenBuild = forbidProtect
+      ? {
+          ...rawBuild,
+          moves: replaceProtectMovesForSpecies(entry.species, rawBuild.moves, format, chosenItem),
+        }
+      : rawBuild;
+    return formatEntryToPokePasteBlock(entry, format, chosenItem, chosenBuild);
   });
 
   return {
@@ -1658,6 +1922,7 @@ export function generateBalancedRandomMatchup({
       rng: attemptRng,
       excludedSpecies: excluded,
       targetPowerSum: powerTarget,
+      forbidProtect: true,
     });
 
     const rentalTeam = pickBalancedSingleTeam({
@@ -1722,6 +1987,7 @@ export function generateDailyBalancedMatchup({
     rng: baseRng,
     excludedSpecies: opponentExcluded,
     targetPowerSum: powerTarget,
+    forbidProtect: true,
   });
 
   const opponentBaseKeys = new Set(

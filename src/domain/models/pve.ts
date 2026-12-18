@@ -13,6 +13,7 @@ export type PvERoguelikePhase =
 export interface PvEPokemonPreview {
   species: string;
   speciesId: string;
+  spriteId?: string;
   dexNum: number;
   types: string[];
   item: string | null;
@@ -101,8 +102,12 @@ export interface PvERoguelikeMemberPreview extends PvEPokemonPreview {
   stageIndex: number;
   maxStageIndex: number;
   isFinalStage: boolean;
+  branchId?: string | null;
+  setIndex?: number;
+  setLabel?: string;
   battlesWon: number;
   nextEvolutionSpecies: string | null;
+  nextEvolutionIsBranched?: boolean;
   battlesUntilEvolution: number | null;
 }
 
@@ -110,6 +115,8 @@ export interface PvERoguelikeChoice {
   choiceId: string;
   lineId: string;
   stageIndex: number;
+  branchId?: string | null;
+  setIndex?: number;
   preview: PvERoguelikeMemberPreview;
 }
 
@@ -117,6 +124,58 @@ export interface PvEEvolutionEvent {
   lineId: string;
   fromSpecies: string;
   toSpecies: string;
+}
+
+export interface PvEPendingBranchEvolutionOption {
+  branchId: string;
+  preview: PvERoguelikeMemberPreview;
+}
+
+export interface PvEPendingBranchEvolution {
+  partyIndex: number;
+  lineId: string;
+  fromSpecies: string;
+  fromSpriteId?: string;
+  fromDexNum: number;
+  targetStageIndex: number;
+  autoTriggeredByFloor7?: boolean;
+  options: PvEPendingBranchEvolutionOption[];
+}
+
+export interface PvETowerShopItemOption {
+  name: string;
+  category: string;
+  description: string;
+  requiresNotFullyEvolved?: boolean;
+}
+
+export interface PvETowerShopMoveOption {
+  name: string;
+  type: string;
+  category: 'Physical' | 'Special' | 'Status' | string;
+  basePower: number;
+  accuracy: number;
+  priority: number;
+  shortDesc: string;
+}
+
+export interface PvETowerShopAbilityOption {
+  name: string;
+  slot: string;
+  isHidden: boolean;
+  shortDesc: string;
+}
+
+export interface PvETowerShopState {
+  available: boolean;
+  costs: {
+    itemSwap: number;
+    moveSwap: number;
+    abilitySwap?: number;
+  };
+  items: PvETowerShopItemOption[];
+  moveOptionsByPartyIndex: PvETowerShopMoveOption[][];
+  abilityOptionsByPartyIndex?: PvETowerShopAbilityOption[][];
 }
 
 export interface PvERoguelikeBoss {
@@ -141,8 +200,37 @@ export interface PvEWeeklyTowerInfo {
   resetLabel: string;
 }
 
+export interface PvETowerSavePartyMember {
+  species: string;
+  spriteId?: string;
+  dexNum: number;
+}
+
+export interface PvETowerSaveSummary {
+  runId: string;
+  dateKey: string;
+  dateLabel: string;
+  isToday: boolean;
+  themeName: string;
+  format: PvEFormat;
+  formatLabel: string;
+  phase: PvERoguelikePhase;
+  currentFloor: number;
+  totalFloors: number;
+  floorsCleared: number;
+  coins: number;
+  party: PvETowerSavePartyMember[];
+  isActive: boolean;
+  startedAt: string | null;
+  updatedAt: string | null;
+}
+
 export interface PvERoguelikeRun {
   runId: string;
+  dateKey?: string;
+  dateLabel?: string;
+  themeName?: string;
+  isToday?: boolean;
   weekKey?: string;
   format: PvEFormat;
   formatLabel: string;
@@ -150,11 +238,15 @@ export interface PvERoguelikeRun {
   currentFloor: number;
   totalFloors: number;
   floorsCleared: number;
+  coins?: number;
+  lastCoinsEarned?: number;
   starterTarget: number;
   starterPoolSize?: number;
   party: PvERoguelikeMemberPreview[];
   pendingChoices: PvERoguelikeChoice[];
+  pendingBranchEvolutions?: PvEPendingBranchEvolution[];
   lastEvolutions: PvEEvolutionEvent[];
+  shop?: PvETowerShopState;
   currentBoss: PvERoguelikeBoss | null;
   startedAt: string | null;
   updatedAt: string | null;
@@ -179,6 +271,8 @@ export interface PvEOverviewResponse {
     totalFloors: number;
     weekly?: PvEWeeklyTowerInfo;
     activeRun: PvERoguelikeRun | null;
+    savedRuns?: PvETowerSaveSummary[];
+    maxSaves?: number;
   };
 }
 
@@ -228,6 +322,8 @@ export interface PvEResultSummary {
     isMilestoneCleared: boolean;
     towerCompleted: boolean;
     evolutions: PvEEvolutionEvent[];
+    coinsEarned?: number;
+    pendingBranchEvolutionsCount?: number;
     needsRewardDraft: boolean;
     runEnded: boolean;
   } | null;

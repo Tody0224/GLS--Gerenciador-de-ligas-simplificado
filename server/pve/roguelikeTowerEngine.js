@@ -27,10 +27,185 @@ function hashSeed(text) {
   return h >>> 0;
 }
 
+const LEARNSET_CACHE = new Map();
+
+export function getLearnsetMoveIdsForSpecies(speciesName) {
+  const sp = Dex.species.get(speciesName);
+  if (!sp || !sp.exists) return new Set();
+  if (LEARNSET_CACHE.has(sp.id)) return LEARNSET_CACHE.get(sp.id);
+
+  const collected = new Set();
+  const visited = new Set();
+
+  const collectFromSpecies = (curr) => {
+    if (!curr || !curr.exists || visited.has(curr.id)) return;
+    visited.add(curr.id);
+
+    const ls = Dex.data.Learnsets?.[curr.id]?.learnset;
+    if (ls) {
+      for (const [moveId, sources] of Object.entries(ls)) {
+        if (moveId === 'terablast') continue;
+        const mv = Dex.moves.get(moveId);
+        if (!mv || !mv.exists || mv.isNonstandard || mv.isZ || mv.isMax) continue;
+        if (Array.isArray(sources) && sources.some((s) => String(s).startsWith('9'))) {
+          collected.add(moveId);
+        }
+      }
+      // Fallback para espécies cujo learnset tenha poucos registros marcados como '9'
+      if (collected.size < 12) {
+        for (const moveId of Object.keys(ls)) {
+          if (moveId === 'terablast') continue;
+          const mv = Dex.moves.get(moveId);
+          if (!mv || !mv.exists || mv.isNonstandard || mv.isZ || mv.isMax) continue;
+          collected.add(moveId);
+        }
+      }
+    }
+
+    if (curr.prevo) {
+      collectFromSpecies(Dex.species.get(curr.prevo));
+    }
+    if (curr.changesFrom && curr.changesFrom !== curr.name) {
+      collectFromSpecies(Dex.species.get(curr.changesFrom));
+    }
+    if (curr.baseSpecies && curr.baseSpecies !== curr.name && !curr.forme?.includes('Hisui') && !curr.forme?.includes('Paldea') && !curr.forme?.includes('Galar') && !curr.forme?.includes('Alola')) {
+      collectFromSpecies(Dex.species.get(curr.baseSpecies));
+    }
+  };
+
+  collectFromSpecies(sp);
+  LEARNSET_CACHE.set(sp.id, collected);
+  return collected;
+}
+
+export function isMoveLegalForSpecies(speciesName, moveName) {
+  const mv = Dex.moves.get(moveName);
+  if (!mv || !mv.exists || mv.id === 'terablast' || mv.isNonstandard || mv.isZ || mv.isMax) {
+    return false;
+  }
+  const legal = getLearnsetMoveIdsForSpecies(speciesName);
+  return legal.has(mv.id);
+}
+
+const HIGH_VALUE_UTILITY_MOVES = new Set([
+  'protect', 'fakeout', 'swordsdance', 'nastyplot', 'dragondance', 'calmmind', 'bulkup',
+  'quiverdance', 'shellsmash', 'agility', 'tailwind', 'trickroom', 'willowisp', 'thunderwave',
+  'toxic', 'encore', 'taunt', 'recover', 'roost', 'slackoff', 'synthesis', 'moonlight', 'morningsun',
+  'wish', 'stealthrock', 'spikes', 'toxicspikes', 'uturn', 'voltswitch', 'flipturn', 'partingshot',
+  'knockoff', 'helpinghand', 'followme', 'ragepowder', 'icywind', 'electroweb', 'snarl', 'haze',
+  'clearsmog', 'trick', 'reflect', 'lightscreen', 'yawn', 'spore', 'leechseed', 'substitute',
+  'rapidspin', 'defog', 'wideguard', 'quickguard', 'feint', 'detect', 'lifedew', 'shelter',
+  'irondefense', 'curse', 'rest', 'sleeptalk', 'bellydrum', 'chillyreception', 'tidyup',
+]);
+
+const HIGH_VALUE_PRIORITY_OR_MULTI_MOVES = new Set([
+  'extremespeed', 'bulletpunch', 'aquajet', 'iceshard', 'machpunch', 'shadowsneak', 'suckerpunch',
+  'firstimpression', 'vacuumwave', 'quickattack', 'accelerock', 'jetpunch', 'waterShuriken',
+  'tripleaxel', 'scaleshot', 'bulletseed', 'rockblast', 'iciclespear', 'dualwingbeat',
+  'populationbomb', 'bodypress', 'foulplay', 'superfang', 'nightshade', 'seismictoss',
+  'ceaselessedge', 'stoneaxe', 'dragontail', 'whirlwind',
+]);
+
+function pickVerifiedAltMoves(speciesName, primaryMoves, format = 'singles', preferredCategory = null) {
+  const sp = Dex.species.get(speciesName);
+  if (!sp || !sp.exists) return primaryMoves.slice(0, 4);
+  const legalIds = getLearnsetMoveIdsForSpecies(speciesName);
+  const primaryIds = new Set(primaryMoves.map((m) => Dex.toID(m)));
+  const stats = sp.baseStats || { atk: 80, spa: 80, spe: 80, hp: 80, def: 80, spd: 80 };
+  const attackBias = preferredCategory || (stats.atk >= stats.spa + 10 ? 'Physical' : stats.spa >= stats.atk + 10 ? 'Special' : 'Mixed');
+
+  const scoredCandidates = [];
+  for (const moveId of legalIds) {
+    if (primaryIds.has(moveId)) continue;
+    const mv = Dex.moves.get(moveId);
+    if (!mv || !mv.exists || mv.isNonstandard || mv.id === 'terablast') continue;
+    // Evita golpes ruins/inconsistentes
+    if (mv.flags?.charge || mv.flags?.recharge || mv.ohko || mv.selfdestruct) continue;
+    if (mv.category !== 'Status' && mv.basePower < 40 && !HIGH_VALUE_PRIORITY_OR_MULTI_MOVES.has(mv.id)) continue;
+    if (typeof mv.accuracy === 'number' && mv.accuracy < 75 && mv.id !== 'focusblast' && mv.id !== 'hurricane' && mv.id !== 'blizzard' && mv.id !== 'hydropump') continue;
+
+    let score = 0;
+    const isStab = sp.types?.includes(mv.type);
+    if (mv.category === 'Status') {
+      if (!HIGH_VALUE_UTILITY_MOVES.has(mv.id)) continue;
+      score = format === 'doubles'
+        ? (['protect', 'tailwind', 'trickroom', 'helpinghand', 'icywind', 'taunt', 'encore', 'willowisp', 'thunderwave', 'yawn', 'followme', 'wideguard', 'reflect', 'lightscreen'].includes(mv.id) ? 88 : 65)
+        : (['swordsdance', 'nastyplot', 'dragondance', 'calmmind', 'bulkup', 'stealthrock', 'spikes', 'roost', 'recover', 'slackoff', 'synthesis', 'moonlight', 'willowisp', 'thunderwave', 'encore', 'taunt', 'substitute', 'trick'].includes(mv.id) ? 86 : 62);
+    } else {
+      if (attackBias === 'Physical' && mv.category === 'Special' && mv.id !== 'icywind' && mv.id !== 'snarl' && mv.id !== 'electroweb') continue;
+      if (attackBias === 'Special' && mv.category === 'Physical' && mv.id !== 'fakeout' && mv.id !== 'uturn' && mv.id !== 'knockoff' && mv.id !== 'bodypress' && mv.id !== 'rapidspin') continue;
+      score = (mv.basePower || 50) + (isStab ? 26 : 0) + (mv.priority > 0 ? 22 : 0);
+      if (mv.id === 'uturn' || mv.id === 'voltswitch' || mv.id === 'flipturn' || mv.id === 'knockoff' || mv.id === 'fakeout') score += 30;
+      if (format === 'doubles' && (mv.target === 'allAdjacentFoes' || mv.id === 'icywind' || mv.id === 'snarl' || mv.id === 'electroweb' || mv.id === 'rockslide' || mv.id === 'heatwave' || mv.id === 'dazzlinggleam' || mv.id === 'muddywater')) {
+        score += 24;
+      }
+      if (format === 'doubles' && mv.target === 'allAdjacent') score -= 18;
+    }
+
+    scoredCandidates.push({ name: mv.name, type: mv.type, category: mv.category, score });
+  }
+
+  scoredCandidates.sort((a, b) => b.score - a.score);
+
+  // Mantém 2 golpes centrais do set primário e troca 2 slots por opções válidas distintas
+  const result = primaryMoves.slice(0, 2);
+  const usedIds = new Set(result.map((m) => Dex.toID(m)));
+  const usedTypes = new Set(result.map((m) => Dex.moves.get(m).type));
+
+  for (const cand of scoredCandidates) {
+    if (result.length >= 4) break;
+    const cid = Dex.toID(cand.name);
+    if (usedIds.has(cid)) continue;
+    if (cand.category !== 'Status' && usedTypes.has(cand.type) && result.length < 3) continue;
+    result.push(cand.name);
+    usedIds.add(cid);
+    if (cand.category !== 'Status') usedTypes.add(cand.type);
+  }
+
+  // Garante 4 golpes mesmo em learnsets pequenos
+  for (const fallback of primaryMoves) {
+    if (result.length >= 4) break;
+    const fid = Dex.toID(fallback);
+    if (!usedIds.has(fid)) {
+      result.push(fallback);
+      usedIds.add(fid);
+    }
+  }
+  return result.slice(0, 4);
+}
+
+function pickAlternateItem(primaryItem, format, isEvolved, hasStatusMove) {
+  const candidates =
+    !isEvolved
+      ? ['Eviolite', 'Focus Sash', 'Life Orb', 'Sitrus Berry']
+      : format === 'doubles'
+        ? ['Sitrus Berry', 'Focus Sash', 'Clear Amulet', 'Covert Cloak', 'Life Orb', 'Safety Goggles', 'Leftovers']
+        : ['Life Orb', 'Leftovers', 'Heavy-Duty Boots', 'Choice Scarf', 'Expert Belt', 'Focus Sash', 'Rocky Helmet'];
+
+  for (const item of candidates) {
+    if (item === primaryItem) continue;
+    if (item === 'Assault Vest' && hasStatusMove) continue;
+    return item;
+  }
+  return primaryItem;
+}
+
+function normalizeBuildEntry(species, base, override, format, defaultLabel) {
+  const merged = {
+    label: override?.label || defaultLabel,
+    ability: override?.ability || base.ability,
+    item: override?.item || base.item,
+    teraType: null,
+    nature: override?.nature || base.nature,
+    evs: override?.evs || base.evs,
+    moves: (override?.moves || base.moves).slice(0, 4),
+  };
+  return merged;
+}
+
 function makeStage({
   species,
   ability,
-  teraType,
   nature,
   evs,
   singlesItem,
@@ -38,31 +213,83 @@ function makeStage({
   singlesMoves,
   doublesMoves,
   doublesAbility,
+  doublesNature,
   doublesEvs,
+  altSingles,
+  altDoubles,
+  singlesLabel = 'Padrão',
+  doublesLabel = 'Padrão Doubles',
 }) {
+  const sp = Dex.species.get(species);
+  const isFinal = !sp?.evos || sp.evos.length === 0;
+
+  const primarySingles = {
+    label: singlesLabel,
+    ability,
+    item: singlesItem,
+    teraType: null,
+    nature,
+    evs,
+    moves: singlesMoves,
+  };
+
+  const primaryDoubles = {
+    label: doublesLabel,
+    ability: doublesAbility || ability,
+    item: doublesItem || singlesItem,
+    teraType: null,
+    nature: doublesNature || nature,
+    evs: doublesEvs || evs,
+    moves: doublesMoves || singlesMoves,
+  };
+
+  const secondarySingles = altSingles
+    ? normalizeBuildEntry(species, primarySingles, altSingles, 'singles', altSingles.label || 'Variante Tática')
+    : (() => {
+        const altMoves = pickVerifiedAltMoves(species, primarySingles.moves, 'singles');
+        const hasStatus = altMoves.some((m) => Dex.moves.get(m).category === 'Status');
+        return {
+          ...primarySingles,
+          label: 'Variante Tática',
+          item: pickAlternateItem(primarySingles.item, 'singles', isFinal, hasStatus),
+          moves: altMoves,
+        };
+      })();
+
+  const secondaryDoubles = altDoubles
+    ? normalizeBuildEntry(species, primaryDoubles, altDoubles, 'doubles', altDoubles.label || 'Variante Doubles')
+    : (() => {
+        const altMoves = pickVerifiedAltMoves(species, primaryDoubles.moves, 'doubles');
+        const hasStatus = altMoves.some((m) => Dex.moves.get(m).category === 'Status');
+        return {
+          ...primaryDoubles,
+          label: 'Variante Doubles',
+          item: pickAlternateItem(primaryDoubles.item, 'doubles', isFinal, hasStatus),
+          moves: altMoves,
+        };
+      })();
+
   return {
     species,
-    singles: {
-      ability,
-      item: singlesItem,
-      teraType,
-      nature,
-      evs,
-      moves: singlesMoves,
-    },
-    doubles: {
-      ability: doublesAbility || ability,
-      item: doublesItem || singlesItem,
-      teraType,
-      nature,
-      evs: doublesEvs || evs,
-      moves: doublesMoves || singlesMoves,
-    },
+    singles: primarySingles,
+    doubles: primaryDoubles,
+    singlesSets: [primarySingles, secondarySingles],
+    doublesSets: [primaryDoubles, secondaryDoubles],
+  };
+}
+
+function makeBranchedStage(defaultBranchId, branches) {
+  return {
+    isBranched: true,
+    defaultBranchId,
+    branches,
   };
 }
 
 // 30 linhas evolutivas variadas (fora do meta saturado) com estágios Base -> Interm. -> Final
-// Todos os golpes, habilidades e itens são legais em Gen 9 Custom / Doubles Custom.
+// Inclui evoluções ramificadas selecionáveis (Scyther->Scizor/Kleavor, Ralts->Gardevoir/Gallade,
+// Slowpoke->Slowbro/Slowking, Charcadet->Ceruledge/Armarouge, Goomy->Goodra/Goodra-Hisui)
+// e múltiplos movesets legais por Pokémon, 100% sem Terastallization.
 export const ROGUELIKE_EVOLUTION_LINES = [
   // ---------- PHYSICAL LINES ----------
   {
@@ -84,13 +311,30 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         species: 'Lucario',
         ability: 'Justified',
         doublesAbility: 'Inner Focus',
-        teraType: 'Normal',
         nature: 'Jolly',
         evs: '252 Atk / 4 SpD / 252 Spe',
         singlesItem: 'Life Orb',
         doublesItem: 'Focus Sash',
+        singlesLabel: 'Swords Dance Físico',
+        doublesLabel: 'Pressão Física',
         singlesMoves: ['Close Combat', 'Extreme Speed', 'Meteor Mash', 'Swords Dance'],
         doublesMoves: ['Close Combat', 'Extreme Speed', 'Meteor Mash', 'Protect'],
+        altSingles: {
+          label: 'Nasty Plot Especial',
+          ability: 'Inner Focus',
+          item: 'Focus Sash',
+          nature: 'Timid',
+          evs: '252 SpA / 4 SpD / 252 Spe',
+          moves: ['Aura Sphere', 'Flash Cannon', 'Vacuum Wave', 'Nasty Plot'],
+        },
+        altDoubles: {
+          label: 'Atacante Especial',
+          ability: 'Inner Focus',
+          item: 'Life Orb',
+          nature: 'Timid',
+          evs: '252 SpA / 4 SpD / 252 Spe',
+          moves: ['Aura Sphere', 'Flash Cannon', 'Vacuum Wave', 'Protect'],
+        },
       }),
     ],
   },
@@ -101,7 +345,6 @@ export const ROGUELIKE_EVOLUTION_LINES = [
       makeStage({
         species: 'Scyther',
         ability: 'Technician',
-        teraType: 'Flying',
         nature: 'Jolly',
         evs: '252 Atk / 4 SpD / 252 Spe',
         singlesItem: 'Heavy-Duty Boots',
@@ -109,16 +352,59 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesMoves: ['Dual Wingbeat', 'U-turn', 'Close Combat', 'Swords Dance'],
         doublesMoves: ['Dual Wingbeat', 'Pounce', 'Tailwind', 'Protect'],
       }),
-      makeStage({
-        species: 'Scizor',
-        ability: 'Technician',
-        teraType: 'Steel',
-        nature: 'Adamant',
-        evs: '248 HP / 252 Atk / 8 SpD',
-        singlesItem: 'Choice Band',
-        doublesItem: 'Clear Amulet',
-        singlesMoves: ['Bullet Punch', 'U-turn', 'Close Combat', 'Knock Off'],
-        doublesMoves: ['Bullet Punch', 'Pounce', 'Close Combat', 'Protect'],
+      makeBranchedStage('scizor', {
+        scizor: makeStage({
+          species: 'Scizor',
+          ability: 'Technician',
+          nature: 'Adamant',
+          evs: '248 HP / 252 Atk / 8 SpD',
+          singlesItem: 'Choice Band',
+          doublesItem: 'Clear Amulet',
+          singlesLabel: 'Choice Band Pivô',
+          doublesLabel: 'Clear Amulet Priority',
+          singlesMoves: ['Bullet Punch', 'U-turn', 'Close Combat', 'Knock Off'],
+          doublesMoves: ['Bullet Punch', 'Pounce', 'Close Combat', 'Protect'],
+          altSingles: {
+            label: 'Swords Dance Bulky',
+            item: 'Heavy-Duty Boots',
+            nature: 'Adamant',
+            evs: '248 HP / 112 Atk / 148 SpD',
+            moves: ['Bullet Punch', 'Close Combat', 'Swords Dance', 'Knock Off'],
+          },
+          altDoubles: {
+            label: 'Swords Dance Suporte',
+            item: 'Sitrus Berry',
+            nature: 'Adamant',
+            evs: '252 HP / 252 Atk / 4 SpD',
+            moves: ['Bullet Punch', 'U-turn', 'Swords Dance', 'Protect'],
+          },
+        }),
+        kleavor: makeStage({
+          species: 'Kleavor',
+          ability: 'Sharpness',
+          nature: 'Jolly',
+          evs: '252 Atk / 4 SpD / 252 Spe',
+          singlesItem: 'Choice Scarf',
+          doublesItem: 'Focus Sash',
+          singlesLabel: 'Sharpness Stone Axe',
+          doublesLabel: 'Sharpness Lead',
+          singlesMoves: ['Stone Axe', 'X-Scissor', 'Close Combat', 'U-turn'],
+          doublesMoves: ['Stone Axe', 'X-Scissor', 'Close Combat', 'Protect'],
+          altSingles: {
+            label: 'Swords Dance Wallbreaker',
+            item: 'Heavy-Duty Boots',
+            nature: 'Adamant',
+            evs: '252 Atk / 4 SpD / 252 Spe',
+            moves: ['Stone Axe', 'X-Scissor', 'Night Slash', 'Swords Dance'],
+          },
+          altDoubles: {
+            label: 'Rock Slide Pressão',
+            item: 'Clear Amulet',
+            nature: 'Jolly',
+            evs: '252 Atk / 4 SpD / 252 Spe',
+            moves: ['Rock Slide', 'X-Scissor', 'Close Combat', 'Protect'],
+          },
+        }),
       }),
     ],
   },
@@ -173,8 +459,8 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 Atk / 4 SpD / 252 Spe',
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
-        singlesMoves: ['Earthquake', 'Dragon Claw', 'U-turn', 'Roost'],
-        doublesMoves: ['High Horsepower', 'Dragon Claw', 'Tailwind', 'Protect'],
+        singlesMoves: ['Earthquake', 'Dragon Claw', 'U-turn', 'Earth Power'],
+        doublesMoves: ['Scorching Sands', 'Dragon Claw', 'Tailwind', 'Protect'],
       }),
       makeStage({
         species: 'Flygon',
@@ -185,7 +471,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesItem: 'Choice Scarf',
         doublesItem: 'Clear Amulet',
         singlesMoves: ['Earthquake', 'Outrage', 'U-turn', 'Stone Edge'],
-        doublesMoves: ['High Horsepower', 'Dragon Claw', 'Rock Slide', 'Protect'],
+        doublesMoves: ['Scorching Sands', 'Dragon Claw', 'Rock Slide', 'Protect'],
       }),
     ],
   },
@@ -202,7 +488,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesItem: 'Eviolite',
         doublesItem: 'Focus Sash',
         singlesMoves: ['Earthquake', 'Crunch', 'Rock Tomb', 'Stealth Rock'],
-        doublesMoves: ['High Horsepower', 'Crunch', 'Rock Slide', 'Protect'],
+        doublesMoves: ['Stomping Tantrum', 'Crunch', 'Rock Slide', 'Protect'],
       }),
       makeStage({
         species: 'Krokorok',
@@ -213,7 +499,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
         singlesMoves: ['Earthquake', 'Knock Off', 'Stone Edge', 'Stealth Rock'],
-        doublesMoves: ['High Horsepower', 'Knock Off', 'Rock Slide', 'Protect'],
+        doublesMoves: ['Stomping Tantrum', 'Knock Off', 'Rock Slide', 'Protect'],
       }),
       makeStage({
         species: 'Krookodile',
@@ -331,7 +617,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 Atk / 4 SpD / 252 Spe',
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
-        singlesMoves: ['Brave Bird', 'Double-Edge', 'U-turn', 'Roost'],
+        singlesMoves: ['Brave Bird', 'Double-Edge', 'U-turn', 'Quick Attack'],
         doublesMoves: ['Brave Bird', 'Tailwind', 'Feather Dance', 'Protect'],
       }),
       makeStage({
@@ -402,16 +688,63 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesMoves: ['Flare Blitz', 'Night Shade', 'Will-O-Wisp', 'Flame Charge'],
         doublesMoves: ['Flare Blitz', 'Will-O-Wisp', 'Clear Smog', 'Protect'],
       }),
-      makeStage({
-        species: 'Ceruledge',
-        ability: 'Flash Fire',
-        teraType: 'Grass',
-        nature: 'Jolly',
-        evs: '252 Atk / 4 SpD / 252 Spe',
-        singlesItem: 'Heavy-Duty Boots',
-        doublesItem: 'Clear Amulet',
-        singlesMoves: ['Bitter Blade', 'Poltergeist', 'Shadow Sneak', 'Swords Dance'],
-        doublesMoves: ['Bitter Blade', 'Shadow Sneak', 'Bulk Up', 'Protect'],
+      makeBranchedStage('ceruledge', {
+        ceruledge: makeStage({
+          species: 'Ceruledge',
+          ability: 'Flash Fire',
+          nature: 'Jolly',
+          evs: '252 Atk / 4 SpD / 252 Spe',
+          singlesItem: 'Heavy-Duty Boots',
+          doublesItem: 'Clear Amulet',
+          singlesLabel: 'Swords Dance Drain',
+          doublesLabel: 'Bulk Up Clear Amulet',
+          singlesMoves: ['Bitter Blade', 'Poltergeist', 'Shadow Sneak', 'Swords Dance'],
+          doublesMoves: ['Bitter Blade', 'Shadow Sneak', 'Bulk Up', 'Protect'],
+          altSingles: {
+            label: 'Weak Armor Sweeper',
+            ability: 'Weak Armor',
+            item: 'Focus Sash',
+            nature: 'Adamant',
+            evs: '252 Atk / 4 SpD / 252 Spe',
+            moves: ['Bitter Blade', 'Shadow Claw', 'Close Combat', 'Swords Dance'],
+          },
+          altDoubles: {
+            label: 'Flash Fire Ofensivo',
+            ability: 'Flash Fire',
+            item: 'Focus Sash',
+            nature: 'Jolly',
+            evs: '252 Atk / 4 SpD / 252 Spe',
+            moves: ['Bitter Blade', 'Poltergeist', 'Shadow Sneak', 'Protect'],
+          },
+        }),
+        armarouge: makeStage({
+          species: 'Armarouge',
+          ability: 'Flash Fire',
+          nature: 'Timid',
+          evs: '252 SpA / 4 SpD / 252 Spe',
+          singlesItem: 'Heavy-Duty Boots',
+          doublesItem: 'Focus Sash',
+          singlesLabel: 'Armor Cannon Especial',
+          doublesLabel: 'Trick Room Especial',
+          singlesMoves: ['Armor Cannon', 'Psyshock', 'Energy Ball', 'Calm Mind'],
+          doublesMoves: ['Heat Wave', 'Psychic', 'Trick Room', 'Protect'],
+          altSingles: {
+            label: 'Weak Armor Sweeper',
+            ability: 'Weak Armor',
+            item: 'Focus Sash',
+            nature: 'Modest',
+            evs: '252 SpA / 4 SpD / 252 Spe',
+            moves: ['Armor Cannon', 'Psychic', 'Shadow Ball', 'Aura Sphere'],
+          },
+          altDoubles: {
+            label: 'Wide Guard Suporte',
+            ability: 'Flash Fire',
+            item: 'Sitrus Berry',
+            nature: 'Modest',
+            evs: '252 HP / 252 SpA / 4 SpD',
+            moves: ['Armor Cannon', 'Psychic', 'Wide Guard', 'Protect'],
+          },
+        }),
       }),
     ],
   },
@@ -427,7 +760,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 HP / 4 Def / 252 SpD',
         singlesItem: 'Eviolite',
         doublesItem: 'Focus Sash',
-        singlesMoves: ['Spore', 'Seed Bomb', 'Leech Seed', 'Synthesis'],
+        singlesMoves: ['Spore', 'Seed Bomb', 'Leech Seed', 'Substitute'],
         doublesMoves: ['Spore', 'Seed Bomb', 'Helping Hand', 'Protect'],
       }),
       makeStage({
@@ -539,17 +872,60 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesMoves: ['Psychic', 'Dazzling Gleam', 'Mystical Fire', 'Calm Mind'],
         doublesMoves: ['Dazzling Gleam', 'Psychic', 'Icy Wind', 'Protect'],
       }),
-      makeStage({
-        species: 'Gardevoir',
-        ability: 'Trace',
-        doublesAbility: 'Telepathy',
-        teraType: 'Fairy',
-        nature: 'Timid',
-        evs: '252 SpA / 4 SpD / 252 Spe',
-        singlesItem: 'Choice Scarf',
-        doublesItem: 'Choice Specs',
-        singlesMoves: ['Moonblast', 'Psychic', 'Mystical Fire', 'Trick'],
-        doublesMoves: ['Dazzling Gleam', 'Moonblast', 'Psychic', 'Mystical Fire'],
+      makeBranchedStage('gardevoir', {
+        gardevoir: makeStage({
+          species: 'Gardevoir',
+          ability: 'Trace',
+          doublesAbility: 'Telepathy',
+          nature: 'Timid',
+          evs: '252 SpA / 4 SpD / 252 Spe',
+          singlesItem: 'Choice Scarf',
+          doublesItem: 'Choice Specs',
+          singlesLabel: 'Choice Scarf Especial',
+          doublesLabel: 'Choice Specs Spread',
+          singlesMoves: ['Moonblast', 'Psychic', 'Mystical Fire', 'Trick'],
+          doublesMoves: ['Dazzling Gleam', 'Moonblast', 'Psychic', 'Mystical Fire'],
+          altSingles: {
+            label: 'Calm Mind Wallbreaker',
+            item: 'Leftovers',
+            nature: 'Timid',
+            evs: '252 SpA / 4 SpD / 252 Spe',
+            moves: ['Moonblast', 'Psyshock', 'Focus Blast', 'Calm Mind'],
+          },
+          altDoubles: {
+            label: 'Trick Room Suporte',
+            item: 'Focus Sash',
+            nature: 'Modest',
+            evs: '252 HP / 252 SpA / 4 SpD',
+            moves: ['Dazzling Gleam', 'Psychic', 'Trick Room', 'Protect'],
+          },
+        }),
+        gallade: makeStage({
+          species: 'Gallade',
+          ability: 'Sharpness',
+          nature: 'Jolly',
+          evs: '252 Atk / 4 SpD / 252 Spe',
+          singlesItem: 'Life Orb',
+          doublesItem: 'Clear Amulet',
+          singlesLabel: 'Sharpness Swords Dance',
+          doublesLabel: 'Sharpness Wide Guard',
+          singlesMoves: ['Sacred Sword', 'Psycho Cut', 'Leaf Blade', 'Swords Dance'],
+          doublesMoves: ['Sacred Sword', 'Psycho Cut', 'Wide Guard', 'Protect'],
+          altSingles: {
+            label: 'Choice Scarf Corte',
+            item: 'Choice Scarf',
+            nature: 'Jolly',
+            evs: '252 Atk / 4 SpD / 252 Spe',
+            moves: ['Sacred Sword', 'Psycho Cut', 'Night Slash', 'Leaf Blade'],
+          },
+          altDoubles: {
+            label: 'Trick Room Físico',
+            item: 'Focus Sash',
+            nature: 'Adamant',
+            evs: '252 HP / 252 Atk / 4 SpD',
+            moves: ['Sacred Sword', 'Psycho Cut', 'Trick Room', 'Protect'],
+          },
+        }),
       }),
     ],
   },
@@ -604,7 +980,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 Atk / 4 SpD / 252 Spe',
         singlesItem: 'Eviolite',
         doublesItem: 'Focus Sash',
-        singlesMoves: ['Crunch', 'Outrage', 'Superpower', 'Thunder Wave'],
+        singlesMoves: ['Crunch', 'Outrage', 'Body Slam', 'Thunder Wave'],
         doublesMoves: ['Crunch', 'Dragon Rush', 'Taunt', 'Protect'],
       }),
       makeStage({
@@ -616,7 +992,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
         singlesMoves: ['Crunch', 'Outrage', 'Body Slam', 'Thunder Wave'],
-        doublesMoves: ['Crunch', 'Breaking Swipe', 'Taunt', 'Protect'],
+        doublesMoves: ['Crunch', 'Snarl', 'Taunt', 'Protect'],
       }),
       makeStage({
         species: 'Hydreigon',
@@ -773,8 +1149,8 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 SpA / 4 SpD / 252 Spe',
         singlesItem: 'Eviolite',
         doublesItem: 'Charcoal',
-        singlesMoves: ['Flamethrower', 'Extrasensory', 'Scorching Sands', 'Will-O-Wisp'],
-        doublesMoves: ['Heat Wave', 'Eruption', 'Scorching Sands', 'Protect'],
+        singlesMoves: ['Flamethrower', 'Extrasensory', 'Overheat', 'Will-O-Wisp'],
+        doublesMoves: ['Heat Wave', 'Eruption', 'Extrasensory', 'Protect'],
       }),
       makeStage({
         species: 'Typhlosion-Hisui',
@@ -831,8 +1207,8 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 SpA / 4 SpD / 252 Spe',
         singlesItem: 'Focus Sash',
         doublesItem: 'Focus Sash',
-        singlesMoves: ['Shadow Ball', 'Hyper Voice', 'Bitter Malice', 'U-turn'],
-        doublesMoves: ['Hyper Voice', 'Shadow Ball', 'Icy Wind', 'Protect'],
+        singlesMoves: ['Shadow Ball', 'Dark Pulse', 'Bitter Malice', 'U-turn'],
+        doublesMoves: ['Bitter Malice', 'Shadow Ball', 'Icy Wind', 'Protect'],
       }),
       makeStage({
         species: 'Zoroark-Hisui',
@@ -859,8 +1235,8 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 SpA / 4 SpD / 252 Spe',
         singlesItem: 'Focus Sash',
         doublesItem: 'Focus Sash',
-        singlesMoves: ['Surf', 'Ice Beam', 'U-turn', 'Tearful Look'],
-        doublesMoves: ['Muddy Water', 'Icy Wind', 'Tearful Look', 'Protect'],
+        singlesMoves: ['Surf', 'Chilling Water', 'U-turn', 'Tearful Look'],
+        doublesMoves: ['Muddy Water', 'Chilling Water', 'Tearful Look', 'Protect'],
       }),
       makeStage({
         species: 'Drizzile',
@@ -870,8 +1246,8 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 SpA / 4 SpD / 252 Spe',
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
-        singlesMoves: ['Surf', 'Ice Beam', 'U-turn', 'Haze'],
-        doublesMoves: ['Muddy Water', 'Icy Wind', 'Haze', 'Protect'],
+        singlesMoves: ['Surf', 'Chilling Water', 'U-turn', 'Haze'],
+        doublesMoves: ['Muddy Water', 'Chilling Water', 'Haze', 'Protect'],
       }),
       makeStage({
         species: 'Inteleon',
@@ -901,7 +1277,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 HP / 252 SpA / 4 SpD',
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
-        singlesMoves: ['Surf', 'Ice Beam', 'Stealth Rock', 'Yawn'],
+        singlesMoves: ['Surf', 'Ice Beam', 'Flip Turn', 'Yawn'],
         doublesMoves: ['Surf', 'Icy Wind', 'Yawn', 'Protect'],
       }),
       makeStage({
@@ -912,7 +1288,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 HP / 4 Def / 252 SpD',
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
-        singlesMoves: ['Surf', 'Ice Beam', 'Stealth Rock', 'Yawn'],
+        singlesMoves: ['Surf', 'Ice Beam', 'Flip Turn', 'Yawn'],
         doublesMoves: ['Surf', 'Icy Wind', 'Yawn', 'Protect'],
       }),
       makeStage({
@@ -1002,13 +1378,41 @@ export const ROGUELIKE_EVOLUTION_LINES = [
       makeStage({
         species: 'Porygon2',
         ability: 'Download',
-        teraType: 'Ghost',
         nature: 'Bold',
         evs: '252 HP / 252 Def / 4 SpD',
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
         singlesMoves: ['Ice Beam', 'Discharge', 'Recover', 'Tri Attack'],
-        doublesMoves: ['Tera Blast', 'Ice Beam', 'Trick Room', 'Recover'],
+        doublesMoves: ['Tri Attack', 'Ice Beam', 'Trick Room', 'Recover'],
+      }),
+      makeStage({
+        species: 'Porygon-Z',
+        ability: 'Adaptability',
+        doublesAbility: 'Download',
+        nature: 'Timid',
+        evs: '252 SpA / 4 SpD / 252 Spe',
+        singlesItem: 'Choice Scarf',
+        doublesItem: 'Life Orb',
+        singlesLabel: 'Adaptability Scarf',
+        doublesLabel: 'Download Wallbreaker',
+        singlesMoves: ['Tri Attack', 'Ice Beam', 'Shadow Ball', 'Trick'],
+        doublesMoves: ['Tri Attack', 'Ice Beam', 'Shadow Ball', 'Protect'],
+        altSingles: {
+          label: 'Nasty Plot Sweeper',
+          ability: 'Adaptability',
+          item: 'Life Orb',
+          nature: 'Timid',
+          evs: '252 SpA / 4 SpD / 252 Spe',
+          moves: ['Tri Attack', 'Shadow Ball', 'Thunderbolt', 'Nasty Plot'],
+        },
+        altDoubles: {
+          label: 'Choice Specs Explosivo',
+          ability: 'Adaptability',
+          item: 'Choice Specs',
+          nature: 'Modest',
+          evs: '252 SpA / 4 SpD / 252 Spe',
+          moves: ['Tri Attack', 'Ice Beam', 'Thunderbolt', 'Shadow Ball'],
+        },
       }),
     ],
   },
@@ -1019,7 +1423,6 @@ export const ROGUELIKE_EVOLUTION_LINES = [
       makeStage({
         species: 'Goomy',
         ability: 'Sap Sipper',
-        teraType: 'Water',
         nature: 'Calm',
         evs: '252 HP / 4 Def / 252 SpD',
         singlesItem: 'Eviolite',
@@ -1028,26 +1431,72 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         doublesMoves: ['Dragon Pulse', 'Muddy Water', 'Life Dew', 'Protect'],
       }),
       makeStage({
-        species: 'Sliggoo-Hisui',
-        ability: 'Shell Armor',
-        teraType: 'Flying',
-        nature: 'Bold',
-        evs: '252 HP / 252 Def / 4 SpD',
+        species: 'Sliggoo',
+        ability: 'Sap Sipper',
+        nature: 'Calm',
+        evs: '252 HP / 4 Def / 252 SpD',
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
-        singlesMoves: ['Shelter', 'Body Press', 'Dragon Pulse', 'Ice Beam'],
-        doublesMoves: ['Shelter', 'Body Press', 'Muddy Water', 'Protect'],
+        singlesMoves: ['Dragon Pulse', 'Muddy Water', 'Sludge Bomb', 'Life Dew'],
+        doublesMoves: ['Dragon Pulse', 'Muddy Water', 'Life Dew', 'Protect'],
       }),
-      makeStage({
-        species: 'Goodra-Hisui',
-        ability: 'Shell Armor',
-        teraType: 'Flying',
-        nature: 'Bold',
-        evs: '252 HP / 252 Def / 4 SpD',
-        singlesItem: 'Leftovers',
-        doublesItem: 'Sitrus Berry',
-        singlesMoves: ['Shelter', 'Body Press', 'Heavy Slam', 'Dragon Tail'],
-        doublesMoves: ['Heavy Slam', 'Body Press', 'Shelter', 'Protect'],
+      makeBranchedStage('goodrahisui', {
+        goodrahisui: makeStage({
+          species: 'Goodra-Hisui',
+          ability: 'Shell Armor',
+          nature: 'Bold',
+          evs: '252 HP / 252 Def / 4 SpD',
+          singlesItem: 'Leftovers',
+          doublesItem: 'Sitrus Berry',
+          singlesLabel: 'Shelter Body Press',
+          doublesLabel: 'Shelter Tank',
+          singlesMoves: ['Shelter', 'Body Press', 'Heavy Slam', 'Dragon Tail'],
+          doublesMoves: ['Heavy Slam', 'Body Press', 'Shelter', 'Protect'],
+          altSingles: {
+            label: 'Assault Vest Especial',
+            ability: 'Sap Sipper',
+            item: 'Assault Vest',
+            nature: 'Modest',
+            evs: '252 HP / 252 SpA / 4 SpD',
+            moves: ['Draco Meteor', 'Flash Cannon', 'Flamethrower', 'Ice Beam'],
+          },
+          altDoubles: {
+            label: 'Assault Vest Cobertura',
+            ability: 'Sap Sipper',
+            item: 'Assault Vest',
+            nature: 'Modest',
+            evs: '252 HP / 252 SpA / 4 SpD',
+            moves: ['Dragon Pulse', 'Flash Cannon', 'Muddy Water', 'Ice Beam'],
+          },
+        }),
+        goodra: makeStage({
+          species: 'Goodra',
+          ability: 'Sap Sipper',
+          nature: 'Modest',
+          evs: '252 HP / 252 SpA / 4 SpD',
+          singlesItem: 'Assault Vest',
+          doublesItem: 'Assault Vest',
+          singlesLabel: 'Assault Vest Especial',
+          doublesLabel: 'Assault Vest Doubles',
+          singlesMoves: ['Draco Meteor', 'Flamethrower', 'Ice Beam', 'Sludge Bomb'],
+          doublesMoves: ['Dragon Pulse', 'Muddy Water', 'Ice Beam', 'Flamethrower'],
+          altSingles: {
+            label: 'Leftovers Utilitário',
+            ability: 'Gooey',
+            item: 'Leftovers',
+            nature: 'Calm',
+            evs: '252 HP / 4 Def / 252 SpD',
+            moves: ['Dragon Pulse', 'Flamethrower', 'Knock Off', 'Dragon Tail'],
+          },
+          altDoubles: {
+            label: 'Life Dew Suporte',
+            ability: 'Sap Sipper',
+            item: 'Sitrus Berry',
+            nature: 'Calm',
+            evs: '252 HP / 128 Def / 128 SpD',
+            moves: ['Dragon Pulse', 'Flamethrower', 'Life Dew', 'Protect'],
+          },
+        }),
       }),
     ],
   },
@@ -1058,7 +1507,6 @@ export const ROGUELIKE_EVOLUTION_LINES = [
       makeStage({
         species: 'Wooper-Paldea',
         ability: 'Water Absorb',
-        teraType: 'Dark',
         nature: 'Careful',
         evs: '252 HP / 4 Def / 252 SpD',
         singlesItem: 'Eviolite',
@@ -1069,13 +1517,28 @@ export const ROGUELIKE_EVOLUTION_LINES = [
       makeStage({
         species: 'Clodsire',
         ability: 'Water Absorb',
-        teraType: 'Dark',
         nature: 'Careful',
         evs: '252 HP / 4 Def / 252 SpD',
         singlesItem: 'Heavy-Duty Boots',
         doublesItem: 'Black Sludge',
         singlesMoves: ['Earthquake', 'Poison Jab', 'Recover', 'Spikes'],
         doublesMoves: ['High Horsepower', 'Gunk Shot', 'Recover', 'Protect'],
+        altSingles: {
+          label: 'Unaware Muralha',
+          ability: 'Unaware',
+          item: 'Leftovers',
+          nature: 'Impish',
+          evs: '252 HP / 252 Def / 4 SpD',
+          moves: ['Earthquake', 'Toxic', 'Recover', 'Stealth Rock'],
+        },
+        altDoubles: {
+          label: 'Yawn Controle',
+          ability: 'Water Absorb',
+          item: 'Sitrus Berry',
+          nature: 'Careful',
+          evs: '252 HP / 4 Def / 252 SpD',
+          moves: ['High Horsepower', 'Poison Jab', 'Yawn', 'Protect'],
+        },
       }),
     ],
   },
@@ -1087,7 +1550,6 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         species: 'Slowpoke',
         ability: 'Regenerator',
         doublesAbility: 'Oblivious',
-        teraType: 'Fairy',
         nature: 'Bold',
         evs: '252 HP / 252 Def / 4 SpD',
         singlesItem: 'Eviolite',
@@ -1095,17 +1557,65 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesMoves: ['Surf', 'Psychic', 'Slack Off', 'Thunder Wave'],
         doublesMoves: ['Surf', 'Yawn', 'Trick Room', 'Protect'],
       }),
-      makeStage({
-        species: 'Slowbro',
-        ability: 'Regenerator',
-        doublesAbility: 'Oblivious',
-        teraType: 'Fairy',
-        nature: 'Bold',
-        evs: '252 HP / 252 Def / 4 SpD',
-        singlesItem: 'Rocky Helmet',
-        doublesItem: 'Sitrus Berry',
-        singlesMoves: ['Scald', 'Psychic Noise', 'Slack Off', 'Thunder Wave'],
-        doublesMoves: ['Scald', 'Psychic', 'Trick Room', 'Protect'],
+      makeBranchedStage('slowbro', {
+        slowbro: makeStage({
+          species: 'Slowbro',
+          ability: 'Regenerator',
+          doublesAbility: 'Oblivious',
+          nature: 'Bold',
+          evs: '252 HP / 252 Def / 4 SpD',
+          singlesItem: 'Rocky Helmet',
+          doublesItem: 'Sitrus Berry',
+          singlesLabel: 'Muralha Física',
+          doublesLabel: 'Trick Room Defensivo',
+          singlesMoves: ['Scald', 'Psychic Noise', 'Slack Off', 'Thunder Wave'],
+          doublesMoves: ['Scald', 'Psychic', 'Trick Room', 'Protect'],
+          altSingles: {
+            label: 'Calm Mind Sweeper',
+            ability: 'Regenerator',
+            item: 'Heavy-Duty Boots',
+            nature: 'Bold',
+            evs: '252 HP / 252 Def / 4 SpD',
+            moves: ['Scald', 'Psyshock', 'Calm Mind', 'Slack Off'],
+          },
+          altDoubles: {
+            label: 'Yawn Controle',
+            ability: 'Oblivious',
+            item: 'Safety Goggles',
+            nature: 'Relaxed',
+            evs: '252 HP / 252 Def / 4 SpD',
+            moves: ['Scald', 'Yawn', 'Trick Room', 'Slack Off'],
+          },
+        }),
+        slowking: makeStage({
+          species: 'Slowking',
+          ability: 'Regenerator',
+          doublesAbility: 'Oblivious',
+          nature: 'Calm',
+          evs: '252 HP / 4 Def / 252 SpD',
+          singlesItem: 'Heavy-Duty Boots',
+          doublesItem: 'Sitrus Berry',
+          singlesLabel: 'Chilly Reception Pivô',
+          doublesLabel: 'Trick Room Especial',
+          singlesMoves: ['Scald', 'Future Sight', 'Chilly Reception', 'Slack Off'],
+          doublesMoves: ['Scald', 'Psychic', 'Trick Room', 'Protect'],
+          altSingles: {
+            label: 'Calm Mind Especial',
+            ability: 'Regenerator',
+            item: 'Leftovers',
+            nature: 'Calm',
+            evs: '252 HP / 4 Def / 252 SpD',
+            moves: ['Scald', 'Psychic Noise', 'Calm Mind', 'Slack Off'],
+          },
+          altDoubles: {
+            label: 'Yawn Suporte',
+            ability: 'Oblivious',
+            item: 'Covert Cloak',
+            nature: 'Sassy',
+            evs: '252 HP / 4 Def / 252 SpD',
+            moves: ['Scald', 'Yawn', 'Trick Room', 'Helping Hand'],
+          },
+        }),
       }),
     ],
   },
@@ -1122,7 +1632,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
         singlesMoves: ['Body Slam', 'Earthquake', 'Curse', 'Rest'],
-        doublesMoves: ['Body Slam', 'High Horsepower', 'Curse', 'Protect'],
+        doublesMoves: ['Body Slam', 'Stomping Tantrum', 'Curse', 'Protect'],
       }),
       makeStage({
         species: 'Snorlax',
@@ -1272,7 +1782,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
         singlesMoves: ['Disarming Voice', 'Thunder Wave', 'Encore', 'Wish'],
-        doublesMoves: ['Follow Me', 'Helping Hand', 'Icy Wind', 'Protect'],
+        doublesMoves: ['Encore', 'Helping Hand', 'Icy Wind', 'Protect'],
       }),
       makeStage({
         species: 'Clefairy',
@@ -1313,7 +1823,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         singlesItem: 'Focus Sash',
         doublesItem: 'Focus Sash',
         singlesMoves: ['Super Fang', 'Encore', 'U-turn', 'Crunch'],
-        doublesMoves: ['Follow Me', 'Super Fang', 'Helping Hand', 'Protect'],
+        doublesMoves: ['Encore', 'Super Fang', 'Helping Hand', 'Protect'],
       }),
       makeStage({
         species: 'Maushold',
@@ -1352,8 +1862,8 @@ export const ROGUELIKE_EVOLUTION_LINES = [
         evs: '252 Atk / 4 SpD / 252 Spe',
         singlesItem: 'Eviolite',
         doublesItem: 'Eviolite',
-        singlesMoves: ['Leaf Blade', 'Play Rough', 'Rapid Spin', 'Synthesis'],
-        doublesMoves: ['Leaf Blade', 'Helping Hand', 'Play Rough', 'Protect'],
+        singlesMoves: ['Magical Leaf', 'Play Rough', 'Rapid Spin', 'Synthesis'],
+        doublesMoves: ['Magical Leaf', 'Helping Hand', 'Play Rough', 'Protect'],
       }),
       makeStage({
         species: 'Tsareena',
@@ -1410,6 +1920,10 @@ export const ROGUELIKE_EVOLUTION_LINES = [
 ];
 
 const LINE_BY_ID = new Map(ROGUELIKE_EVOLUTION_LINES.map((l) => [l.lineId, l]));
+// Alias para compatibilidade com IDs curtos de linhas ramificadas
+if (LINE_BY_ID.has('charcadet-ceruledge')) {
+  LINE_BY_ID.set('charcadet', LINE_BY_ID.get('charcadet-ceruledge'));
+}
 
 const SAFE_UNIQUE_ITEMS = [
   'Sitrus Berry',
@@ -1426,23 +1940,438 @@ const SAFE_UNIQUE_ITEMS = [
   'Wide Lens',
 ];
 
+export const TOWER_SHOP_COSTS = {
+  itemSwap: 70,
+  moveSwap: 90,
+  abilitySwap: 80,
+};
+
+export const TOWER_SHOP_ITEMS = [
+  { name: 'Life Orb', category: 'Ofensivo', description: '+30% de dano em golpes ofensivos (perde 10% HP por ataque).' },
+  { name: 'Focus Sash', category: 'Defensivo', description: 'Sobrevive com 1 HP a um golpe que daria nocaute em vida cheia.' },
+  { name: 'Leftovers', category: 'Sustentação', description: 'Recupera 1/16 do HP máximo ao final de cada turno.' },
+  { name: 'Sitrus Berry', category: 'Sustentação', description: 'Recupera 25% do HP ao ficar com 50% ou menos de vida.' },
+  { name: 'Choice Band', category: 'Ofensivo', description: '+50% Ataque físico, trava no primeiro golpe escolhido.' },
+  { name: 'Choice Specs', category: 'Ofensivo', description: '+50% Ataque Especial, trava no primeiro golpe escolhido.' },
+  { name: 'Choice Scarf', category: 'Velocidade', description: '+50% Velocidade, trava no primeiro golpe escolhido.' },
+  { name: 'Assault Vest', category: 'Defensivo', description: '+50% Defesa Especial, impede o uso de golpes de Status.' },
+  { name: 'Heavy-Duty Boots', category: 'Utilitário', description: 'Ignora dano e efeitos de hazards ao entrar em campo.' },
+  { name: 'Rocky Helmet', category: 'Defensivo', description: 'Causa 1/6 de dano a atacantes que fizerem contato físico.' },
+  { name: 'Clear Amulet', category: 'Doubles', description: 'Impede reduções de atributos causadas por oponentes (Intimidate, Icy Wind).' },
+  { name: 'Covert Cloak', category: 'Doubles', description: 'Bloqueia efeitos secundários de ataques inimigos (Fake Out flinch, Icy Wind).' },
+  { name: 'Safety Goggles', category: 'Doubles', description: 'Imune a golpes de pó/esporos (Spore, Rage Powder) e dano climático.' },
+  { name: 'Expert Belt', category: 'Ofensivo', description: '+20% de dano em golpes super eficazes.' },
+  { name: 'Lum Berry', category: 'Utilitário', description: 'Cura qualquer condição de status ou confusão uma vez.' },
+  { name: 'Mental Herb', category: 'Utilitário', description: 'Remove Taunt, Encore, Torment ou Disable uma vez.' },
+  { name: 'Wide Lens', category: 'Precisão', description: '+10% de precisão em todos os golpes.' },
+  { name: 'Loaded Dice', category: 'Ofensivo', description: 'Golpes multi-hit (2-5x) acertam sempre 4 ou 5 vezes.' },
+  { name: 'Light Clay', category: 'Suporte', description: 'Estende a duração de Reflect e Light Screen de 5 para 8 turnos.' },
+  { name: 'Throat Spray', category: 'Ofensivo', description: '+1 Ataque Especial ao usar um golpe sonoro (Hyper Voice, Snarl).' },
+  { name: 'Scope Lens', category: 'Ofensivo', description: 'Aumenta o estágio de acerto crítico.' },
+  { name: 'Air Balloon', category: 'Defensivo', description: 'Garante imunidade a golpes Ground até sofrer um ataque.' },
+  { name: 'Weakness Policy', category: 'Ofensivo', description: '+2 Atk e +2 SpA ao receber um ataque super eficaz (uso único).' },
+  { name: 'White Herb', category: 'Utilitário', description: 'Restaura reduções de atributos imediatamente (uso único).' },
+  { name: 'Mirror Herb', category: 'Ofensivo', description: 'Copia os aumentos de atributos do adversário uma vez.' },
+  { name: 'Punching Glove', category: 'Ofensivo', description: '+10% de dano em golpes de soco e evita efeitos de contato.' },
+  { name: 'Ability Shield', category: 'Utilitário', description: 'Protege a habilidade do usuário contra supressão ou troca.' },
+  { name: 'Protective Pads', category: 'Ofensivo', description: 'Evita efeitos de contato (Rocky Helmet, Rough Skin, Flame Body).' },
+  { name: 'Muscle Band', category: 'Ofensivo', description: '+10% de dano em todos os golpes físicos sem travar golpes.' },
+  { name: 'Wise Glasses', category: 'Ofensivo', description: '+10% de dano em todos os golpes especiais sem travar golpes.' },
+  { name: 'Eject Button', category: 'Suporte', description: 'Troca imediatamente de campo após sofrer um ataque.' },
+  { name: 'Eject Pack', category: 'Suporte', description: 'Troca imediatamente de campo ao ter qualquer atributo reduzido.' },
+  { name: 'Red Card', category: 'Defensivo', description: 'Força o atacante inimigo a sair de campo após causar dano.' },
+  { name: 'Black Sludge', category: 'Sustentação', description: 'Recupera 1/16 do HP por turno em Pokémon do tipo Poison.' },
+  { name: 'Yache Berry', category: 'Resistência', description: 'Reduz pela metade o dano de um golpe Ice super eficaz.' },
+  { name: 'Shuca Berry', category: 'Resistência', description: 'Reduz pela metade o dano de um golpe Ground super eficaz.' },
+  { name: 'Occa Berry', category: 'Resistência', description: 'Reduz pela metade o dano de um golpe Fire super eficaz.' },
+  { name: 'Chople Berry', category: 'Resistência', description: 'Reduz pela metade o dano de um golpe Fighting super eficaz.' },
+  { name: 'Colbur Berry', category: 'Resistência', description: 'Reduz pela metade o dano de um golpe Dark super eficaz.' },
+  { name: 'Roseli Berry', category: 'Resistência', description: 'Reduz pela metade o dano de um golpe Fairy super eficaz.' },
+  { name: 'Eviolite', category: 'Evolução', description: '+50% Def e SpD para Pokémon que ainda podem evoluir.', requiresNotFullyEvolved: true },
+];
+
+export const TOWER_SHOP_STOCK_SIZE = 9;
+
+export function rollTowerShopItems({
+  seedKey = '',
+  format = 'singles',
+  party = [],
+  count = TOWER_SHOP_STOCK_SIZE,
+} = {}) {
+  const rng = createSeededRng(hashSeed(`shop-items:${seedKey}:${format}`));
+  const hasPreEvo = (party || []).some((m) => {
+    const line = getEvolutionLine(m.lineId);
+    if (!line) return false;
+    return (Number(m.stageIndex) || 0) < line.stages.length - 1;
+  });
+
+  const heldItems = new Set();
+  for (const m of party || []) {
+    const built = getBuildForMember(m, format);
+    if (built?.item) heldItems.add(built.item);
+  }
+
+  let pool = TOWER_SHOP_ITEMS.filter((it) => !it.requiresNotFullyEvolved || hasPreEvo);
+  if (format === 'doubles') {
+    const nonDuplicate = pool.filter((it) => !heldItems.has(it.name));
+    if (nonDuplicate.length >= count) {
+      pool = nonDuplicate;
+    }
+  }
+
+  // Embaralha com Fisher-Yates determinístico e prioriza diversidade de categorias competitivas
+  const shuffled = pool.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  const picked = [];
+  const usedNames = new Set();
+  const desiredCategories =
+    format === 'doubles'
+      ? ['Ofensivo', 'Doubles', 'Defensivo', 'Sustentação', 'Velocidade', 'Utilitário', 'Resistência']
+      : ['Ofensivo', 'Defensivo', 'Sustentação', 'Velocidade', 'Utilitário', 'Suporte', 'Resistência'];
+
+  for (const cat of desiredCategories) {
+    if (picked.length >= count) break;
+    const match = shuffled.find((it) => it.category === cat && !usedNames.has(it.name));
+    if (match) {
+      picked.push(match);
+      usedNames.add(match.name);
+    }
+  }
+
+  for (const it of shuffled) {
+    if (picked.length >= count) break;
+    if (!usedNames.has(it.name)) {
+      picked.push(it);
+      usedNames.add(it.name);
+    }
+  }
+
+  return picked;
+}
+
+export function getTowerCoinsRewardForFloor(floorNumber, isMilestone = false) {
+  const floor = Math.max(1, Number(floorNumber) || 1);
+  return 75 + floor * 15 + (isMilestone ? 60 : 0);
+}
+
 export function getEvolutionLine(lineId) {
   return LINE_BY_ID.get(lineId) || null;
 }
 
-export function getStageForMember(lineId, stageIndex) {
-  const line = getEvolutionLine(lineId);
-  if (!line) return null;
+export function getStageBranches(line, stageIndex) {
+  if (!line) return [];
   const clamped = Math.max(0, Math.min(line.stages.length - 1, Number(stageIndex) || 0));
-  return line.stages[clamped];
+  const entry = line.stages[clamped];
+  if (!entry || !entry.isBranched || !entry.branches) return [];
+  return Object.entries(entry.branches).map(([branchId, stage]) => ({ branchId, stage }));
 }
 
+export function resolveStageFromLine(line, stageIndex, branchId = null) {
+  if (!line) return null;
+  const clamped = Math.max(0, Math.min(line.stages.length - 1, Number(stageIndex) || 0));
+  const entry = line.stages[clamped];
+  if (!entry) return null;
+  if (entry.isBranched && entry.branches) {
+    if (branchId && entry.branches[branchId]) {
+      return entry.branches[branchId];
+    }
+    return entry.branches[entry.defaultBranchId] || Object.values(entry.branches)[0] || null;
+  }
+  return entry;
+}
+
+export function getStageForMember(lineId, stageIndex, branchId = null) {
+  const line = getEvolutionLine(lineId);
+  if (!line) return null;
+  return resolveStageFromLine(line, stageIndex, branchId);
+}
+
+const AI_FORBIDDEN_PROTECT_IDS = new Set([
+  'protect',
+  'detect',
+  'spikyshield',
+  'kingsshield',
+  'banefulbunker',
+  'obstruct',
+  'silktrap',
+  'burningbulwark',
+  'maxguard',
+  'endure',
+]);
+
+const CHOICE_OR_VEST_ITEMS = new Set([
+  'Assault Vest',
+  'Choice Band',
+  'Choice Specs',
+  'Choice Scarf',
+]);
+
+export function replaceProtectMovesForSpecies(speciesName, moves = [], format = 'singles', item = '') {
+  const safeMoves = Array.isArray(moves) ? moves.slice(0, 4) : [];
+  const hasProtect = safeMoves.some((mv) => AI_FORBIDDEN_PROTECT_IDS.has(Dex.toID(mv)));
+  if (!hasProtect) return safeMoves;
+
+  const sp = Dex.species.get(speciesName);
+  const legalIds = getLearnsetMoveIdsForSpecies(speciesName);
+  const usedIds = new Set(
+    safeMoves
+      .filter((mv) => !AI_FORBIDDEN_PROTECT_IDS.has(Dex.toID(mv)))
+      .map((mv) => Dex.toID(mv))
+  );
+  const blockStatus = CHOICE_OR_VEST_ITEMS.has(item);
+  const stats = sp?.baseStats || { atk: 80, spa: 80 };
+  const preferPhysical = stats.atk >= stats.spa + 15;
+  const preferSpecial = stats.spa >= stats.atk + 15;
+
+  const scoredCandidates = [];
+  for (const moveId of legalIds) {
+    if (usedIds.has(moveId) || AI_FORBIDDEN_PROTECT_IDS.has(moveId)) continue;
+    const mv = Dex.moves.get(moveId);
+    if (!mv || !mv.exists || mv.isNonstandard || mv.isZ || mv.isMax || mv.id === 'terablast') continue;
+    if (mv.flags?.charge || mv.flags?.recharge || mv.ohko || mv.selfdestruct) continue;
+    if (blockStatus && mv.category === 'Status') continue;
+
+    let score = 0;
+    const isStab = sp?.types?.includes(mv.type);
+
+    if (mv.category === 'Status') {
+      if (!HIGH_VALUE_UTILITY_MOVES.has(mv.id)) continue;
+      score = 72;
+      if (
+        format === 'doubles' &&
+        ['tailwind', 'trickroom', 'helpinghand', 'followme', 'taunt', 'encore', 'willowisp', 'thunderwave', 'yawn', 'haze'].includes(mv.id)
+      ) {
+        score += 24;
+      } else if (
+        format !== 'doubles' &&
+        ['swordsdance', 'nastyplot', 'dragondance', 'calmmind', 'bulkup', 'roost', 'recover', 'slackoff', 'stealthrock', 'willowisp', 'thunderwave', 'encore', 'taunt', 'substitute'].includes(mv.id)
+      ) {
+        score += 22;
+      }
+    } else {
+      if (mv.basePower < 40 && !HIGH_VALUE_PRIORITY_OR_MULTI_MOVES.has(mv.id)) continue;
+      if (typeof mv.accuracy === 'number' && mv.accuracy < 75 && !['focusblast', 'hurricane', 'blizzard', 'hydropump', 'stoneedge'].includes(mv.id)) continue;
+      score = (mv.basePower || 55) + (isStab ? 26 : 0) + (mv.priority > 0 ? 22 : 0);
+      if (preferPhysical && mv.category === 'Special' && !['icywind', 'snarl', 'electroweb'].includes(mv.id)) score -= 35;
+      if (preferSpecial && mv.category === 'Physical' && !['fakeout', 'uturn', 'knockoff', 'rapidspin', 'bodypress'].includes(mv.id)) score -= 35;
+      if (['uturn', 'voltswitch', 'flipturn', 'knockoff', 'fakeout', 'icywind', 'snarl', 'electroweb'].includes(mv.id)) score += 24;
+      if (format === 'doubles' && mv.target === 'allAdjacentFoes') score += 16;
+    }
+
+    scoredCandidates.push({ name: mv.name, id: mv.id, score });
+  }
+
+  scoredCandidates.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+
+  // Fallback seguro caso a espécie (estágio base) tenha learnset muito curto
+  if (scoredCandidates.length === 0) {
+    for (const moveId of legalIds) {
+      if (usedIds.has(moveId) || AI_FORBIDDEN_PROTECT_IDS.has(moveId)) continue;
+      const mv = Dex.moves.get(moveId);
+      if (!mv || !mv.exists || mv.isNonstandard || mv.id === 'terablast') continue;
+      if (blockStatus && mv.category === 'Status') continue;
+      scoredCandidates.push({ name: mv.name, id: mv.id, score: mv.basePower || 20 });
+    }
+    scoredCandidates.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  }
+
+  const nextMoves = safeMoves.map((mv) => {
+    if (!AI_FORBIDDEN_PROTECT_IDS.has(Dex.toID(mv))) return mv;
+    const replacement = scoredCandidates.find((c) => !usedIds.has(c.id));
+    if (replacement) {
+      usedIds.add(replacement.id);
+      return replacement.name;
+    }
+    return mv;
+  });
+
+  return nextMoves;
+}
+
+export function getBuildForMember(member, format = 'singles', options = {}) {
+  const line = getEvolutionLine(member.lineId);
+  if (!line) return null;
+  const stageIdx = Math.max(0, Math.min(line.stages.length - 1, Number(member.stageIndex) || 0));
+  const stage = resolveStageFromLine(line, stageIdx, member.branchId);
+  if (!stage) return null;
+
+  const normalizedFormat = format === 'doubles' ? 'doubles' : 'singles';
+  const sets = normalizedFormat === 'doubles'
+    ? (Array.isArray(stage.doublesSets) && stage.doublesSets.length > 0 ? stage.doublesSets : [stage.doubles])
+    : (Array.isArray(stage.singlesSets) && stage.singlesSets.length > 0 ? stage.singlesSets : [stage.singles]);
+
+  const setIdx = Math.abs(Number(member.setIndex) || 0) % sets.length;
+  const baseBuild = sets[setIdx] || sets[0];
+  const isFinal = stageIdx >= line.stages.length - 1;
+
+  let item = member.customItem || baseBuild.item;
+  if (item === 'Eviolite' && isFinal) {
+    item = baseBuild.item === 'Eviolite' ? 'Sitrus Berry' : baseBuild.item;
+  }
+
+  let moves = baseBuild.moves.slice(0, 4);
+  if (Array.isArray(member.customMoves) && member.customMoves.length === 4) {
+    moves = sanitizeCustomMovesForStage(stage.species, member.customMoves, baseBuild.moves);
+  }
+
+  if (options.forbidProtect || member.forbidProtect) {
+    moves = replaceProtectMovesForSpecies(stage.species, moves, normalizedFormat, item);
+  }
+
+  // Assault Vest não permite golpes de Status — troca automaticamente para item seguro se houver conflito
+  if (item === 'Assault Vest' && moves.some((mv) => Dex.moves.get(mv)?.category === 'Status')) {
+    item = baseBuild.item !== 'Assault Vest' ? baseBuild.item : 'Sitrus Berry';
+  }
+
+  let ability = baseBuild.ability;
+  if (member.customAbility && isAbilityLegalForSpecies(stage.species, member.customAbility)) {
+    const canonicalAbility = Dex.abilities.get(member.customAbility);
+    if (canonicalAbility?.exists) {
+      ability = canonicalAbility.name;
+    }
+  }
+
+  return {
+    stage,
+    stageIdx,
+    setIndex: setIdx,
+    setLabel: baseBuild.label || (setIdx === 0 ? 'Padrão' : 'Variante'),
+    ability,
+    item,
+    teraType: null,
+    nature: baseBuild.nature,
+    evs: baseBuild.evs,
+    moves,
+  };
+}
+
+export function getLegalAbilitiesForSpecies(speciesName) {
+  const sp = Dex.species.get(speciesName);
+  if (!sp || !sp.exists || !sp.abilities) return [];
+  const entries = [];
+  const seen = new Set();
+  for (const [slot, abName] of Object.entries(sp.abilities)) {
+    if (!abName) continue;
+    const ab = Dex.abilities.get(abName);
+    if (!ab || !ab.exists || ab.isNonstandard) continue;
+    if (seen.has(ab.id)) continue;
+    seen.add(ab.id);
+    entries.push({
+      name: ab.name,
+      slot,
+      isHidden: slot === 'H',
+      shortDesc: ab.shortDesc || ab.desc || '',
+    });
+  }
+  return entries;
+}
+
+export function isAbilityLegalForSpecies(speciesName, abilityName) {
+  const ab = Dex.abilities.get(abilityName);
+  if (!ab || !ab.exists) return false;
+  return getLegalAbilitiesForSpecies(speciesName).some((entry) => Dex.toID(entry.name) === ab.id);
+}
+
+export function getLegalAbilitiesForMember(member, format = 'singles') {
+  const resolved = getBuildForMember(member, format);
+  if (!resolved) return [];
+  return getLegalAbilitiesForSpecies(resolved.stage.species);
+}
+
+export function sanitizeCustomMovesForStage(speciesName, customMoves, fallbackMoves) {
+  const result = [];
+  const used = new Set();
+  for (const mv of customMoves || []) {
+    if (isMoveLegalForSpecies(speciesName, mv)) {
+      const id = Dex.toID(mv);
+      if (!used.has(id)) {
+        result.push(Dex.moves.get(mv).name);
+        used.add(id);
+      }
+    }
+  }
+  for (const fb of fallbackMoves || []) {
+    if (result.length >= 4) break;
+    const id = Dex.toID(fb);
+    if (!used.has(id)) {
+      result.push(fb);
+      used.add(id);
+    }
+  }
+  return result.slice(0, 4);
+}
+
+export function getCuratedShopMovesForMember(member, format = 'singles', limit = 18) {
+  const resolved = getBuildForMember(member, format);
+  if (!resolved) return [];
+  const sp = Dex.species.get(resolved.stage.species);
+  if (!sp || !sp.exists) return [];
+
+  const legalIds = getLearnsetMoveIdsForSpecies(sp.name);
+  const currentMoveIds = new Set(resolved.moves.map((m) => Dex.toID(m)));
+  const stats = sp.baseStats || { atk: 80, spa: 80 };
+  const preferPhysical = stats.atk >= stats.spa + 15;
+  const preferSpecial = stats.spa >= stats.atk + 15;
+
+  const list = [];
+  for (const moveId of legalIds) {
+    if (currentMoveIds.has(moveId)) continue;
+    const mv = Dex.moves.get(moveId);
+    if (!mv || !mv.exists || mv.isNonstandard || mv.isZ || mv.isMax || mv.id === 'terablast') continue;
+    if (mv.flags?.charge || mv.flags?.recharge || mv.ohko || mv.selfdestruct) continue;
+
+    let score = 0;
+    const isStab = sp.types?.includes(mv.type);
+
+    if (mv.category === 'Status') {
+      if (!HIGH_VALUE_UTILITY_MOVES.has(mv.id)) continue;
+      score = 82;
+      if (format === 'doubles' && ['protect', 'tailwind', 'trickroom', 'helpinghand', 'followme', 'wideguard', 'taunt', 'encore', 'willowisp', 'thunderwave', 'yawn'].includes(mv.id)) {
+        score += 24;
+      } else if (format !== 'doubles' && ['swordsdance', 'nastyplot', 'dragondance', 'calmmind', 'bulkup', 'roost', 'recover', 'slackoff', 'stealthrock', 'spikes', 'willowisp', 'thunderwave', 'encore', 'taunt', 'substitute', 'trick'].includes(mv.id)) {
+        score += 22;
+      }
+    } else {
+      if (mv.basePower < 45 && !HIGH_VALUE_PRIORITY_OR_MULTI_MOVES.has(mv.id)) continue;
+      if (typeof mv.accuracy === 'number' && mv.accuracy < 75 && !['focusblast', 'hurricane', 'blizzard', 'hydropump', 'stoneedge'].includes(mv.id)) continue;
+      score = (mv.basePower || 55) + (isStab ? 26 : 0) + (mv.priority > 0 ? 22 : 0);
+      if (preferPhysical && mv.category === 'Special' && !['icywind', 'snarl', 'electroweb'].includes(mv.id)) score -= 35;
+      if (preferSpecial && mv.category === 'Physical' && !['fakeout', 'uturn', 'knockoff', 'rapidspin', 'bodypress'].includes(mv.id)) score -= 35;
+      if (['uturn', 'voltswitch', 'flipturn', 'knockoff', 'fakeout', 'icywind', 'snarl', 'electroweb'].includes(mv.id)) score += 26;
+      if (format === 'doubles' && mv.target === 'allAdjacentFoes') score += 16;
+    }
+
+    if (score < 58) continue;
+
+    list.push({
+      name: mv.name,
+      type: mv.type,
+      category: mv.category,
+      basePower: mv.basePower || 0,
+      accuracy: mv.accuracy === true ? 100 : (mv.accuracy || 100),
+      priority: mv.priority || 0,
+      shortDesc: mv.shortDesc || '',
+      score,
+    });
+  }
+
+  list.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return list.slice(0, limit).map(({ score: _score, ...rest }) => rest);
+}
+
+/**
+ * A partir do Andar 7, todas as ofertas de recrutamento são 100% estágio final evoluído.
+ */
 export function getRecruitStageForFloor(line, floorNumber) {
   if (!line) return 0;
   const maxIdx = line.stages.length - 1;
-  if (floorNumber <= 4) return 0;
-  if (floorNumber <= 9) return Math.min(maxIdx, maxIdx === 2 ? 1 : 0);
-  return maxIdx;
+  if (floorNumber >= 7) return maxIdx;
+  if (floorNumber <= 3) return 0;
+  return Math.min(maxIdx, maxIdx === 2 ? 1 : 0);
 }
 
 export function getNextEvolutionInfo(lineId, stageIndex, battlesWon) {
@@ -1452,11 +2381,16 @@ export function getNextEvolutionInfo(lineId, stageIndex, battlesWon) {
   if (stageIndex >= maxIdx) return null;
 
   const targetStage = stageIndex + 1;
-  const nextSpecies = line.stages[targetStage].species;
-  // 3 estágios: 0->1 após 2 vitórias; 1->2 após 4 vitórias. 2 estágios: 0->1 após 3 vitórias.
+  const branches = getStageBranches(line, targetStage);
+  const nextSpecies =
+    branches.length > 0
+      ? branches.map((b) => b.stage.species).join(' / ')
+      : line.stages[targetStage].species;
   const requiredBattles = maxIdx === 2 ? (stageIndex === 0 ? 2 : 4) : 3;
   return {
     nextSpecies,
+    branchSpecies: branches.map((b) => b.stage.species),
+    isBranched: branches.length > 0,
     battlesRemaining: Math.max(0, requiredBattles - (Number(battlesWon) || 0)),
     requiredBattles,
   };
@@ -1465,9 +2399,9 @@ export function getNextEvolutionInfo(lineId, stageIndex, battlesWon) {
 export function buildMemberPreview(member, format = 'singles') {
   const line = getEvolutionLine(member.lineId);
   if (!line) return null;
-  const stageIdx = Math.max(0, Math.min(line.stages.length - 1, Number(member.stageIndex) || 0));
-  const stage = line.stages[stageIdx];
-  const build = format === 'doubles' ? stage.doubles : stage.singles;
+  const resolved = getBuildForMember(member, format);
+  if (!resolved) return null;
+  const { stage, stageIdx } = resolved;
   const sp = Dex.species.get(stage.species);
   const nextEvo = getNextEvolutionInfo(member.lineId, stageIdx, member.battlesWon || 0);
 
@@ -1477,23 +2411,28 @@ export function buildMemberPreview(member, format = 'singles') {
     stageIndex: stageIdx,
     maxStageIndex: line.stages.length - 1,
     isFinalStage: stageIdx >= line.stages.length - 1,
+    branchId: member.branchId || null,
+    setIndex: resolved.setIndex,
+    setLabel: resolved.setLabel,
     battlesWon: member.battlesWon || 0,
     nextEvolutionSpecies: nextEvo?.nextSpecies || null,
+    nextEvolutionIsBranched: Boolean(nextEvo?.isBranched),
     battlesUntilEvolution: nextEvo?.battlesRemaining ?? null,
     species: sp && sp.exists ? sp.name : stage.species,
     speciesId: sp && sp.exists ? sp.id : stage.species.toLowerCase().replace(/[^a-z0-9]/g, ''),
+    spriteId: sp && sp.exists && sp.spriteid ? sp.spriteid : stage.species.toLowerCase().replace(/[^a-z0-9-]/g, ''),
     dexNum: sp && sp.exists ? sp.num : 0,
     types: sp && sp.exists && sp.types ? sp.types : ['Normal'],
-    item: build.item,
-    ability: build.ability,
-    teraType: build.teraType,
-    moves: build.moves,
+    item: resolved.item,
+    ability: resolved.ability,
+    teraType: null,
+    moves: resolved.moves,
   };
 }
 
 /**
  * Converte a equipe atual da run roguelike em PokéPaste válido para Showdown,
- * garantindo Item Clause (itens únicos) em Doubles.
+ * garantindo Item Clause (itens únicos) em Doubles e 0 Terastallization.
  */
 export function buildRoguelikePartyPokePaste(party, format = 'singles') {
   const normalizedFormat = format === 'doubles' ? 'doubles' : 'singles';
@@ -1501,15 +2440,14 @@ export function buildRoguelikePartyPokePaste(party, format = 'singles') {
 
   const blocks = party
     .map((member) => {
-      const stage = getStageForMember(member.lineId, member.stageIndex);
-      if (!stage) return null;
-      const build = normalizedFormat === 'doubles' ? stage.doubles : stage.singles;
+      const resolved = getBuildForMember(member, normalizedFormat);
+      if (!resolved) return null;
+      const { stage } = resolved;
 
-      let chosenItem = build.item;
+      let chosenItem = resolved.item;
       if (usedItems.has(chosenItem)) {
-        // Eviolite só faz sentido se não estiver no estágio final
         const line = getEvolutionLine(member.lineId);
-        const isFinal = line ? member.stageIndex >= line.stages.length - 1 : true;
+        const isFinal = line ? resolved.stageIdx >= line.stages.length - 1 : true;
         const fallback = SAFE_UNIQUE_ITEMS.find(
           (item) => !usedItems.has(item) && (item !== 'Eviolite' || !isFinal)
         );
@@ -1519,14 +2457,14 @@ export function buildRoguelikePartyPokePaste(party, format = 'singles') {
 
       const lines = [
         `${stage.species} @ ${chosenItem}`,
-        `Ability: ${build.ability}`,
+        `Ability: ${resolved.ability}`,
       ];
       if (normalizedFormat === 'doubles') {
         lines.push('Level: 50');
       }
-      lines.push(`EVs: ${build.evs}`);
-      lines.push(`${build.nature} Nature`);
-      for (const mv of build.moves) {
+      lines.push(`EVs: ${resolved.evs}`);
+      lines.push(`${resolved.nature} Nature`);
+      for (const mv of resolved.moves) {
         lines.push(`- ${mv}`);
       }
       return lines.join('\n');
@@ -1541,6 +2479,8 @@ export function buildRoguelikePartyPokePaste(party, format = 'singles') {
  * - Nenhuma linha evolutiva repetida com a equipe atual
  * - Papéis variados (prioriza papéis que faltam na equipe)
  * - Tipos primários distintos entre as 3 escolhas
+ * - A partir do Andar 7, apenas Pokémon totalmente evoluídos (estágio final)
+ * - Sorteia também variante de moveset (setIndex) e ramo evolutivo quando já no estágio final
  */
 export function rollSelectiveRandomChoices({
   party = [],
@@ -1553,7 +2493,6 @@ export function rollSelectiveRandomChoices({
   const ownedLines = new Set(party.map((m) => m.lineId));
   const available = ROGUELIKE_EVOLUTION_LINES.filter((line) => !ownedLines.has(line.lineId));
 
-  // Conta papéis já presentes na equipe para oferecer opções complementares
   const roleCount = { physical: 0, special: 0, bulky: 0, support: 0 };
   for (const m of party) {
     const line = getEvolutionLine(m.lineId);
@@ -1579,7 +2518,8 @@ export function rollSelectiveRandomChoices({
     let bestScore = -Infinity;
     for (const line of remaining) {
       const stageIdx = getRecruitStageForFloor(line, floorNumber);
-      const sp = Dex.species.get(line.stages[stageIdx].species);
+      const stage = resolveStageFromLine(line, stageIdx);
+      const sp = Dex.species.get(stage.species);
       const primaryType = sp?.types?.[0] || 'Normal';
       let score = rng() * 2.0;
       if (line.role === preferredRole) score += 2.5;
@@ -1593,21 +2533,28 @@ export function rollSelectiveRandomChoices({
     if (best) {
       chosenLines.push(best);
       const stageIdx = getRecruitStageForFloor(best, floorNumber);
-      const sp = Dex.species.get(best.stages[stageIdx].species);
+      const stage = resolveStageFromLine(best, stageIdx);
+      const sp = Dex.species.get(stage.species);
       if (sp?.types?.[0]) chosenPrimaryTypes.add(sp.types[0]);
     }
   }
 
   return chosenLines.map((line, idx) => {
     const stageIndex = getRecruitStageForFloor(line, floorNumber);
+    const branches = getStageBranches(line, stageIndex);
+    const branchId =
+      branches.length > 0 ? branches[Math.floor(rng() * branches.length)].branchId : null;
+    const setIndex = Math.floor(rng() * 2);
     const preview = buildMemberPreview(
-      { lineId: line.lineId, stageIndex, battlesWon: 0 },
+      { lineId: line.lineId, stageIndex, branchId, setIndex, battlesWon: 0 },
       format
     );
     return {
-      choiceId: `${line.lineId}-s${stageIndex}-${idx}`,
+      choiceId: `${line.lineId}-s${stageIndex}${branchId ? `-${branchId}` : ''}-v${setIndex}-${idx}`,
       lineId: line.lineId,
       stageIndex,
+      branchId,
+      setIndex,
       preview,
     };
   });
@@ -1615,61 +2562,136 @@ export function rollSelectiveRandomChoices({
 
 /**
  * Aplica XP de vitória à equipe atual e evolui Pokémon que atingiram o marco.
+ * - A partir da entrada no Andar 7 (clearedFloor >= 6), TODOS os Pokémon pendentes evoluem
+ *   automaticamente para o estágio final (zero Pokémon não evoluídos no andar 7+).
+ * - Se o próximo estágio for ramificado (ex: Scyther -> Scizor ou Kleavor), retorna
+ *   `pendingBranchEvolutions` para o jogador escolher o ramo desejado antes da próxima batalha.
  */
-export function advancePartyEvolutions({ party = [], clearedFloor = 1 }) {
+export function advancePartyEvolutions({ party = [], clearedFloor = 1, format = 'singles' }) {
   const evolutions = [];
-  const nextParty = party.map((member) => {
+  const pendingBranchEvolutions = [];
+  const forceFinalEvolution = clearedFloor >= 6; // Entrando no Andar 7+
+
+  const nextParty = party.map((member, partyIndex) => {
     const line = getEvolutionLine(member.lineId);
     if (!line) return member;
 
     const prevStage = Math.max(0, Math.min(line.stages.length - 1, member.stageIndex || 0));
     const maxStage = line.stages.length - 1;
     const nextBattles = (member.battlesWon || 0) + 1;
-    let nextStage = prevStage;
+    let targetStage = prevStage;
 
     if (prevStage < maxStage) {
-      if (maxStage === 2) {
-        // Linha de 3 estágios: evolui no estágio 0->1 após 2 vitórias (ou andar 4+), 1->2 após 4 vitórias (ou andar 8+)
-        if (prevStage === 0 && (nextBattles >= 2 || clearedFloor >= 4)) {
-          nextStage = 1;
-        } else if (prevStage === 1 && (nextBattles >= 4 || clearedFloor >= 8)) {
-          nextStage = 2;
+      if (forceFinalEvolution) {
+        targetStage = maxStage;
+      } else if (maxStage === 2) {
+        if (prevStage === 0 && (nextBattles >= 2 || clearedFloor >= 3)) {
+          targetStage = 1;
+        } else if (prevStage === 1 && (nextBattles >= 4 || clearedFloor >= 5)) {
+          targetStage = 2;
         }
       } else {
-        // Linha de 2 estágios: evolui após 3 vitórias (ou andar 6+)
-        if (nextBattles >= 3 || clearedFloor >= 6) {
-          nextStage = 1;
+        if (nextBattles >= 3 || clearedFloor >= 5) {
+          targetStage = 1;
         }
       }
     }
 
-    if (nextStage > prevStage) {
+    if (targetStage > prevStage) {
+      const branches = getStageBranches(line, targetStage);
+      const fromStageObj = resolveStageFromLine(line, prevStage, member.branchId);
+
+      // Evolução ramificada ainda sem ramo escolhido -> jogador escolhe!
+      if (branches.length > 0 && !member.branchId) {
+        pendingBranchEvolutions.push({
+          partyIndex,
+          lineId: member.lineId,
+          fromSpecies: fromStageObj.species,
+          fromSpriteId: Dex.species.get(fromStageObj.species)?.spriteid || fromStageObj.species.toLowerCase(),
+          fromDexNum: Dex.species.get(fromStageObj.species)?.num || 0,
+          targetStageIndex: targetStage,
+          autoTriggeredByFloor7: forceFinalEvolution,
+          options: branches.map(({ branchId }) => ({
+            branchId,
+            preview: buildMemberPreview(
+              { ...member, stageIndex: targetStage, branchId, battlesWon: nextBattles },
+              format
+            ),
+          })),
+        });
+
+        // Se for linha de 3 estágios indo de 0 direto pra 2 (Floor 7+), mantém no estágio intermediário
+        // até o jogador escolher o ramo final (obrigatório antes de iniciar o Andar 7).
+        const interimStage = targetStage - prevStage > 1 ? targetStage - 1 : prevStage;
+        return {
+          ...member,
+          stageIndex: interimStage,
+          battlesWon: nextBattles,
+        };
+      }
+
+      const toStageObj = resolveStageFromLine(line, targetStage, member.branchId);
       evolutions.push({
         lineId: member.lineId,
-        fromSpecies: line.stages[prevStage].species,
-        toSpecies: line.stages[nextStage].species,
+        fromSpecies: fromStageObj.species,
+        toSpecies: toStageObj.species,
       });
+
+      const isFinal = targetStage >= maxStage;
+      let nextCustomItem = member.customItem || null;
+      if (isFinal && nextCustomItem === 'Eviolite') {
+        nextCustomItem = null;
+      }
+      let nextCustomMoves = member.customMoves || null;
+      if (Array.isArray(nextCustomMoves) && nextCustomMoves.length === 4) {
+        const targetBuild = format === 'doubles' ? toStageObj.doubles : toStageObj.singles;
+        nextCustomMoves = sanitizeCustomMovesForStage(toStageObj.species, nextCustomMoves, targetBuild.moves);
+      }
+
+      const nextCustomAbility =
+        member.customAbility && isAbilityLegalForSpecies(toStageObj.species, member.customAbility)
+          ? member.customAbility
+          : null;
+
+      return {
+        ...member,
+        stageIndex: targetStage,
+        battlesWon: nextBattles,
+        customItem: nextCustomItem,
+        customMoves: nextCustomMoves,
+        customAbility: nextCustomAbility,
+      };
     }
 
     return {
       ...member,
-      stageIndex: nextStage,
       battlesWon: nextBattles,
     };
   });
 
-  return { nextParty, evolutions };
+  return { nextParty, evolutions, pendingBranchEvolutions };
+}
+
+function getLineFinalBst(line) {
+  const maxIdx = line.stages.length - 1;
+  const branches = getStageBranches(line, maxIdx);
+  if (branches.length > 0) {
+    return Math.max(...branches.map((b) => Dex.species.get(b.stage.species)?.bst || 500));
+  }
+  const sp = Dex.species.get(line.stages[maxIdx].species);
+  return sp?.bst || 500;
 }
 
 /**
- * Gera a equipe do chefe do andar escalada ao estágio da Torre Roguelike semanal:
- * - Andar 1: 4 Pokémon Base (4v4 contra os 4 iniciais escolhidos)
- * - Andar 2: 5 Pokémon Base (5v5 após o 1º recrutamento)
- * - Andar 3: 6 Pokémon (2 Interm. + 4 Base · 6v6)
- * - Andar 4: 6 Pokémon (3 Interm. + 3 Base)
- * - Andar 5 (Marco): 6 Pokémon (Intermediários)
- * - Andares 6-9: 6 Pokémon (Intermediários -> Finais)
- * - Andares 10-15: 6 Pokémon Finais
+ * Gera a equipe do chefe do andar escalada progressivamente em dificuldade na Torre Roguelike:
+ * - Andar 1: 4 Pokémon Base (4v4)
+ * - Andar 2: 5 Pokémon Base (5v5)
+ * - Andar 3: 6 Pokémon (2 Interm. + 4 Base)
+ * - Andar 4: 6 Pokémon (4 Interm. + 2 Base)
+ * - Andar 5 (Marco): 6 Pokémon (2 Finais + 4 Interm.)
+ * - Andar 6: 6 Pokémon (4 Finais + 2 Interm.)
+ * - Andares 7–15: 6 Pokémon 100% ESTÁGIO FINAL (zero Pokémon não evoluídos),
+ *   escalando BST médio e variedade de movesets competitivos até o topo (Andar 15).
  */
 export function buildRoguelikeBossForFloor({
   floorNumber = 1,
@@ -1677,12 +2699,13 @@ export function buildRoguelikeBossForFloor({
   seedKey = '',
   excludeLineIds = [],
 }) {
-  // Seed global por semana + andar (independente de usuário e formato),
-  // mantendo os mesmos Pokémon da IA para todos os jogadores naquela semana
   const rng = createSeededRng(hashSeed(`boss:${seedKey}:f${floorNumber}`));
   const teamSize = Math.min(6, Math.max(4, floorNumber + 3));
   const excluded = new Set(excludeLineIds);
   const roleOrder = ['physical', 'special', 'bulky', 'support', 'physical', 'special'];
+
+  // Escala peso de BST nos andares mais altos para dificuldade crescente real
+  const bstWeight = floorNumber >= 12 ? 0.032 : floorNumber >= 9 ? 0.02 : floorNumber >= 7 ? 0.012 : 0;
 
   const pickedMembers = [];
   const usedLineIds = new Set();
@@ -1697,7 +2720,20 @@ export function buildRoguelikeBossForFloor({
     }
     const roleMatches = candidates.filter((l) => l.role === desiredRole);
     const pool = roleMatches.length > 0 ? roleMatches : candidates;
-    const chosen = pool[Math.floor(rng() * pool.length)];
+
+    let chosen = null;
+    if (bstWeight > 0) {
+      let bestScore = -Infinity;
+      for (const cand of pool) {
+        const score = (getLineFinalBst(cand) - 480) * bstWeight + rng() * 2.2;
+        if (score > bestScore) {
+          bestScore = score;
+          chosen = cand;
+        }
+      }
+    } else {
+      chosen = pool[Math.floor(rng() * pool.length)];
+    }
     if (!chosen) break;
 
     usedLineIds.add(chosen.lineId);
@@ -1709,21 +2745,28 @@ export function buildRoguelikeBossForFloor({
     } else if (floorNumber === 3) {
       stageIndex = i < 2 && maxIdx >= 1 ? 1 : 0;
     } else if (floorNumber === 4) {
-      stageIndex = i < 3 && maxIdx >= 1 ? 1 : 0;
+      stageIndex = i < 4 && maxIdx >= 1 ? 1 : 0;
     } else if (floorNumber === 5) {
-      stageIndex = Math.min(maxIdx, 1);
-    } else if (floorNumber <= 7) {
       stageIndex = i < 2 ? maxIdx : Math.min(maxIdx, 1);
-    } else if (floorNumber <= 9) {
+    } else if (floorNumber === 6) {
       stageIndex = i < 4 ? maxIdx : Math.min(maxIdx, 1);
     } else {
+      // Andar 7+: 100% Pokémon completamente evoluídos!
       stageIndex = maxIdx;
     }
+
+    const branches = getStageBranches(chosen, stageIndex);
+    const branchId =
+      branches.length > 0 ? branches[Math.floor(rng() * branches.length)].branchId : null;
+    const setIndex = floorNumber === 1 ? 0 : Math.floor(rng() * 2);
 
     pickedMembers.push({
       lineId: chosen.lineId,
       stageIndex,
+      branchId,
+      setIndex,
       battlesWon: 0,
+      forbidProtect: true,
     });
   }
 

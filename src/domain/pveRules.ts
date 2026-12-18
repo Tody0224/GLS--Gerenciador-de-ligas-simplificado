@@ -83,9 +83,55 @@ export function formatDailyDatePtBr(dateKey: string): string {
   return `${d}/${m}/${y}`;
 }
 
-export function getPvESpriteUrl(dexNum: number): string | null {
-  if (!Number.isFinite(dexNum) || dexNum <= 0) return null;
-  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dexNum}.png`;
+export function deriveShowdownSpriteSlug(species?: string | null): string | null {
+  const raw = String(species || '').trim();
+  if (!raw) return null;
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/['’.:]/g, '')
+    .replace(/\s+/g, '-');
+
+  // Casos conhecidos com hífen no nome base que no Showdown não usam hífen
+  if (cleaned === 'porygon-z') return 'porygonz';
+  if (cleaned === 'ho-oh') return 'hooh';
+  if (cleaned === 'jangmo-o' || cleaned === 'hakamo-o' || cleaned === 'kommo-o') {
+    return cleaned.replace(/-/g, '');
+  }
+  if (cleaned.endsWith('-mega-x')) return cleaned.replace('-mega-x', '-megax');
+  if (cleaned.endsWith('-mega-y')) return cleaned.replace('-mega-y', '-megay');
+  if (cleaned.endsWith('-rapid-strike')) return cleaned.replace('-rapid-strike', '-rapidstrike');
+  return cleaned;
+}
+
+export function getPvESpriteCandidates(
+  dexNum: number,
+  spriteId?: string | null,
+  species?: string | null
+): string[] {
+  const urls: string[] = [];
+  const slug = String(spriteId || '').trim().toLowerCase() || deriveShowdownSpriteSlug(species);
+
+  if (slug) {
+    urls.push(`https://play.pokemonshowdown.com/sprites/gen5/${slug}.png`);
+    urls.push(`https://play.pokemonshowdown.com/sprites/dex/${slug}.png`);
+    urls.push(`/showdown-client/ps/sprites/dex/${slug}.png`);
+  }
+
+  if (Number.isFinite(dexNum) && dexNum > 0) {
+    urls.push(
+      `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dexNum}.png`
+    );
+  }
+
+  return urls;
+}
+
+export function getPvESpriteUrl(
+  dexNum: number,
+  spriteId?: string | null,
+  species?: string | null
+): string | null {
+  return getPvESpriteCandidates(dexNum, spriteId, species)[0] ?? null;
 }
 
 export function getDifficultyAccentClass(difficulty: PvEDifficulty): string {

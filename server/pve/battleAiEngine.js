@@ -10,18 +10,27 @@ const EFFECTIVENESS_MAP = {
 };
 
 const IMMUNITY_ABILITIES = {
-  levitate: { type: 'Ground', heal: false },
-  eartheater: { type: 'Ground', heal: true },
-  flashfire: { type: 'Fire', heal: false },
-  wellbakedbody: { type: 'Fire', heal: false },
-  waterabsorb: { type: 'Water', heal: true },
-  dryskin: { type: 'Water', heal: true },
-  stormdrain: { type: 'Water', heal: false },
-  voltabsorb: { type: 'Electric', heal: true },
-  lightningrod: { type: 'Electric', heal: false },
-  motordrive: { type: 'Electric', heal: false },
-  sapsipper: { type: 'Grass', heal: false },
+  levitate: { type: 'Ground', heal: false, boost: false },
+  eartheater: { type: 'Ground', heal: true, boost: false },
+  flashfire: { type: 'Fire', heal: false, boost: true },
+  wellbakedbody: { type: 'Fire', heal: false, boost: true },
+  waterabsorb: { type: 'Water', heal: true, boost: false },
+  dryskin: { type: 'Water', heal: true, boost: false },
+  stormdrain: { type: 'Water', heal: false, boost: true, redirects: true },
+  voltabsorb: { type: 'Electric', heal: true, boost: false },
+  lightningrod: { type: 'Electric', heal: false, boost: true, redirects: true },
+  motordrive: { type: 'Electric', heal: false, boost: true },
+  sapsipper: { type: 'Grass', heal: false, boost: true },
 };
+
+const PRIORITY_BLOCK_ABILITIES = new Set(['dazzling', 'queenlymajesty', 'armortail']);
+const STATUS_IMMUNE_ABILITIES = new Set(['goodasgold', 'magicbounce']);
+const SLEEP_IMMUNE_ABILITIES = new Set(['insomnia', 'vitalspirit', 'sweetveil', 'comatose', 'purifyingsalt', 'goodasgold']);
+const BURN_IMMUNE_ABILITIES = new Set(['waterveil', 'waterbubble', 'thermalexchange', 'purifyingsalt', 'comatose', 'goodasgold']);
+const PARALYSIS_IMMUNE_ABILITIES = new Set(['limber', 'purifyingsalt', 'comatose', 'goodasgold']);
+const POISON_IMMUNE_ABILITIES = new Set(['immunity', 'pastelveil', 'purifyingsalt', 'comatose', 'goodasgold']);
+const STAT_DROP_PUNISH_ABILITIES = new Set(['defiant', 'competitive', 'contrary']);
+const MOLD_BREAKER_ABILITIES = new Set(['moldbreaker', 'teravolt', 'turboblaze']);
 
 const PROTECT_MOVES = new Set([
   'protect',
@@ -125,6 +134,55 @@ export function toId(value) {
   return String(value || '')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
+}
+
+const speciesAbilityPoolCache = new Map();
+
+/**
+ * Retorna a lista pública de habilidades possíveis de uma espécie (sem consultar dados ocultos).
+ */
+export function getSpeciesPossibleAbilityIds(speciesName) {
+  const key = toId(speciesName);
+  if (!key) return [];
+  if (speciesAbilityPoolCache.has(key)) return speciesAbilityPoolCache.get(key);
+  const sp = Dex.species.get(speciesName);
+  if (!sp || !sp.exists || !sp.abilities) {
+    speciesAbilityPoolCache.set(key, []);
+    return [];
+  }
+  const unique = Array.from(
+    new Set(
+      Object.values(sp.abilities)
+        .map((a) => toId(a))
+        .filter(Boolean)
+    )
+  );
+  speciesAbilityPoolCache.set(key, unique);
+  return unique;
+}
+
+/**
+ * Retorna a habilidade garantida de uma espécie quando ela possui apenas 1 habilidade possível
+ * (ex.: Gastly -> 'levitate', Mimikyu -> 'disguise', Gholdengo -> 'goodasgold').
+ * Para espécies com 2+ habilidades, retorna '' (respeita informação oculta).
+ */
+export function getGuaranteedSpeciesAbilityId(speciesName) {
+  const pool = getSpeciesPossibleAbilityIds(speciesName);
+  return pool.length === 1 ? pool[0] : '';
+}
+
+/**
+ * Resolve a habilidade legitimamente conhecida de um Pokémon:
+ * 1) Própria habilidade da IA (mon.ability)
+ * 2) Habilidade revelada ou aprendida por experiência nesta batalha (mon.revealedAbility)
+ * 3) Habilidade única garantida pela espécie no catálogo público (ex.: Gastly -> Levitate)
+ */
+export function getKnownAbilityId(mon) {
+  if (!mon) return '';
+  if (mon.abilitySuppressed) return '';
+  const direct = toId(mon.ability || mon.revealedAbility);
+  if (direct) return direct;
+  return getGuaranteedSpeciesAbilityId(mon.species);
 }
 
 export function getDifficultyProfile(difficulty = 'advanced') {
@@ -259,6 +317,7 @@ export class PvEBattleStateTracker {
       p2: createSideState(),
     };
     this.lastMoveBySlot = new Map();
+    this.currentAction = null;
   }
 
   getSide(sideId) {
@@ -302,6 +361,10 @@ export class PvEBattleStateTracker {
         activeTurns: 0,
         consecutiveProtects: 0,
         usedMoveThisTurn: false,
+        learnedImmuneTypes: new Set(),
+        learnedImmunityFlags: new Set(),
+        disguiseBroken: false,
+        abilitySuppressed: false,
       };
       side.pokemon.set(id, mon);
     } else {
@@ -309,6 +372,72 @@ export class PvEBattleStateTracker {
       if (nickname) mon.nickname = nickname;
     }
     return mon;
+  }
+
+  learnAbilityFromTag(mon, parts) {
+    if (!mon || !Array.isArray(parts)) return false;
+    for (const part of parts) {
+      const p = String(part || '').trim();
+      if (p.startsWith('[from] ability:')) {
+        const ab = p.replace('[from] ability:', '').trim();
+        if (ab) {
+          mon.revealedAbility = ab;
+          if (toId(ab) === 'disguise') mon.disguiseBroken = true;
+          return true;
+        }
+      } else if (p.startsWith('ability:')) {
+        const ab = p.replace('ability:', '').trim();
+        if (ab) {
+          mon.revealedAbility = ab;
+          if (toId(ab) === 'disguise') mon.disguiseBroken = true;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  inferAbilityFromObservedImmunity(mon, moveData) {
+    if (!mon || !moveData || !moveData.exists) return;
+    const possible = getSpeciesPossibleAbilityIds(mon.species);
+    if (moveData.category !== 'Status') {
+      const naturalEff = getTypeEffectiveness(moveData.type, getEffectiveTypes(mon));
+      if (naturalEff > 0) {
+        mon.learnedImmuneTypes.add(moveData.type);
+        const typeCandidates = possible.filter((abId) => IMMUNITY_ABILITIES[abId]?.type === moveData.type);
+        if (typeCandidates.length === 1 && !mon.revealedAbility) {
+          mon.revealedAbility = typeCandidates[0];
+        }
+      }
+      if (moveData.flags?.sound) {
+        mon.learnedImmunityFlags.add('sound');
+        if (possible.includes('soundproof') && !mon.revealedAbility) mon.revealedAbility = 'soundproof';
+      }
+      if (moveData.flags?.bullet) {
+        mon.learnedImmunityFlags.add('bullet');
+        if (possible.includes('bulletproof') && !mon.revealedAbility) mon.revealedAbility = 'bulletproof';
+      }
+      if ((moveData.priority || 0) > 0) {
+        const prioCandidates = possible.filter((abId) => PRIORITY_BLOCK_ABILITIES.has(abId));
+        if (prioCandidates.length === 1 && !mon.revealedAbility) {
+          mon.revealedAbility = prioCandidates[0];
+          mon.learnedImmunityFlags.add('priority');
+        }
+      }
+    } else {
+      if (moveData.flags?.powder) {
+        const types = getEffectiveTypes(mon);
+        if (!types.includes('Grass')) {
+          mon.learnedImmunityFlags.add('powder');
+          if (possible.includes('overcoat') && !mon.revealedAbility) mon.revealedAbility = 'overcoat';
+        }
+      }
+      const statusImmCandidates = possible.filter((abId) => STATUS_IMMUNE_ABILITIES.has(abId));
+      if (statusImmCandidates.length === 1 && !mon.revealedAbility) {
+        mon.revealedAbility = statusImmCandidates[0];
+        mon.learnedImmunityFlags.add('status');
+      }
+    }
   }
 
   getActiveMon(sideId, slotIdx = 0) {
@@ -403,9 +532,12 @@ export class PvEBattleStateTracker {
         if (fromPart) {
           mon.revealedItem = fromPart.replace('[from] item:', '').trim();
         }
-        const abilPart = parts.find((p) => p.startsWith('[from] ability:'));
-        if (abilPart) {
-          mon.revealedAbility = abilPart.replace('[from] ability:', '').trim();
+        this.learnAbilityFromTag(mon, parts);
+        if (cmd === '-heal' && this.currentAction?.moveData && !mon.revealedAbility) {
+          const mv = this.currentAction.moveData;
+          if (mv.category !== 'Status' && this.currentAction.actorSide !== slot.sideId) {
+            this.inferAbilityFromObservedImmunity(mon, mv);
+          }
         }
       } else if (cmd === 'faint') {
         const slot = this.parseSlot(parts[2]);
@@ -422,7 +554,14 @@ export class PvEBattleStateTracker {
         if (!slot) continue;
         const moveName = parts[3] || '';
         const moveId = toId(moveName);
+        const moveData = Dex.moves.get(moveId);
         const mon = this.getActiveMon(slot.sideId, slot.slotIdx);
+        this.currentAction = {
+          actorSide: slot.sideId,
+          actorSlotKey: slot.slotKey,
+          moveId,
+          moveData,
+        };
         if (mon && moveId) {
           mon.revealedMoves.add(moveId);
           mon.usedMoveThisTurn = true;
@@ -433,12 +572,74 @@ export class PvEBattleStateTracker {
           }
           this.lastMoveBySlot.set(slot.slotKey, moveId);
         }
+      } else if (cmd === '-immune' || cmd === '-block' || cmd === '-activate' || cmd === '-fail' || cmd === '-start') {
+        const slot = this.parseSlot(parts[2]);
+        if (!slot) continue;
+        const mon = this.getActiveMon(slot.sideId, slot.slotIdx);
+        if (!mon) continue;
+        const learnedDirect = this.learnAbilityFromTag(mon, parts);
+        if (cmd === '-start' && parts.some((p) => /Gastro Acid/i.test(p))) {
+          mon.abilitySuppressed = true;
+        }
+        if (cmd === '-activate' && parts.some((p) => /ability:\s*Disguise/i.test(p))) {
+          mon.disguiseBroken = true;
+          mon.revealedAbility = 'Disguise';
+        }
+        if (cmd === '-activate' && parts.some((p) => /ability:\s*Inner Focus/i.test(p))) {
+          mon.revealedAbility = 'Inner Focus';
+          mon.learnedImmunityFlags.add('flinch');
+        }
+        if (cmd === '-block' && parts.some((p) => /ability:/i.test(p))) {
+          const abPart = parts.find((p) => /ability:/i.test(p));
+          if (abPart) {
+            const abName = abPart.replace(/^.*ability:\s*/i, '').trim();
+            if (abName) mon.revealedAbility = abName;
+            if (PRIORITY_BLOCK_ABILITIES.has(toId(abName))) {
+              mon.learnedImmunityFlags.add('priority');
+            }
+          }
+        }
+        if (cmd === '-immune' && this.currentAction?.moveData) {
+          const mv = this.currentAction.moveData;
+          if (!learnedDirect) {
+            this.inferAbilityFromObservedImmunity(mon, mv);
+          } else if (mv.category !== 'Status') {
+            const naturalEff = getTypeEffectiveness(mv.type, getEffectiveTypes(mon));
+            if (naturalEff > 0) mon.learnedImmuneTypes.add(mv.type);
+          }
+        }
+        if (cmd === '-fail' && this.currentAction?.moveData) {
+          const mv = this.currentAction.moveData;
+          if (mv.id === 'fakeout' && parts.some((p) => /flinch|Inner Focus/i.test(p))) {
+            mon.learnedImmunityFlags.add('flinch');
+          }
+        }
       } else if (cmd === '-boost' || cmd === '-unboost') {
         const slot = this.parseSlot(parts[2]);
         if (!slot) continue;
         const mon = this.getActiveMon(slot.sideId, slot.slotIdx);
         const stat = parts[3];
         const amount = Number(parts[4]) || 0;
+        if (mon) {
+          this.learnAbilityFromTag(mon, parts);
+          if (cmd === '-boost' && this.currentAction?.moveData && this.currentAction.actorSide !== slot.sideId) {
+            const mv = this.currentAction.moveData;
+            if (parts.some((p) => /\[from\] ability:/i.test(p))) {
+              const abId = toId(mon.revealedAbility);
+              if (IMMUNITY_ABILITIES[abId]?.type) {
+                mon.learnedImmuneTypes.add(IMMUNITY_ABILITIES[abId].type);
+              }
+            } else if (mv.category !== 'Status' && getTypeEffectiveness(mv.type, getEffectiveTypes(mon)) > 0) {
+              // Ex.: Motor Drive / Sap Sipper / Storm Drain / Lightning Rod / Well-Baked Body
+              const abPool = getSpeciesPossibleAbilityIds(mon.species);
+              const boostImm = abPool.filter((a) => IMMUNITY_ABILITIES[a]?.type === mv.type && IMMUNITY_ABILITIES[a]?.boost);
+              if (boostImm.length === 1) {
+                mon.revealedAbility = boostImm[0];
+                mon.learnedImmuneTypes.add(mv.type);
+              }
+            }
+          }
+        }
         if (mon && stat && stat in mon.boosts) {
           const delta = cmd === '-boost' ? amount : -amount;
           mon.boosts[stat] = Math.max(-6, Math.min(6, mon.boosts[stat] + delta));
@@ -628,10 +829,11 @@ export function estimateExpectedDamageFrac({
   }
 
   let moveType = move.type;
-  const attackerAbility = toId(attacker.ability || attacker.revealedAbility);
-  const defenderAbility = toId(defender.ability || defender.revealedAbility);
+  const attackerAbility = getKnownAbilityId(attacker);
+  const defenderAbility = getKnownAbilityId(defender);
   const attackerItem = !attacker.itemConsumed ? toId(attacker.item || attacker.revealedItem) : '';
   const defenderItem = !defender.itemConsumed ? toId(defender.item || defender.revealedItem) : '';
+  const ignoresDefenderAbility = MOLD_BREAKER_ABILITIES.has(attackerAbility);
 
   if (moveId === 'terablast' && (attackerTeraType || attacker.teraTypeActive)) {
     moveType = attackerTeraType || attacker.teraTypeActive;
@@ -646,23 +848,47 @@ export function estimateExpectedDamageFrac({
       moveType = 'Flying';
       basePower *= 1.2;
     }
+  } else if (attackerAbility === 'liquidvoice' && move.flags?.sound) {
+    moveType = 'Water';
   }
 
-  // Ability/Item immunities
-  const immunity = IMMUNITY_ABILITIES[defenderAbility];
-  if (immunity && immunity.type === moveType && attackerAbility !== 'moldbreaker') {
-    return { frac: 0, koProb: 0, eff: 0, priority: move.priority || 0, healedTarget: immunity.heal };
+  // Ability/Item/Experiential immunities
+  const immunity = !ignoresDefenderAbility ? IMMUNITY_ABILITIES[defenderAbility] : null;
+  if (immunity && immunity.type === moveType) {
+    return {
+      frac: 0,
+      koProb: 0,
+      eff: 0,
+      priority: move.priority || 0,
+      healedTarget: Boolean(immunity.heal),
+      boostedTarget: Boolean(immunity.boost),
+    };
+  }
+  if (!ignoresDefenderAbility && defender.learnedImmuneTypes?.has(moveType)) {
+    return { frac: 0, koProb: 0, eff: 0, priority: move.priority || 0, learnedImmune: true };
+  }
+  if (!ignoresDefenderAbility && move.flags?.sound && (defenderAbility === 'soundproof' || defender.learnedImmunityFlags?.has('sound'))) {
+    return { frac: 0, koProb: 0, eff: 0, priority: move.priority || 0 };
+  }
+  if (!ignoresDefenderAbility && move.flags?.bullet && (defenderAbility === 'bulletproof' || defender.learnedImmunityFlags?.has('bullet'))) {
+    return { frac: 0, koProb: 0, eff: 0, priority: move.priority || 0 };
+  }
+  if (!ignoresDefenderAbility && (move.priority || 0) > 0 && (PRIORITY_BLOCK_ABILITIES.has(defenderAbility) || defender.learnedImmunityFlags?.has('priority'))) {
+    return { frac: 0, koProb: 0, eff: 0, priority: move.priority || 0 };
   }
   if (moveType === 'Ground' && defenderItem === 'airballoon') {
     return { frac: 0, koProb: 0, eff: 0, priority: move.priority || 0 };
   }
-  if (defenderAbility === 'wonderguard') {
+  if (!ignoresDefenderAbility && defenderAbility === 'wonderguard') {
     const effCheck = getTypeEffectiveness(moveType, getEffectiveTypes(defender));
     if (effCheck <= 1) return { frac: 0, koProb: 0, eff: 0, priority: move.priority || 0 };
   }
 
   const defTypes = getEffectiveTypes(defender);
-  const eff = getTypeEffectiveness(moveType, defTypes);
+  let eff = getTypeEffectiveness(moveType, defTypes);
+  if (eff === 0 && (attackerAbility === 'scrappy' || attackerAbility === 'mindseye') && (moveType === 'Normal' || moveType === 'Fighting') && defTypes.includes('Ghost')) {
+    eff = getTypeEffectiveness(moveType, defTypes.filter((t) => t !== 'Ghost'));
+  }
   if (eff === 0) {
     return { frac: 0, koProb: 0, eff: 0, priority: move.priority || 0 };
   }
@@ -672,7 +898,7 @@ export function estimateExpectedDamageFrac({
   const atkStatKey = move.id === 'bodypress' ? 'def' : isPhys ? 'atk' : 'spa';
 
   const ignoreDefBoosts = Boolean(move.ignoreDefensive) || attackerAbility === 'unaware';
-  const ignoreAtkBoosts = defenderAbility === 'unaware';
+  const ignoreAtkBoosts = !ignoresDefenderAbility && defenderAbility === 'unaware';
 
   let atkVal =
     move.id === 'foulplay'
@@ -688,10 +914,17 @@ export function estimateExpectedDamageFrac({
     if (isPhys) atkVal *= 2;
   }
   if (attackerAbility === 'technician' && basePower <= 60) basePower *= 1.5;
+  if (attackerAbility === 'sharpness' && move.flags?.slicing) basePower *= 1.5;
+  if (attackerAbility === 'ironfist' && move.flags?.punch) basePower *= 1.2;
+  if (attackerAbility === 'strongjaw' && move.flags?.bite) basePower *= 1.5;
+  if (attackerAbility === 'punkrock' && move.flags?.sound) basePower *= 1.3;
+  if (attackerAbility === 'reckless' && move.recoil) basePower *= 1.2;
+  if (attackerAbility === 'waterbubble' && moveType === 'Water') atkVal *= 2;
   if (attackerAbility === 'swordofruin' && isPhys) defVal *= 0.75;
   if (attackerAbility === 'beadsofruin' && !isPhys) defVal *= 0.75;
   if (defenderAbility === 'tabletsofruin' && isPhys) atkVal *= 0.75;
   if (defenderAbility === 'vesselofruin' && !isPhys) atkVal *= 0.75;
+  if (!ignoresDefenderAbility && defenderAbility === 'furcoat' && isPhys) defVal *= 2;
 
   if (attackerItem === 'choiceband' && isPhys) atkVal *= 1.5;
   if (attackerItem === 'choicespecs' && !isPhys) atkVal *= 1.5;
@@ -757,14 +990,28 @@ export function estimateExpectedDamageFrac({
     else if (!isPhys && defenderSideConditions?.lightscreen > 0) damage *= screenMult;
   }
 
-  // Life Orb / Expert Belt / Multiscale / Filter / Helping Hand
+  // Life Orb / Expert Belt / Multiscale / Filter / Defensive Abilities / Helping Hand
   if (attackerItem === 'lifeorb') damage *= 1.3;
   if (attackerItem === 'expertbelt' && eff > 1) damage *= 1.2;
-  if ((defenderAbility === 'multiscale' || defenderAbility === 'shadowshield') && (defender.hpFrac ?? 1) >= 0.99) {
-    damage *= 0.5;
-  }
-  if ((defenderAbility === 'filter' || defenderAbility === 'solidrock' || defenderAbility === 'prismarmor') && eff > 1) {
-    damage *= 0.75;
+  if (attackerAbility === 'tintedlens' && eff < 1) damage *= 2;
+  if (!ignoresDefenderAbility) {
+    if ((defenderAbility === 'multiscale' || defenderAbility === 'shadowshield') && (defender.hpFrac ?? 1) >= 0.99) {
+      damage *= 0.5;
+    }
+    if ((defenderAbility === 'filter' || defenderAbility === 'solidrock' || defenderAbility === 'prismarmor') && eff > 1) {
+      damage *= 0.75;
+    }
+    if (defenderAbility === 'thickfat' && (moveType === 'Fire' || moveType === 'Ice')) damage *= 0.5;
+    if (defenderAbility === 'heatproof' && moveType === 'Fire') damage *= 0.5;
+    if (defenderAbility === 'waterbubble' && moveType === 'Fire') damage *= 0.5;
+    if (defenderAbility === 'purifyingsalt' && moveType === 'Ghost') damage *= 0.5;
+    if (defenderAbility === 'icescales' && !isPhys) damage *= 0.5;
+    if (defenderAbility === 'punkrock' && move.flags?.sound) damage *= 0.5;
+    if (defenderAbility === 'dryskin' && moveType === 'Fire') damage *= 1.25;
+    if (defenderAbility === 'fluffy') {
+      if (move.flags?.contact) damage *= 0.5;
+      if (moveType === 'Fire') damage *= 2;
+    }
   }
   if (helpingHand) damage *= 1.5;
 
@@ -778,12 +1025,27 @@ export function estimateExpectedDamageFrac({
   const rawFrac = avgDmg / defenderMaxHp;
   const targetCurHpFrac = Math.max(0.01, defender.hpFrac ?? 1);
 
-  // Focus Sash awareness if at full HP and single hit
-  const hasSash = defenderItem === 'focussash' && targetCurHpFrac >= 0.99 && !move.multihit;
-  const effectiveFrac = hasSash ? Math.min(rawFrac, 0.99) : rawFrac;
+  // Disguise (Mimikyu): absorve o primeiro golpe direto
+  const hasIntactDisguise =
+    !ignoresDefenderAbility &&
+    defenderAbility === 'disguise' &&
+    !defender.disguiseBroken &&
+    targetCurHpFrac >= 0.99;
+
+  // Focus Sash / Sturdy awareness if at full HP and single hit
+  const hasSurviveOneHit =
+    !move.multihit &&
+    targetCurHpFrac >= 0.99 &&
+    (defenderItem === 'focussash' || (!ignoresDefenderAbility && defenderAbility === 'sturdy'));
+
+  const effectiveFrac = hasIntactDisguise
+    ? 0.125
+    : hasSurviveOneHit
+      ? Math.min(rawFrac, 0.99)
+      : rawFrac;
 
   let koProb = 0;
-  if (!hasSash) {
+  if (!hasIntactDisguise && !hasSurviveOneHit) {
     if (minRollDmg / defenderMaxHp >= targetCurHpFrac) koProb = acc;
     else if (maxRollDmg / defenderMaxHp >= targetCurHpFrac) {
       const span = Math.max(0.001, (maxRollDmg - minRollDmg) / defenderMaxHp);
@@ -959,7 +1221,8 @@ export class CompetitiveBattleAI {
     const total = sidePokemon.length;
     if (total === 0) return 'default';
 
-    const maxTeamSize = Number(request.maxTeamSize) || total;
+    const maxTeamSize =
+      Number(request.maxChosenTeamSize) || Number(request.maxTeamSize) || total;
     const pickCount = Math.max(1, Math.min(total, maxTeamSize));
     const isDoubles = this.tracker.gameType === 'doubles' || pickCount === 4;
 
@@ -1074,10 +1337,15 @@ export class CompetitiveBattleAI {
       if (outspeeds && bestKo > 0.6) score += 28;
       if (incoming.frac >= benchMon.hpFrac - hazardDmg) score -= 65;
 
-      // Intimidate bonus against physical foes
+      // Intimidate bonus against physical foes (evita entrar em Defiant / Competitive / Clear Body)
       if (abilId === 'intimidate') {
-        const foeSp = Dex.species.get(foe.species);
-        if ((foeSp?.baseStats?.atk || 0) >= (foeSp?.baseStats?.spa || 0)) score += 18;
+        const foeAbil = getKnownAbilityId(foe);
+        if (STAT_DROP_PUNISH_ABILITIES.has(foeAbil)) {
+          score -= 48;
+        } else if (foeAbil !== 'clearbody' && foeAbil !== 'whitesmoke' && foeAbil !== 'innerfocus') {
+          const foeSp = Dex.species.get(foe.species);
+          if ((foeSp?.baseStats?.atk || 0) >= (foeSp?.baseStats?.spa || 0)) score += 18;
+        }
       }
     }
 
@@ -1145,6 +1413,7 @@ export class CompetitiveBattleAI {
       : 100;
 
     let score = 0;
+    const isStatusMove = Boolean(move && move.exists && move.category === 'Status');
     const meta = {
       type: 'move',
       moveIndex,
@@ -1154,32 +1423,65 @@ export class CompetitiveBattleAI {
       damageFrac: 0,
       koProb: 0,
       isProtect: PROTECT_MOVES.has(moveId),
+      isStatus: isStatusMove,
+      isHelpingHand: moveId === 'helpinghand',
+      isRedirection: REDIRECTION_MOVES.has(moveId),
+      isSetup: Boolean(SETUP_MOVES[moveId]),
+      isWideGuard: moveId === 'wideguard',
       isSpread: false,
       hitsAlly: false,
     };
+
+    const attackerAbility = getKnownAbilityId(aiMon);
+    const ignoresDefenderAbility = MOLD_BREAKER_ABILITIES.has(attackerAbility);
 
     // Fake Out only works on active turn 0
     if (moveId === 'fakeout' && aiMon.activeTurns > 0) {
       return { score: -900, meta };
     }
 
+    // Priority blocker check across active foes (Dazzling / Queenly Majesty / Armor Tail)
+    const foeHasPriorityBlock =
+      !ignoresDefenderAbility &&
+      foeMons.some(({ mon }) => {
+        const ab = getKnownAbilityId(mon);
+        return PRIORITY_BLOCK_ABILITIES.has(ab) || mon.learnedImmunityFlags?.has('priority');
+      });
+
     // Protect evaluation
     if (PROTECT_MOVES.has(moveId)) {
-      if (aiMon.consecutiveProtects >= 1) return { score: -220, meta };
+      if (aiMon.consecutiveProtects >= 1) return { score: -260, meta };
       let maxThreat = 0;
       for (const { mon: foe } of foeMons) {
         const inc = estimateBestFoeDamageFrac(foe, aiMon, aiMon.stats, aiSideConditions, this.tracker);
         if (inc.frac > maxThreat) maxThreat = inc.frac;
       }
-      // Protect is huge in Doubles when threatened, weaker in Singles unless Leftovers/Poison stall
-      score = isDoubles ? maxThreat * 65 - 12 : maxThreat * 18 - 18;
-      if (toId(aiMon.item) === 'leftovers' && aiMon.hpFrac < 0.85) score += 12;
-      if (foeMons.some(({ mon }) => mon.status === 'tox' || mon.status === 'brn')) score += 14;
+      if (isDoubles) {
+        // Protect em Doubles: útil sob ameaça real ou para evitar friendly-fire (ajustado no par)
+        score = maxThreat * 55 - 16;
+      } else {
+        // Em Singles, Protect só compensa com ganho concreto (Leftovers, stall de Toxic/Burn, Speed Boost)
+        const hasResidualGain =
+          (toId(aiMon.item) === 'leftovers' && aiMon.hpFrac < 0.85) ||
+          attackerAbility === 'speedboost' ||
+          (attackerAbility === 'poisonheal' && (aiMon.status === 'psn' || aiMon.status === 'tox')) ||
+          foeMons.some(({ mon }) => mon.status === 'tox' || mon.status === 'brn');
+        score = hasResidualGain ? 18 + (aiMon.hpFrac < 0.6 ? 12 : 0) : -48;
+      }
+      if (isDoubles) {
+        if (toId(aiMon.item) === 'leftovers' && aiMon.hpFrac < 0.85) score += 10;
+        if (foeMons.some(({ mon }) => mon.status === 'tox' || mon.status === 'brn')) score += 12;
+      }
       return { score, meta };
     }
 
     // Damaging moves
     if (move && move.exists && move.category !== 'Status') {
+      const movePri = move.priority || 0;
+      if (movePri > 0 && foeHasPriorityBlock) {
+        return { score: -280, meta };
+      }
+
       const spreadTargets =
         isDoubles && (move.target === 'allAdjacentFoes' || move.target === 'allAdjacent');
       meta.isSpread = spreadTargets;
@@ -1187,6 +1489,8 @@ export class CompetitiveBattleAI {
       if (spreadTargets) {
         let totalDmgScore = 0;
         let maxKo = 0;
+        let anyHit = false;
+        let triggeredImmunityPenalty = 0;
         for (const { mon: foe } of foeMons) {
           const fStats = estimateSpeciesStats(foe.species, foe.level);
           const est = estimateExpectedDamageFrac({
@@ -1200,16 +1504,32 @@ export class CompetitiveBattleAI {
             isSpread: foeMons.length > 1,
             attackerTeraType: teraType,
           });
-          totalDmgScore += Math.min(foe.hpFrac, est.frac) * 95 + est.koProb * 68;
+          if (est.eff > 0 && est.frac > 0) {
+            anyHit = true;
+            totalDmgScore += Math.min(foe.hpFrac, est.frac) * 95 + est.koProb * 68;
+          } else {
+            if (est.healedTarget || est.boostedTarget) triggeredImmunityPenalty += 120;
+            else triggeredImmunityPenalty += 25;
+          }
           if (est.koProb > maxKo) maxKo = est.koProb;
           meta.damageFrac += est.frac;
         }
         meta.koProb = maxKo;
-        score += totalDmgScore;
+        score += totalDmgScore - triggeredImmunityPenalty;
+        if (!anyHit) {
+          score -= 240;
+        }
+
+        // Penalidade para golpes de queda de velocidade contra Defiant / Competitive / Contrary
+        if (moveId === 'icywind' || moveId === 'electroweb' || moveId === 'snarl') {
+          const punishesDrop = foeMons.some(({ mon }) => STAT_DROP_PUNISH_ABILITIES.has(getKnownAbilityId(mon)));
+          if (punishesDrop) score -= 95;
+          else if (isDoubles && anyHit) score += 20;
+        }
 
         // Friendly fire check for Earthquake / Discharge / Lava Plume / Surf
         if (move.target === 'allAdjacent' && allyMon && !allyMon.fainted && !allyProtects) {
-          const allyAbil = toId(allyMon.ability);
+          const allyAbil = getKnownAbilityId(allyMon);
           if (allyAbil !== 'telepathy') {
             const allyEst = estimateExpectedDamageFrac({
               moveId,
@@ -1229,6 +1549,25 @@ export class CompetitiveBattleAI {
           }
         }
       } else if (targetFoe) {
+        // Redirecionamento por habilidade em Doubles (Storm Drain / Lightning Rod no outro oponente)
+        let redirectedByOtherFoe = false;
+        if (isDoubles && !ignoresDefenderAbility) {
+          const moveType = move.type;
+          for (const { mon: otherFoe } of foeMons) {
+            if (otherFoe === targetFoe) continue;
+            const otherAbil = getKnownAbilityId(otherFoe);
+            const imm = IMMUNITY_ABILITIES[otherAbil];
+            if (imm?.redirects && imm.type === moveType) {
+              redirectedByOtherFoe = true;
+              break;
+            }
+          }
+        }
+
+        if (redirectedByOtherFoe) {
+          return { score: -310, meta };
+        }
+
         const est = estimateExpectedDamageFrac({
           moveId,
           attacker: aiMon,
@@ -1243,6 +1582,11 @@ export class CompetitiveBattleAI {
         meta.damageFrac = est.frac;
         meta.koProb = est.koProb;
 
+        if (est.eff === 0 || est.frac <= 0) {
+          const extra = est.healedTarget || est.boostedTarget ? -85 : 0;
+          return { score: -250 + extra, meta };
+        }
+
         const effectiveDamage = Math.min(targetFoe.hpFrac, est.frac);
         score += effectiveDamage * 105 + est.koProb * 78;
 
@@ -1254,16 +1598,27 @@ export class CompetitiveBattleAI {
         if (outspeeds && est.koProb >= 0.7) {
           score += 38;
         }
-        if (est.healedTarget) score -= 90;
 
-        // Fake Out turn-1 disruption bonus
+        // Fake Out turn-1 disruption bonus (respeita Inner Focus / Shield Dust / Covert Cloak / Ghost)
         if (moveId === 'fakeout' && aiMon.activeTurns === 0 && est.eff > 0) {
-          score += isDoubles ? 54 : 26;
+          const targetAbil = getKnownAbilityId(targetFoe);
+          const targetItem = !targetFoe.itemConsumed ? toId(targetFoe.revealedItem) : '';
+          const flinchBlocked =
+            targetAbil === 'innerfocus' ||
+            targetAbil === 'shielddust' ||
+            targetItem === 'covertcloak' ||
+            targetFoe.learnedImmunityFlags?.has('flinch');
+          if (flinchBlocked) {
+            score -= 85;
+          } else {
+            score += isDoubles ? 52 : 24;
+          }
         }
 
         // Speed-control attacking moves (Icy Wind, Electroweb)
         if ((moveId === 'icywind' || moveId === 'electroweb') && isDoubles) {
-          score += 22;
+          const targetAbil = getKnownAbilityId(targetFoe);
+          score += STAT_DROP_PUNISH_ABILITIES.has(targetAbil) ? -90 : 22;
         }
 
         // Pivot bonus when threatened or slower
@@ -1289,104 +1644,189 @@ export class CompetitiveBattleAI {
       const incoming = targetFoe
         ? estimateBestFoeDamageFrac(targetFoe, aiMon, aiMon.stats, aiSideConditions, this.tracker)
         : { frac: 0, koProb: 0 };
+      const targetAbil = targetFoe ? getKnownAbilityId(targetFoe) : '';
+      const targetTypes = targetFoe ? getEffectiveTypes(targetFoe) : [];
+
+      // Prankster contra tipo Dark falha
+      const isPranksterBlocked =
+        attackerAbility === 'prankster' &&
+        targetFoe &&
+        targetTypes.includes('Dark') &&
+        move.target !== 'self' &&
+        move.target !== 'allySide' &&
+        move.target !== 'all';
+
+      if (isPranksterBlocked) {
+        return { score: -240, meta };
+      }
 
       if (SETUP_MOVES[moveId]) {
         const boosts = SETUP_MOVES[moveId];
         const alreadyHigh = Object.entries(boosts).some(([k]) => (aiMon.boosts?.[k] || 0) >= 3);
-        if (alreadyHigh) {
-          score -= 40;
+        const foeUnaware = !ignoresDefenderAbility && targetAbil === 'unaware';
+        if (alreadyHigh || foeUnaware) {
+          score -= 80;
+        } else if (aiMon.hpFrac <= 0.35 || incoming.koProb >= 0.55 || incoming.frac >= aiMon.hpFrac * 0.78) {
+          // Nunca fazer setup sob ameaça direta de nocaute ou com HP crítico
+          score -= 95;
         } else if (incoming.frac < aiMon.hpFrac * 0.52) {
           const boostMagnitude = Object.values(boosts).reduce((a, b) => a + b, 0);
           score += 36 + boostMagnitude * 14 - incoming.frac * 55;
         } else {
-          score -= 35;
-        }
-      } else if (RECOVERY_MOVES.has(moveId)) {
-        if (aiMon.hpFrac < 0.55 && incoming.frac < 0.52) {
-          score += (0.85 - aiMon.hpFrac) * 115;
-        } else {
           score -= 45;
         }
+      } else if (RECOVERY_MOVES.has(moveId)) {
+        if (aiMon.hpFrac >= 0.78) {
+          score -= 110;
+        } else if (aiMon.hpFrac < 0.58 && incoming.frac < 0.52) {
+          score += (0.85 - aiMon.hpFrac) * 115;
+        } else {
+          score -= 55;
+        }
       } else if (moveId === 'tailwind') {
-        if (aiSideConditions.tailwind > 0) score -= 120;
+        if (aiSideConditions.tailwind > 0) score -= 160;
         else {
           const slowerCount = foeMons.filter(({ mon: f }) => {
             const fSpe = getEffectiveSpeed(f, estimateSpeciesStats(f.species, f.level), foeSideConditions, this.tracker);
             return fSpe > aiSpeed;
           }).length;
-          score += (isDoubles ? 56 : 24) + slowerCount * 20;
+          score += (isDoubles ? 54 : 20) + slowerCount * 20;
         }
       } else if (moveId === 'trickroom') {
         const avgFoeSpe =
           foeMons.reduce((acc, { mon: f }) => acc + getEffectiveSpeed(f, estimateSpeciesStats(f.species, f.level), foeSideConditions, this.tracker), 0) /
           Math.max(1, foeMons.length);
         if (this.tracker.trickRoom > 0) {
-          score += aiSpeed > avgFoeSpe ? 45 : -120;
+          score += aiSpeed > avgFoeSpe ? 45 : -140;
         } else {
-          score += aiSpeed < avgFoeSpe ? (isDoubles ? 68 : 34) : -55;
+          score += aiSpeed < avgFoeSpe ? (isDoubles ? 68 : 34) : -65;
         }
       } else if (moveId === 'reflect' || moveId === 'lightscreen' || moveId === 'auroraveil') {
         const alreadyUp =
           (moveId === 'reflect' && aiSideConditions.reflect > 0) ||
           (moveId === 'lightscreen' && aiSideConditions.lightscreen > 0) ||
           (moveId === 'auroraveil' && aiSideConditions.auroraveil > 0);
-        if (alreadyUp) score -= 110;
+        if (alreadyUp) score -= 140;
         else if (moveId === 'auroraveil' && toId(this.tracker.weather) !== 'snow' && toId(this.tracker.weather) !== 'hail') {
-          score -= 200;
+          score -= 220;
         } else {
           score += isDoubles ? 50 : 38;
         }
       } else if (HAZARD_MOVES.has(moveId)) {
         const foeAlive = this.tracker.countRemaining(this.foeSide);
-        if (moveId === 'stealthrock' && foeSideConditions.stealthrock) score -= 150;
-        else if (moveId === 'spikes' && foeSideConditions.spikes >= 3) score -= 150;
-        else if (moveId === 'toxicspikes' && foeSideConditions.toxicspikes >= 2) score -= 150;
-        else if (moveId === 'stickyweb' && foeSideConditions.stickyweb) score -= 150;
-        else if (isDoubles) score += 8;
+        const foeMagicBounce = foeMons.some(({ mon }) => getKnownAbilityId(mon) === 'magicbounce');
+        if (foeMagicBounce) score -= 180;
+        else if (moveId === 'stealthrock' && foeSideConditions.stealthrock) score -= 170;
+        else if (moveId === 'spikes' && foeSideConditions.spikes >= 3) score -= 170;
+        else if (moveId === 'toxicspikes' && foeSideConditions.toxicspikes >= 2) score -= 170;
+        else if (moveId === 'stickyweb' && foeSideConditions.stickyweb) score -= 170;
+        else if (isDoubles) score += 6;
         else score += Math.max(0, foeAlive - 1) * 14 - incoming.frac * 35;
       } else if (HAZARD_CLEAR_MOVES.has(moveId)) {
         const hazardLoad =
           (aiSideConditions.stealthrock ? 28 : 0) +
           aiSideConditions.spikes * 14 +
           (aiSideConditions.stickyweb ? 22 : 0);
-        score += hazardLoad > 0 ? hazardLoad + 14 : -40;
+        score += hazardLoad > 0 ? hazardLoad + 14 : -55;
       } else if (REDIRECTION_MOVES.has(moveId)) {
-        score += isDoubles && allyMon && !allyMon.fainted ? 40 : -80;
+        score += isDoubles && allyMon && !allyMon.fainted ? 34 : -140;
       } else if (moveId === 'helpinghand') {
-        score += isDoubles && allyMon && !allyMon.fainted ? 34 : -100;
+        // Pontuação base neutra; o ganho real vem exclusivamente da sinergia em chooseDoublesTurn
+        // quando o parceiro usa um golpe de dano efetivo (nunca com Protect/Switch/Status!)
+        score += isDoubles && allyMon && !allyMon.fainted ? 8 : -200;
       } else if (moveId === 'wideguard') {
-        score += isDoubles ? 26 : -100;
-      } else if (moveId === 'spore' || moveId === 'sleeppowder' || moveId === 'hypnosis' || moveId === 'willowisp' || moveId === 'thunderwave' || moveId === 'toxic') {
+        score += isDoubles ? 22 : -150;
+      } else if (
+        moveId === 'spore' ||
+        moveId === 'sleeppowder' ||
+        moveId === 'hypnosis' ||
+        moveId === 'yawn' ||
+        moveId === 'willowisp' ||
+        moveId === 'thunderwave' ||
+        moveId === 'toxic'
+      ) {
         if (!targetFoe || targetFoe.status) {
-          score -= 100;
+          score -= 140;
         } else {
-          const foeTypes = getEffectiveTypes(targetFoe);
-          const foeAbil = toId(targetFoe.revealedAbility);
-          if ((moveId === 'spore' || moveId === 'sleeppowder') && (foeTypes.includes('Grass') || foeAbil === 'overcoat' || foeAbil === 'goodasgold')) {
-            score -= 140;
-          } else if (moveId === 'willowisp' && (foeTypes.includes('Fire') || foeAbil === 'goodasgold')) {
-            score -= 140;
-          } else if (moveId === 'thunderwave' && (foeTypes.includes('Ground') || foeTypes.includes('Electric') || foeAbil === 'goodasgold')) {
-            score -= 140;
-          } else if (moveId === 'toxic' && (foeTypes.includes('Poison') || foeTypes.includes('Steel') || foeAbil === 'goodasgold')) {
-            score -= 140;
+          const foeItem = !targetFoe.itemConsumed ? toId(targetFoe.revealedItem) : '';
+          const statusBlocked =
+            STATUS_IMMUNE_ABILITIES.has(targetAbil) ||
+            targetFoe.learnedImmunityFlags?.has('status');
+          if (statusBlocked) {
+            score -= 190;
+          } else if (
+            (moveId === 'spore' || moveId === 'sleeppowder') &&
+            (targetTypes.includes('Grass') ||
+              targetAbil === 'overcoat' ||
+              foeItem === 'safetygoggles' ||
+              targetFoe.learnedImmunityFlags?.has('powder') ||
+              SLEEP_IMMUNE_ABILITIES.has(targetAbil))
+          ) {
+            score -= 180;
+          } else if ((moveId === 'hypnosis' || moveId === 'yawn') && SLEEP_IMMUNE_ABILITIES.has(targetAbil)) {
+            score -= 180;
+          } else if (
+            moveId === 'willowisp' &&
+            (targetTypes.includes('Fire') ||
+              BURN_IMMUNE_ABILITIES.has(targetAbil) ||
+              targetAbil === 'flashfire' ||
+              targetAbil === 'wellbakedbody' ||
+              targetAbil === 'guts')
+          ) {
+            score -= 180;
+          } else if (
+            moveId === 'thunderwave' &&
+            (targetTypes.includes('Ground') ||
+              targetTypes.includes('Electric') ||
+              PARALYSIS_IMMUNE_ABILITIES.has(targetAbil) ||
+              targetAbil === 'voltabsorb' ||
+              targetAbil === 'lightningrod' ||
+              targetAbil === 'motordrive' ||
+              targetAbil === 'quickfeet')
+          ) {
+            score -= 180;
+          } else if (
+            moveId === 'toxic' &&
+            (targetTypes.includes('Poison') ||
+              targetTypes.includes('Steel') ||
+              POISON_IMMUNE_ABILITIES.has(targetAbil) ||
+              targetAbil === 'guts' ||
+              targetAbil === 'poisonheal')
+          ) {
+            score -= 180;
           } else if (moveId === 'willowisp') {
             const foeSp = Dex.species.get(targetFoe.species);
-            score += (foeSp?.baseStats?.atk || 80) >= (foeSp?.baseStats?.spa || 80) ? 56 : 16;
+            score += (foeSp?.baseStats?.atk || 80) >= (foeSp?.baseStats?.spa || 80) ? 56 : 14;
           } else if (moveId === 'spore' || moveId === 'sleeppowder') {
             score += 68;
+          } else if (moveId === 'yawn') {
+            score += 42;
           } else if (moveId === 'thunderwave') {
-            score += foeSpeed > aiSpeed ? 50 : 22;
+            score += foeSpeed > aiSpeed ? 50 : 20;
           } else {
             score += 34;
           }
         }
       } else if (WEATHER_MOVES[moveId]) {
-        score += toId(this.tracker.weather) === toId(WEATHER_MOVES[moveId]) ? -90 : 34;
+        score += toId(this.tracker.weather) === toId(WEATHER_MOVES[moveId]) ? -110 : 34;
       } else if (moveId === 'taunt' || moveId === 'encore' || moveId === 'partingshot') {
-        score += targetFoe && toId(targetFoe.revealedAbility) !== 'goodasgold' ? 32 : -40;
+        const blocked =
+          !targetFoe ||
+          STATUS_IMMUNE_ABILITIES.has(targetAbil) ||
+          targetFoe.learnedImmunityFlags?.has('status') ||
+          (moveId === 'taunt' && (targetAbil === 'oblivious' || targetAbil === 'aromaveil')) ||
+          (moveId === 'partingshot' && STAT_DROP_PUNISH_ABILITIES.has(targetAbil));
+        score += blocked ? -130 : 32;
+      } else if (moveId === 'haze') {
+        const foeBoostSum = foeMons.reduce(
+          (acc, { mon }) =>
+            acc +
+            Object.values(mon.boosts || {}).reduce((s, v) => s + Math.max(0, v), 0),
+          0
+        );
+        score += foeBoostSum >= 2 ? 42 + foeBoostSum * 12 : -70;
       } else {
-        score += 10;
+        score += 8;
       }
     }
 
@@ -1732,21 +2172,62 @@ export class CompetitiveBattleAI {
         let jointScore = a.score + b.score;
 
         // Avoid double-Protect on both slots simultaneously
-        if (a.meta.isProtect && b.meta.isProtect) jointScore -= 55;
+        if (a.meta.isProtect && b.meta.isProtect) jointScore -= 95;
 
-        // Avoid duplicate speed-control or duplicate weather/screens in the same turn
+        // Avoid duplicate speed-control, redirection, Helping Hand or screens in the same turn
         if (a.meta.moveId && a.meta.moveId === b.meta.moveId) {
-          if (['tailwind', 'trickroom', 'reflect', 'lightscreen', 'auroraveil', 'wideguard'].includes(a.meta.moveId)) {
-            jointScore -= 140;
+          if (['tailwind', 'trickroom', 'reflect', 'lightscreen', 'auroraveil', 'wideguard', 'helpinghand', 'followme', 'ragepowder'].includes(a.meta.moveId)) {
+            jointScore -= 180;
           }
         }
 
-        // Helping Hand synergy with partner's damaging move
-        if (a.meta.isHelpingHand && b.meta.type === 'move' && b.meta.damageFrac > 0) {
-          jointScore += b.meta.damageFrac * 42;
+        // Helping Hand discipline: NUNCA combinar Helping Hand com Protect, Switch, Status, Fake Out ou golpe sem dano!
+        const evaluateHelpingHandPair = (hhSlot, partnerSlot) => {
+          if (!hhSlot.meta.isHelpingHand) return 0;
+          const partnerDealsRealDamage =
+            partnerSlot.meta.type === 'move' &&
+            !partnerSlot.meta.isProtect &&
+            !partnerSlot.meta.isStatus &&
+            !partnerSlot.meta.isHelpingHand &&
+            partnerSlot.meta.moveId !== 'fakeout' &&
+            (partnerSlot.meta.damageFrac || 0) > 0.15;
+
+          if (!partnerDealsRealDamage) {
+            return -260;
+          }
+          let bonus = partnerSlot.meta.damageFrac * 52;
+          const target =
+            typeof partnerSlot.meta.targetFoeIdx === 'number'
+              ? foeMons.find((f) => f.slotIdx === partnerSlot.meta.targetFoeIdx)?.mon
+              : foeMons[0]?.mon;
+          if (target && partnerSlot.meta.damageFrac < target.hpFrac && partnerSlot.meta.damageFrac * 1.5 >= target.hpFrac) {
+            bonus += 38; // Helping Hand converte em KO garantido
+          }
+          return bonus;
+        };
+
+        jointScore += evaluateHelpingHandPair(a, b);
+        jointScore += evaluateHelpingHandPair(b, a);
+
+        // Redirection (Follow Me / Rage Powder) discipline: não redirecionar enquanto parceiro dá Protect/Switch/Helping Hand
+        if (a.meta.isRedirection) {
+          if (b.meta.isProtect || b.meta.isHelpingHand || b.meta.isRedirection || b.meta.type === 'switch') {
+            jointScore -= 150;
+          } else if (b.meta.isSetup || b.meta.moveId === 'trickroom' || b.meta.moveId === 'tailwind') {
+            jointScore += 36;
+          }
         }
-        if (b.meta.isHelpingHand && a.meta.type === 'move' && a.meta.damageFrac > 0) {
-          jointScore += a.meta.damageFrac * 42;
+        if (b.meta.isRedirection) {
+          if (a.meta.isProtect || a.meta.isHelpingHand || a.meta.isRedirection || a.meta.type === 'switch') {
+            jointScore -= 150;
+          } else if (a.meta.isSetup || a.meta.moveId === 'trickroom' || a.meta.moveId === 'tailwind') {
+            jointScore += 36;
+          }
+        }
+
+        // Evitar Wide Guard + Protect sem pressão ofensiva
+        if ((a.meta.isWideGuard && b.meta.isProtect) || (b.meta.isWideGuard && a.meta.isProtect)) {
+          jointScore -= 70;
         }
 
         // Friendly-fire mitigation: if one slot uses Protect while partner uses Earthquake/Discharge, remove friendly-fire penalty!

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Backpack } from 'lucide-react';
 import { getItemSpriteUrl } from '../../services/pokeapi/endpoints';
 
@@ -11,8 +11,20 @@ interface ItemSpriteProps {
 
 export const ItemSprite: React.FC<ItemSpriteProps> = ({ name, spriteUrl, className, loading }) => {
   const src = spriteUrl ?? getItemSpriteUrl(name);
-  return src ? (
-    <img src={src} alt={name} className={className} loading={loading} />
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  return src && !failed ? (
+    <img
+      src={src}
+      alt={name}
+      className={className}
+      loading={loading}
+      onError={() => setFailed(true)}
+    />
   ) : (
     <Backpack role="img" aria-label={`${name}: imagem indisponível`} className={className} />
   );

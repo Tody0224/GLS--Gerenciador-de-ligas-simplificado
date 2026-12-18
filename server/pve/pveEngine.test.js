@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import showdownPkg from 'pokemon-showdown';
+const { Dex } = showdownPkg;
 import {
   CompetitiveBattleAI,
   estimateExpectedDamageFrac,
+  getGuaranteedSpeciesAbilityId,
   getTypeEffectiveness,
   PvEBattleStateTracker,
 } from './battleAiEngine.js';
 import {
   computeNextStreak,
   getDailyChallengeForDate,
+  getDailyTowerSummary,
   getTowerFloorMeta,
   getWeeklyTowerSummary,
+  parseTeamPreviewSummary,
   ROGUELIKE_DOUBLES_FORMAT,
   ROGUELIKE_SINGLES_FORMAT,
 } from './pveCatalog.js';
@@ -22,13 +27,21 @@ import {
   BALANCED_POKEMON_POOL,
   formatEntryToPokePasteBlock,
   generateDailyBalancedMatchup,
+  getMovesetVariantsForPoolEntry,
 } from './balancedRandomTeamBuilder.js';
 import {
   advancePartyEvolutions,
+  buildMemberPreview,
   buildRoguelikeBossForFloor,
   buildRoguelikePartyPokePaste,
+  getCuratedShopMovesForMember,
+  isMoveLegalForSpecies,
   ROGUELIKE_EVOLUTION_LINES,
   rollSelectiveRandomChoices,
+  rollTowerShopItems,
+  TOWER_SHOP_COSTS,
+  TOWER_SHOP_ITEMS,
+  TOWER_SHOP_STOCK_SIZE,
 } from './roguelikeTowerEngine.js';
 
 describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
@@ -104,14 +117,13 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
           `Roguelike Singles inválido: ${line.lineId} stage ${stageIdx} (${stage.species})`
         ).toEqual([]);
 
+        const fillerLineIds = ROGUELIKE_EVOLUTION_LINES.filter((other) => other.lineId !== line.lineId)
+          .slice(0, 3)
+          .map((other) => other.lineId);
         const doublesPaste = buildRoguelikePartyPokePaste(
           [
             { lineId: line.lineId, stageIndex: stageIdx, battlesWon: 0 },
-            {
-              lineId: line.lineId === 'shroomish' ? 'shellos' : 'shroomish',
-              stageIndex: 0,
-              battlesWon: 0,
-            },
+            ...fillerLineIds.map((id) => ({ lineId: id, stageIndex: 0, battlesWon: 0 })),
           ],
           'doubles'
         );
@@ -166,39 +178,72 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
     );
   });
 
-  it('Torre Roguelike rotaciona tema, chefes e escalações toda semana', () => {
-    const weekA = getWeeklyTowerSummary('2026-W51');
-    const weekB = getWeeklyTowerSummary('2026-W52');
-    expect(weekA.weekKey).toBe('2026-W51');
-    expect(weekB.weekKey).toBe('2026-W52');
-    expect(weekA.themeName).not.toBe(weekB.themeName);
-    expect(weekA.dateRangeLabel).not.toBe(weekB.dateRangeLabel);
+  it('Torre Roguelike rotaciona tema, chefes e escalações todo dia e sem Protect nos times da IA', () => {
+    const dayA = getDailyTowerSummary('2026-12-17');
+    const dayB = getDailyTowerSummary('2026-12-18');
+    expect(dayA.dateKey).toBe('2026-12-17');
+    expect(dayB.dateKey).toBe('2026-12-18');
+    expect(dayA.themeName).not.toBe(dayB.themeName);
+    expect(dayA.dateRangeLabel).not.toBe(dayB.dateRangeLabel);
+    expect(dayA.resetLabel).toMatch(/todos os dias/i);
 
-    const metaA = getTowerFloorMeta(1, '2026-W51');
-    const metaB = getTowerFloorMeta(1, '2026-W52');
+    const metaA = getTowerFloorMeta(1, '2026-12-17');
+    const metaB = getTowerFloorMeta(1, '2026-12-18');
     expect(metaA.bossName).not.toBe(metaB.bossName);
 
     const bossA = buildRoguelikeBossForFloor({
       floorNumber: 1,
       format: 'doubles',
-      seedKey: 'weekly-tower-2026-W51',
+      seedKey: 'daily-tower-2026-12-17',
     });
     const bossASingles = buildRoguelikeBossForFloor({
       floorNumber: 1,
       format: 'singles',
-      seedKey: 'weekly-tower-2026-W51',
+      seedKey: 'daily-tower-2026-12-17',
     });
     const bossB = buildRoguelikeBossForFloor({
       floorNumber: 1,
       format: 'doubles',
-      seedKey: 'weekly-tower-2026-W52',
+      seedKey: 'daily-tower-2026-12-18',
     });
-    // Mesmo elenco global da IA na mesma semana (inclusive entre Singles e Doubles)
+    // Mesmo elenco global da IA no mesmo dia (inclusive entre Singles e Doubles)
     expect(bossA.preview.map((p) => p.species)).toEqual(
       bossASingles.preview.map((p) => p.species)
     );
-    // Troca o elenco global na semana seguinte
+    // Troca o elenco global no dia seguinte
     expect(bossA.pokePasteText).not.toBe(bossB.pokePasteText);
+
+    // ZERO Protect em todos os 15 andares da IA (Singles e Doubles)
+    for (let floor = 1; floor <= 15; floor++) {
+      for (const fmt of ['singles', 'doubles']) {
+        const boss = buildRoguelikeBossForFloor({
+          floorNumber: floor,
+          format: fmt,
+          seedKey: 'daily-tower-2026-12-18',
+        });
+        expect(boss.pokePasteText).not.toMatch(/^\-\s*(Protect|Detect)\s*$/mi);
+        for (const mon of boss.preview) {
+          expect(
+            mon.moves.map((m) => m.toLowerCase()),
+            `Protect encontrado no Chefe Andar ${floor} (${fmt}) - ${mon.species}`
+          ).not.toContain('protect');
+        }
+      }
+    }
+
+    // ZERO Protect nos times adversários da IA do Desafio Diário (Singles e Doubles)
+    for (const fmt of ['singles', 'doubles']) {
+      for (const dateKey of ['2026-12-17', '2026-12-18', '2026-12-19']) {
+        const daily = getDailyChallengeForDate(dateKey, fmt, 'user-check');
+        expect(daily.opponentTeamPaste).not.toMatch(/^\-\s*(Protect|Detect)\s*$/mi);
+        for (const mon of daily.opponentPreview) {
+          expect(
+            mon.moves.map((m) => m.toLowerCase()),
+            `Protect encontrado no oponente IA Diário ${dateKey} (${fmt}) - ${mon.species}`
+          ).not.toContain('protect');
+        }
+      }
+    }
   });
 
   it('evolução automática roguelike e random seletivo funcionam conforme progressão', () => {
@@ -474,12 +519,697 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
     expect(towerStatus.isCompleted).toBe(true);
     expect(towerStatus.resultSummary.tower).toBeTruthy();
 
-    // Verifica que overview traz weekly da Torre e placar entre amigos ordena por Streak
+    // Verifica que overview traz rotação diária da Torre e placar entre amigos ordena por Streak
     const overview = await manager.getOverviewForUser('u1', 'TreinadorTeste');
     expect(overview.tower.weekly).toBeTruthy();
-    expect(overview.tower.weekly.weekKey).toMatch(/^\d{4}-W\d{2}$/);
+    expect(overview.tower.weekly.weekKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(overview.friendsLeaderboard[0].userId).toBe('u-friend');
     expect(overview.friendsLeaderboard[0].currentStreak).toBe(5);
     expect(overview.friendsLeaderboard.map((r) => r.userId)).not.toContain('u-stranger');
   }, 25000);
+
+  it('remove completamente Terastallization do PvE (regras, payloads, comandos e zero Tera Blast)', async () => {
+    expect(ROGUELIKE_SINGLES_FORMAT).toContain('Terastal Clause');
+    expect(ROGUELIKE_DOUBLES_FORMAT).toContain('Terastal Clause');
+
+    // Nenhum moveset da Torre ou do Pool Balanceado pode conter Tera Blast
+    for (const line of ROGUELIKE_EVOLUTION_LINES) {
+      for (const stage of line.stages) {
+        const variants = stage.branches ? Object.values(stage.branches) : [stage];
+        for (const variant of variants) {
+          for (const fmt of ['singlesSets', 'doublesSets']) {
+            for (const set of variant[fmt] || []) {
+              expect(
+                set.moves.map((m) => m.toLowerCase()),
+                `Tera Blast encontrado em ${variant.species} (${fmt})`
+              ).not.toContain('tera blast');
+            }
+          }
+        }
+      }
+    }
+    for (const entry of BALANCED_POKEMON_POOL) {
+      for (const fmt of ['singles', 'doubles']) {
+        const variants = getMovesetVariantsForPoolEntry(entry, fmt);
+        for (const set of variants) {
+          expect(
+            set.moves.map((m) => m.toLowerCase()),
+            `Tera Blast encontrado no pool ${entry.species} (${fmt})`
+          ).not.toContain('tera blast');
+        }
+      }
+    }
+
+    // Inicia batalha PvE real no Showdown local e verifica ausência de canTerastallize no |request|
+    const localServer = createShowdownLocalServer({});
+    const teamA = buildRoguelikePartyPokePaste(
+      [{ lineId: 'trapinch', stageIndex: 2, battlesWon: 6 }],
+      'singles'
+    );
+    const teamB = buildRoguelikePartyPokePaste(
+      [{ lineId: 'growlithe-hisui', stageIndex: 1, battlesWon: 6 }],
+      'singles'
+    );
+    const started = await localServer.startPvEBattle({
+      format: ROGUELIKE_SINGLES_FORMAT,
+      p1Nick: 'PlayerPvE',
+      p2Nick: 'BossPvE',
+      p1TeamPaste: teamA,
+      p2TeamPaste: teamB,
+    });
+    const room = localServer.rooms.get(started.roomId);
+    expect(room).toBeTruthy();
+    const deadline = Date.now() + 5000;
+    while (!room.lastRequest.p1 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    expect(room.lastRequest.p1).toBeTruthy();
+    const reqJson = JSON.parse(room.lastRequest.p1.slice('|request|'.length));
+    expect(reqJson.active?.[0]?.canTerastallize).toBeUndefined();
+    expect(reqJson.active?.[0]?.canTerastall).toBeUndefined();
+    for (const p of reqJson.side?.pokemon || []) {
+      expect(p.teraType).toBeUndefined();
+    }
+
+    // Enviar comando com terastallize deve ter o sufixo removido pelo servidor PvE
+    const fakeClient = { userid: room.p1Id, nick: 'PlayerPvE', ws: { readyState: 1, OPEN: 1, send: () => {} }, rooms: new Set([room.roomId]) };
+    localServer.handleRoomCommand(fakeClient, room.roomId, '/choose move 1 terastallize');
+    await room.stream.write('>p2 move 1');
+    await new Promise((r) => setTimeout(r, 80));
+    const joinedLogs = room.publicLogs.join('\n');
+    expect(joinedLogs).not.toContain('|-terastallize|');
+  });
+
+  it('todos os Pokémon da Torre e do Pool Balanceado possuem 2+ movesets distintos e legais', () => {
+    for (const line of ROGUELIKE_EVOLUTION_LINES) {
+      for (const stage of line.stages) {
+        const variants = stage.branches ? Object.values(stage.branches) : [stage];
+        for (const variant of variants) {
+          const sp = Dex.species.get(variant.species);
+          expect(sp.exists, `Espécie inválida: ${variant.species}`).toBe(true);
+          const allowedAbilities = Object.values(sp.abilities);
+
+          for (const key of ['singlesSets', 'doublesSets']) {
+            const sets = variant[key];
+            expect(sets.length, `${variant.species} ${key} precisa de >= 2 sets`).toBeGreaterThanOrEqual(2);
+            const sigs = new Set();
+            for (const set of sets) {
+              expect(
+                allowedAbilities,
+                `Habilidade inválida ${set.ability} em ${variant.species}`
+              ).toContain(set.ability);
+              expect(set.moves).toHaveLength(4);
+              for (const mv of set.moves) {
+                expect(
+                  isMoveLegalForSpecies(variant.species, mv),
+                  `Golpe ilegal "${mv}" em ${variant.species} (${key})`
+                ).toBe(true);
+              }
+              sigs.add(set.moves.slice().sort().join('|') + '@' + set.item);
+            }
+            expect(sigs.size, `${variant.species} ${key} precisa de variação real`).toBeGreaterThanOrEqual(2);
+          }
+        }
+      }
+    }
+
+    for (const entry of BALANCED_POKEMON_POOL) {
+      for (const fmt of ['singles', 'doubles']) {
+        const variants = getMovesetVariantsForPoolEntry(entry, fmt);
+        expect(variants.length, `Pool ${entry.species} ${fmt} precisa de >= 2 sets`).toBeGreaterThanOrEqual(2);
+        for (const set of variants) {
+          expect(set.moves).toHaveLength(4);
+          for (const mv of set.moves) {
+            expect(
+              isMoveLegalForSpecies(entry.species, mv),
+              `Golpe ilegal "${mv}" no pool ${entry.species} (${fmt})`
+            ).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('IA reconhece habilidades únicas (Gastly -> Levitate), respeita ocultas e aprende por experiência durante toda a batalha', () => {
+    // 1. Conhecimento público legítimo: Gastly só tem Levitate
+    expect(getGuaranteedSpeciesAbilityId('Gastly')).toBe('levitate');
+    expect(getGuaranteedSpeciesAbilityId('Rotom-Wash')).toBe('levitate');
+    // Multi-habilidade: NÃO pode roubar info oculta antes da revelação
+    expect(getGuaranteedSpeciesAbilityId('Bronzong')).toBeFalsy();
+    expect(getGuaranteedSpeciesAbilityId('Gastrodon')).toBeFalsy();
+
+    const aiGastly = new CompetitiveBattleAI({ side: 'p2', difficulty: 'master', seed: 42 });
+    aiGastly.observeProtocol([
+      '|gametype|singles',
+      '|switch|p1a: Gastly|Gastly, L50|100/100',
+      '|switch|p2a: Excadrill|Excadrill, L50|100/100',
+      '|turn|1',
+    ]);
+    const vsGastly = aiGastly.chooseAction({
+      active: [
+        {
+          moves: [
+            { move: 'Earthquake', id: 'earthquake', target: 'allAdjacent' },
+            { move: 'Iron Head', id: 'ironhead', target: 'normal' },
+          ],
+        },
+      ],
+      side: {
+        pokemon: [
+          {
+            details: 'Excadrill, L50',
+            condition: '185/185',
+            active: true,
+            stats: { atk: 187, def: 80, spa: 63, spd: 85, spe: 154 },
+            moves: ['earthquake', 'ironhead'],
+            baseAbility: 'sandrush',
+            item: 'focussash',
+          },
+        ],
+      },
+    });
+    // Deve escolher Iron Head (move 2), nunca Earthquake (move 1) contra Gastly
+    expect(vsGastly).toBe('move 2');
+
+    // 2. Aprendizado por experiência contra Bronzong (pode ter Levitate ou Heatproof)
+    const aiLearn = new CompetitiveBattleAI({ side: 'p2', difficulty: 'master', seed: 42 });
+    aiLearn.observeProtocol([
+      '|gametype|singles',
+      '|switch|p1a: Bronzong|Bronzong, L50|100/100',
+      '|switch|p2a: Garchomp|Garchomp, L50|100/100',
+      '|turn|1',
+    ]);
+    // Antes de descobrir Levitate, Earthquake parece forte contra Steel
+    const reqVsBronzong = {
+      active: [
+        {
+          moves: [
+            { move: 'Earthquake', id: 'earthquake', target: 'allAdjacent' },
+            { move: 'Crunch', id: 'crunch', target: 'normal' },
+          ],
+        },
+      ],
+      side: {
+        pokemon: [
+          {
+            details: 'Garchomp, L50',
+            condition: '183/183',
+            active: true,
+            stats: { atk: 182, def: 115, spa: 90, spd: 105, spe: 169 },
+            moves: ['earthquake', 'crunch'],
+            baseAbility: 'roughskin',
+            item: 'lifeorb',
+          },
+        ],
+      },
+    };
+    expect(aiLearn.chooseAction(reqVsBronzong)).toBe('move 1');
+
+    // IA tenta Earthquake, erra por imunidade e aprende que este Bronzong tem Levitate
+    aiLearn.observeProtocol([
+      '|move|p2a: Garchomp|Earthquake|p1a: Bronzong',
+      '|-immune|p1a: Bronzong|[from] ability: Levitate',
+      '|turn|2',
+      // Mesmo se Bronzong sair e voltar depois, a IA lembra durante toda a batalha!
+      '|switch|p1a: Incineroar|Incineroar, L50|100/100',
+      '|turn|3',
+      '|switch|p1a: Bronzong|Bronzong, L50|100/100',
+      '|turn|4',
+    ]);
+    expect(aiLearn.chooseAction(reqVsBronzong)).toBe('move 2');
+
+    // 3. Aprendizado por cura/absorção (Gastrodon Storm Drain)
+    const aiStorm = new CompetitiveBattleAI({ side: 'p2', difficulty: 'master', seed: 11 });
+    aiStorm.observeProtocol([
+      '|gametype|singles',
+      '|switch|p1a: Gastrodon|Gastrodon, L50|100/100',
+      '|switch|p2a: Milotic|Milotic, L50|100/100',
+      '|turn|1',
+      '|move|p2a: Milotic|Scald|p1a: Gastrodon',
+      '|-ability|p1a: Gastrodon|Storm Drain|boost',
+      '|-boost|p1a: Gastrodon|spa|1',
+      '|turn|2',
+    ]);
+    const choiceVsGastrodon = aiStorm.chooseAction({
+      active: [
+        {
+          moves: [
+            { move: 'Scald', id: 'scald', target: 'normal' },
+            { move: 'Ice Beam', id: 'icebeam', target: 'normal' },
+          ],
+        },
+      ],
+      side: {
+        pokemon: [
+          {
+            details: 'Milotic, L50',
+            condition: '202/202',
+            active: true,
+            stats: { atk: 72, def: 144, spa: 120, spd: 145, spe: 101 },
+            moves: ['scald', 'icebeam'],
+            baseAbility: 'competitive',
+            item: 'leftovers',
+          },
+        ],
+      },
+    });
+    expect(choiceVsGastrodon).toBe('move 2');
+  });
+
+  it('IA nunca combina Helping Hand + Protect/Status/Fake Out em Doubles e evita Protect sem sentido em Singles', () => {
+    const aiDoubles = new CompetitiveBattleAI({ side: 'p2', difficulty: 'master', seed: 7 });
+    aiDoubles.observeProtocol([
+      '|gametype|doubles',
+      '|switch|p1a: Garchomp|Garchomp, L50|100/100',
+      '|switch|p1b: Arcanine|Arcanine, L50|100/100',
+      '|switch|p2a: Clefairy|Clefairy, L50|100/100',
+      '|switch|p2b: Flutter Mane|Flutter Mane, L50|100/100',
+      '|turn|1',
+    ]);
+    const doublesChoice = aiDoubles.chooseAction({
+      active: [
+        {
+          moves: [
+            { move: 'Helping Hand', id: 'helpinghand', target: 'adjacentAlly' },
+            { move: 'Dazzling Gleam', id: 'dazzlinggleam', target: 'allAdjacentFoes' },
+          ],
+        },
+        {
+          moves: [
+            { move: 'Protect', id: 'protect', target: 'self' },
+            { move: 'Moonblast', id: 'moonblast', target: 'normal' },
+          ],
+        },
+      ],
+      side: {
+        pokemon: [
+          {
+            details: 'Clefairy, L50',
+            condition: '177/177',
+            active: true,
+            stats: { atk: 58, def: 110, spa: 80, spd: 85, spe: 55 },
+            moves: ['helpinghand', 'dazzlinggleam'],
+            baseAbility: 'friendguard',
+            item: 'eviolite',
+          },
+          {
+            details: 'Flutter Mane, L50',
+            condition: '131/131',
+            active: true,
+            stats: { atk: 67, def: 75, spa: 187, spd: 155, spe: 205 },
+            moves: ['protect', 'moonblast'],
+            baseAbility: 'protosynthesis',
+            item: 'choicespecs',
+          },
+        ],
+      },
+    });
+    // Helping Hand (move 1) jamais pode ser pareado com Protect (move 1)
+    expect(doublesChoice).not.toMatch(/^move 1\b.*,\s*move 1\b/);
+
+    // Singles: sem Leftovers/Wish/burn no alvo, IA ataca ao invés de spamar Protect
+    const aiSingles = new CompetitiveBattleAI({ side: 'p2', difficulty: 'master', seed: 13 });
+    aiSingles.observeProtocol([
+      '|gametype|singles',
+      '|switch|p1a: Scizor|Scizor, L50|100/100',
+      '|switch|p2a: Arcanine|Arcanine, L50|100/100',
+      '|turn|1',
+    ]);
+    const singlesChoice = aiSingles.chooseAction({
+      active: [
+        {
+          moves: [
+            { move: 'Protect', id: 'protect', target: 'self' },
+            { move: 'Flare Blitz', id: 'flareblitz', target: 'normal' },
+          ],
+        },
+      ],
+      side: {
+        pokemon: [
+          {
+            details: 'Arcanine, L50',
+            condition: '165/165',
+            active: true,
+            stats: { atk: 162, def: 100, spa: 120, spd: 100, spe: 161 },
+            moves: ['protect', 'flareblitz'],
+            baseAbility: 'intimidate',
+            item: 'lifeorb',
+          },
+        ],
+      },
+    });
+    expect(singlesChoice).toBe('move 2');
+  });
+
+  it('evoluções ramificadas (Scyther -> Scizor/Kleavor), regra Andar 7+ 100% evoluído, loja de moedas e sprites Hisui', async () => {
+    // 1. Sprites Hisui e formas alternativas retornam spriteId exato do Showdown
+    const hisuiChecks = [
+      [{ lineId: 'growlithe-hisui', stageIndex: 1, battlesWon: 4 }, 'arcanine-hisui'],
+      [{ lineId: 'oshawott', stageIndex: 2, battlesWon: 6 }, 'samurott-hisui'],
+      [{ lineId: 'goomy', stageIndex: 2, branchId: 'goodra-hisui', battlesWon: 6 }, 'goodra-hisui'],
+      [{ lineId: 'cyndaquil', stageIndex: 2, battlesWon: 6 }, 'typhlosion-hisui'],
+      [{ lineId: 'zorua-hisui', stageIndex: 1, battlesWon: 4 }, 'zoroark-hisui'],
+      [{ lineId: 'wooper-paldea', stageIndex: 0, battlesWon: 0 }, 'wooper-paldea'],
+      [{ lineId: 'scyther', stageIndex: 1, branchId: 'kleavor', battlesWon: 4 }, 'kleavor'],
+    ];
+    for (const [member, expectedSpriteId] of hisuiChecks) {
+      const preview = buildMemberPreview(member, 'singles');
+      expect(preview.spriteId).toBe(expectedSpriteId);
+      const paste = buildRoguelikePartyPokePaste([member], 'singles');
+      const parsed = parseTeamPreviewSummary(paste);
+      expect(parsed[0].spriteId).toBe(expectedSpriteId);
+    }
+
+    // 2. Andar 7+: ZERO Pokémon não evoluídos nos chefes da IA e nos recrutamentos
+    for (let floor = 7; floor <= 15; floor++) {
+      for (const fmt of ['singles', 'doubles']) {
+        const boss = buildRoguelikeBossForFloor({
+          floorNumber: floor,
+          format: fmt,
+          seedKey: 'floor7-rule-check',
+        });
+        for (const mon of boss.preview) {
+          const sp = Dex.species.get(mon.species);
+          expect(
+            sp.evos?.length || 0,
+            `Boss Andar ${floor} (${fmt}) trouxe não evoluído: ${mon.species}`
+          ).toBe(0);
+        }
+
+        const recruits = rollSelectiveRandomChoices({
+          party: [],
+          floorNumber: floor,
+          format: fmt,
+          seedKey: `floor7-recruit-${floor}-${fmt}`,
+          count: 3,
+        });
+        for (const rec of recruits) {
+          const sp = Dex.species.get(rec.species);
+          expect(
+            sp.evos?.length || 0,
+            `Recruta Andar ${floor} (${fmt}) trouxe não evoluído: ${rec.species}`
+          ).toBe(0);
+        }
+      }
+    }
+
+    // 3. Ao concluir o Andar 6 (entrando no Andar 7), membros pendentes evoluem automaticamente
+    // e ramificados (ex: Scyther) geram pendingBranchEvolutions para escolha do jogador
+    const stepFloor6 = advancePartyEvolutions({
+      party: [
+        { lineId: 'trapinch', stageIndex: 0, battlesWon: 0 },
+        { lineId: 'scyther', stageIndex: 0, battlesWon: 0 },
+      ],
+      clearedFloor: 6,
+      format: 'singles',
+    });
+    expect(stepFloor6.nextParty[0].stageIndex).toBe(2); // Trapinch -> Flygon automaticamente
+    expect(stepFloor6.pendingBranchEvolutions).toHaveLength(1);
+    expect(stepFloor6.pendingBranchEvolutions[0].lineId).toBe('scyther');
+    expect(
+      stepFloor6.pendingBranchEvolutions[0].options.map((o) => o.preview.species).sort()
+    ).toEqual(['Kleavor', 'Scizor']);
+
+    // 4. Fluxo completo no PvEManager: escolher evolução ramificada + comprar item e golpe na loja
+    const localServer = createShowdownLocalServer({});
+    const profiles = new Map();
+    const storage = {
+      async getPvEProfile(uid) { return profiles.get(uid) || null; },
+      async getPvEProfilesForUsers(uids) { return uids.map((u) => profiles.get(u)).filter(Boolean); },
+      async savePvEProfile(p) { profiles.set(p.userId, p); },
+      async getPvEDailyEntry() { return null; },
+      async getPvEDailyEntriesForUsers() { return []; },
+      async savePvEDailyEntry() {},
+      async getAcceptedFriendsForUser() { return []; },
+    };
+    const manager = new PvEManager({ showdownLocalServer: localServer, storage, aiDecisionDelayMs: 0 });
+    await manager.startTowerRun({ userId: 'u-shop', format: 'singles' });
+    const profile = await storage.getPvEProfile('u-shop');
+    // Coloca a run em reward_draft com moedas, Scyther pendente de ramo e Flygon no time
+    profile.towerRun.phase = 'reward_draft';
+    profile.towerRun.currentFloor = 7;
+    profile.towerRun.highestFloorCleared = 6;
+    profile.towerRun.coins = 300;
+    profile.towerRun.lastCoinsEarned = 165;
+    profile.towerRun.party = [
+      { lineId: 'trapinch', stageIndex: 2, battlesWon: 6, setIndex: 0 },
+      { lineId: 'scyther', stageIndex: 0, battlesWon: 6, setIndex: 0 },
+    ];
+    profile.towerRun.pendingBranchEvolutions = stepFloor6.pendingBranchEvolutions;
+    profile.towerRun.pendingChoices = rollSelectiveRandomChoices({
+      party: profile.towerRun.party,
+      floorNumber: 7,
+      format: 'singles',
+      seedKey: 'shop-test',
+      count: 3,
+    });
+    await storage.savePvEProfile(profile);
+
+    // Não permite avançar reward_draft antes de resolver a evolução ramificada
+    await expect(
+      manager.pickTowerChoice({
+        userId: 'u-shop',
+        choiceId: profile.towerRun.pendingChoices[0].choiceId,
+      })
+    ).rejects.toThrow(/ramificada/i);
+
+    // Escolhe evoluir Scyther -> Kleavor
+    const evolved = await manager.chooseTowerBranchEvolution({
+      userId: 'u-shop',
+      partyIndex: 1,
+      branchId: 'kleavor',
+    });
+    expect(evolved.towerRun.pendingBranchEvolutions).toHaveLength(0);
+    expect(evolved.towerRun.party[1].species).toBe('Kleavor');
+    expect(evolved.towerRun.party[1].spriteId).toBe('kleavor');
+    expect(evolved.towerRun.shop).toBeTruthy();
+    expect(evolved.towerRun.shop.items).toHaveLength(TOWER_SHOP_STOCK_SIZE);
+
+    // Estoque da loja sorteia itens competitivos aleatórios diferentes entre andares
+    const otherFloorStock = rollTowerShopItems({
+      seedKey: 'different-floor-seed',
+      format: 'singles',
+      party: profile.towerRun.party,
+      count: TOWER_SHOP_STOCK_SIZE,
+    });
+    expect(otherFloorStock).toHaveLength(TOWER_SHOP_STOCK_SIZE);
+    const currentNames = evolved.towerRun.shop.items.map((it) => it.name).sort().join(',');
+    const otherNames = otherFloorStock.map((it) => it.name).sort().join(',');
+    expect(currentNames).not.toBe(otherNames);
+
+    // Rejeita item fora do estoque aleatório atual do andar
+    const rolledNameSet = new Set(evolved.towerRun.shop.items.map((it) => it.name));
+    const unrolledItem = TOWER_SHOP_ITEMS.find(
+      (it) => !rolledNameSet.has(it.name) && it.name !== evolved.towerRun.party[0].item
+    );
+    expect(unrolledItem).toBeTruthy();
+    await expect(
+      manager.buyTowerShop({
+        userId: 'u-shop',
+        kind: 'item',
+        partyIndex: 0,
+        itemName: unrolledItem.name,
+      })
+    ).rejects.toThrow(/estoque/i);
+
+    // Compra troca de item do estoque sorteado no Flygon (70 moedas)
+    const buyableItem = evolved.towerRun.shop.items.find(
+      (it) =>
+        it.name !== evolved.towerRun.party[0].item &&
+        it.name !== 'Assault Vest' &&
+        !it.requiresNotFullyEvolved
+    );
+    expect(buyableItem).toBeTruthy();
+    const afterItem = await manager.buyTowerShop({
+      userId: 'u-shop',
+      kind: 'item',
+      partyIndex: 0,
+      itemName: buyableItem.name,
+    });
+    expect(afterItem.towerRun.coins).toBe(300 - TOWER_SHOP_COSTS.itemSwap);
+    expect(afterItem.towerRun.party[0].item).toBe(buyableItem.name);
+
+    // Rejeita golpe ilegal na loja (Spore no Flygon)
+    await expect(
+      manager.buyTowerShop({
+        userId: 'u-shop',
+        kind: 'move',
+        partyIndex: 0,
+        moveSlotIndex: 3,
+        moveName: 'Spore',
+      })
+    ).rejects.toThrow(/não pode aprender/i);
+
+    // Compra golpe legal da loja no Flygon (90 moedas)
+    const legalOptions = getCuratedShopMovesForMember(
+      { lineId: 'trapinch', stageIndex: 2, battlesWon: 6, setIndex: 0 },
+      'singles'
+    );
+    expect(legalOptions.length).toBeGreaterThan(0);
+    const chosenMove = legalOptions[0].name;
+    const afterMove = await manager.buyTowerShop({
+      userId: 'u-shop',
+      kind: 'move',
+      partyIndex: 0,
+      moveSlotIndex: 3,
+      moveName: chosenMove,
+    });
+    expect(afterMove.towerRun.coins).toBe(300 - TOWER_SHOP_COSTS.itemSwap - TOWER_SHOP_COSTS.moveSwap);
+    expect(afterMove.towerRun.party[0].moves[3]).toBe(chosenMove);
+
+    // Rejeita habilidade ilegal na loja (Wonder Guard no Kleavor)
+    await expect(
+      manager.buyTowerShop({
+        userId: 'u-shop',
+        kind: 'ability',
+        partyIndex: 1,
+        abilityName: 'Wonder Guard',
+      })
+    ).rejects.toThrow(/habilidade/i);
+
+    // Compra troca de habilidade legal no Kleavor (80 moedas)
+    const kleavorAbilities = afterMove.towerRun.shop.abilityOptionsByPartyIndex[1];
+    expect(kleavorAbilities.length).toBeGreaterThanOrEqual(2);
+    const currentKleavorAbility = afterMove.towerRun.party[1].ability;
+    const altAbility = kleavorAbilities.find((ab) => ab.name !== currentKleavorAbility);
+    expect(altAbility).toBeTruthy();
+
+    const afterAbility = await manager.buyTowerShop({
+      userId: 'u-shop',
+      kind: 'ability',
+      partyIndex: 1,
+      abilityName: altAbility.name,
+    });
+    expect(afterAbility.towerRun.coins).toBe(
+      300 - TOWER_SHOP_COSTS.itemSwap - TOWER_SHOP_COSTS.moveSwap - TOWER_SHOP_COSTS.abilitySwap
+    );
+    expect(afterAbility.towerRun.party[1].ability).toBe(altAbility.name);
+
+    const updatedProfile = await storage.getPvEProfile('u-shop');
+    const updatedPaste = buildRoguelikePartyPokePaste(updatedProfile.towerRun.party, 'singles');
+    expect(updatedPaste).toContain(`Ability: ${altAbility.name}`);
+    expect(validateTeamAgainstFormat(updatedPaste, ROGUELIKE_SINGLES_FORMAT)).toEqual([]);
+
+    // Escolher o Pokémon de recrutamento NÃO pula a loja automaticamente
+    const recruitChoiceId = afterAbility.towerRun.pendingChoices[0].choiceId;
+    const afterRecruit = await manager.pickTowerChoice({
+      userId: 'u-shop',
+      choiceId: recruitChoiceId,
+    });
+    expect(afterRecruit.towerRun.phase).toBe('reward_draft');
+    expect(afterRecruit.towerRun.pendingChoices).toHaveLength(0);
+    expect(afterRecruit.towerRun.shop.available).toBe(true);
+    expect(afterRecruit.towerRun.party).toHaveLength(3);
+
+    // Só sai da tela da loja quando o jogador clicar explicitamente em Avançar (proceed: true)
+    const afterProceed = await manager.pickTowerChoice({
+      userId: 'u-shop',
+      proceed: true,
+    });
+    expect(afterProceed.towerRun.phase).toBe('ready');
+  });
+
+  it('batalhas Doubles PvE (Desafio Diário e Torre Roguelike) usam Bring-6 Pick-4 e a IA escolhe exatamente 4 Pokémon', () => {
+    expect(ROGUELIKE_DOUBLES_FORMAT).toContain('Picked Team Size=4');
+    expect(ROGUELIKE_DOUBLES_FORMAT).toContain('Terastal Clause');
+
+    const ai = new CompetitiveBattleAI({
+      aiSideId: 'p2',
+      opponentSideId: 'p1',
+      format: 'doubles',
+      difficulty: 'elite',
+    });
+    const pickCmd = ai.chooseAction({
+      teamPreview: true,
+      maxChosenTeamSize: 4,
+      side: {
+        id: 'p2',
+        pokemon: [
+          { ident: 'p2: Incineroar', details: 'Incineroar, L50, M', condition: '100/100', active: false, stats: { atk: 135, def: 110, spa: 90, spd: 110, spe: 80 }, moves: ['fakeout', 'flareblitz', 'knockoff', 'partingshot'], baseAbility: 'intimidate', item: 'sitrusberry' },
+          { ident: 'p2: Flutter Mane', details: 'Flutter Mane, L50', condition: '100/100', active: false, stats: { atk: 55, def: 75, spa: 187, spd: 155, spe: 205 }, moves: ['moonblast', 'shadowball', 'dazzlinggleam', 'icywind'], baseAbility: 'protosynthesis', item: 'focusash' },
+          { ident: 'p2: Rillaboom', details: 'Rillaboom, L50, M', condition: '100/100', active: false, stats: { atk: 175, def: 110, spa: 72, spd: 95, spe: 105 }, moves: ['fakeout', 'grassyglide', 'woodhammer', 'uturn'], baseAbility: 'grassysurge', item: 'assaultvest' },
+          { ident: 'p2: Landorus', details: 'Landorus-Therian, L50, M', condition: '100/100', active: false, stats: { atk: 197, def: 110, spa: 112, spd: 100, spe: 143 }, moves: ['stompingtantrum', 'rockslide', 'uturn', 'crunch'], baseAbility: 'intimidate', item: 'choicescarf' },
+          { ident: 'p2: Amoonguss', details: 'Amoonguss, L50, F', condition: '100/100', active: false, stats: { atk: 85, def: 120, spa: 105, spd: 115, spe: 50 }, moves: ['spore', 'ragepowder', 'pollenpuff', 'sludgebomb'], baseAbility: 'regenerator', item: 'rockyhelmet' },
+          { ident: 'p2: Chien-Pao', details: 'Chien-Pao, L50', condition: '100/100', active: false, stats: { atk: 172, def: 100, spa: 99, spd: 85, spe: 205 }, moves: ['iciclecrash', 'suckerpunch', 'sacredsword', 'iceshard'], baseAbility: 'swordofruin', item: 'lifeorb' },
+        ],
+      },
+    });
+    expect(pickCmd).toMatch(/^team [1-6]{4}$/);
+    const digits = pickCmd.replace('team ', '').split('');
+    expect(new Set(digits).size).toBe(4);
+  });
+
+  it('memória da Torre suporta até 3 saves por conta (inclusive de dias anteriores), pausar, continuar e apagar', async () => {
+    const localServer = createShowdownLocalServer({});
+    const profiles = new Map();
+    const storage = {
+      async getPvEProfile(uid) { return profiles.get(uid) || null; },
+      async getPvEProfilesForUsers(uids) { return uids.map((u) => profiles.get(u)).filter(Boolean); },
+      async savePvEProfile(p) { profiles.set(p.userId, p); },
+      async getPvEDailyEntry() { return null; },
+      async getPvEDailyEntriesForUsers() { return []; },
+      async savePvEDailyEntry() {},
+      async getAcceptedFriendsForUser() { return []; },
+    };
+    const manager = new PvEManager({ showdownLocalServer: localServer, storage, aiDecisionDelayMs: 0 });
+
+    // 1. Cria Save #1 (Singles), escolhe 4 iniciais e simula que foi salvo em um dia anterior
+    const s1 = await manager.startTowerRun({ userId: 'u-saves', format: 'singles' });
+    await manager.pickTowerChoice({
+      userId: 'u-saves',
+      choiceIds: s1.towerRun.pendingChoices.slice(0, 4).map((c) => c.choiceId),
+    });
+    const prof1 = await storage.getPvEProfile('u-saves');
+    prof1.towerRun.dateKey = '2026-12-10';
+    prof1.towerRun.weekKey = '2026-12-10';
+    prof1.towerSaves = prof1.towerSaves.map((r) =>
+      r.runId === s1.towerRun.runId ? { ...r, dateKey: '2026-12-10', weekKey: '2026-12-10' } : r
+    );
+    await storage.savePvEProfile(prof1);
+
+    // Recarrega o overview (simulando fechar o site e voltar em outro dia) — Save #1 permanece ativo!
+    const overviewAfterReopen = await manager.getOverviewForUser('u-saves', 'JogadorSaves');
+    expect(overviewAfterReopen.tower.activeRun?.runId).toBe(s1.towerRun.runId);
+    expect(overviewAfterReopen.tower.activeRun?.dateKey).toBe('2026-12-10');
+    expect(overviewAfterReopen.tower.activeRun?.isToday).toBe(false);
+    expect(overviewAfterReopen.tower.savedRuns).toHaveLength(1);
+    expect(overviewAfterReopen.tower.maxSaves).toBe(3);
+
+    // 2. Pausa Save #1 (sem apagar) e cria Save #2 (Doubles) e Save #3 (Singles)
+    const paused = await manager.pauseTowerRun({ userId: 'u-saves' });
+    expect(paused.towerRun).toBeNull();
+    expect(paused.savedRuns).toHaveLength(1);
+
+    const s2 = await manager.startTowerRun({ userId: 'u-saves', format: 'doubles' });
+    expect(s2.savedRuns).toHaveLength(2);
+    await manager.pauseTowerRun({ userId: 'u-saves' });
+
+    const s3 = await manager.startTowerRun({ userId: 'u-saves', format: 'singles' });
+    expect(s3.savedRuns).toHaveLength(3);
+
+    // 3. Tentar criar um 4º save deve ser bloqueado até apagar um dos 3 existentes
+    await expect(
+      manager.startTowerRun({ userId: 'u-saves', format: 'doubles' })
+    ).rejects.toThrow(/Limite de 3 saves/i);
+
+    // 4. Carrega o Save #1 (de um dia anterior) e confirma que pode iniciar batalha normalmente
+    const loadedOld = await manager.loadTowerSave({ userId: 'u-saves', runId: s1.towerRun.runId });
+    expect(loadedOld.towerRun.runId).toBe(s1.towerRun.runId);
+    expect(loadedOld.towerRun.dateKey).toBe('2026-12-10');
+    const oldSession = await manager.startSession({
+      userId: 'u-saves',
+      username: 'JogadorSaves',
+      mode: 'tower',
+    });
+    expect(oldSession.battleRoomId).toBeTruthy();
+
+    // 5. Apaga Save #2 e verifica que libera vaga para iniciar um novo save
+    const afterDelete = await manager.deleteTowerSave({ userId: 'u-saves', runId: s2.towerRun.runId });
+    expect(afterDelete.savedRuns).toHaveLength(2);
+    expect(afterDelete.savedRuns.map((s) => s.runId)).not.toContain(s2.towerRun.runId);
+    expect(afterDelete.towerRun?.runId).toBe(s1.towerRun.runId);
+
+    const s4 = await manager.startTowerRun({ userId: 'u-saves', format: 'doubles' });
+    expect(s4.savedRuns).toHaveLength(3);
+  });
 });

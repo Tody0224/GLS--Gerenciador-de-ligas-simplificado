@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PvEPokemonPreview } from '../../../domain/models/pve';
-import { getPvESpriteUrl } from '../../../domain/pveRules';
+import { getPvESpriteCandidates } from '../../../domain/pveRules';
+import { ItemSprite } from '../../../components/pokemon/ItemSprite';
 
 interface PvEPokemonStripProps {
   pokemon: PvEPokemonPreview[];
@@ -15,7 +16,7 @@ export const PvEPokemonStrip: React.FC<PvEPokemonStripProps> = ({
   columns,
   emptyLabel = 'Sem Pokémon configurados.',
 }) => {
-  const [failedSprites, setFailedSprites] = useState<Record<string, boolean>>({});
+  const [spriteStepByKey, setSpriteStepByKey] = useState<Record<string, number>>({});
 
   if (!pokemon || pokemon.length === 0) {
     return <p className="text-xs text-[#8793A1]">{emptyLabel}</p>;
@@ -30,8 +31,11 @@ export const PvEPokemonStrip: React.FC<PvEPokemonStripProps> = ({
   return (
     <div className={gridClass}>
       {pokemon.map((mon, idx) => {
-        const key = `${mon.speciesId}-${idx}`;
-        const spriteUrl = failedSprites[key] ? null : getPvESpriteUrl(mon.dexNum);
+        const key = `${mon.speciesId}-${mon.spriteId || ''}-${idx}`;
+        const candidates = getPvESpriteCandidates(mon.dexNum, mon.spriteId, mon.species);
+        const step = spriteStepByKey[key] ?? 0;
+        const spriteUrl = candidates[step] ?? null;
+        const isPixelSprite = Boolean(spriteUrl && !spriteUrl.includes('/sprites/dex/'));
         return (
           <div
             key={key}
@@ -44,11 +48,11 @@ export const PvEPokemonStrip: React.FC<PvEPokemonStripProps> = ({
                   alt={mon.species}
                   loading="lazy"
                   className="w-10 h-10 object-contain"
-                  style={{ imageRendering: 'pixelated' }}
+                  style={isPixelSprite ? { imageRendering: 'pixelated' } : undefined}
                   onError={() =>
-                    setFailedSprites((prev) => ({
+                    setSpriteStepByKey((prev) => ({
                       ...prev,
-                      [key]: true,
+                      [key]: (prev[key] ?? 0) + 1,
                     }))
                   }
                 />
@@ -65,8 +69,15 @@ export const PvEPokemonStrip: React.FC<PvEPokemonStripProps> = ({
               </div>
               {detailed ? (
                 <>
-                  <div className="text-[11px] text-[#8793A1] truncate">
-                    {mon.item || 'Sem item'}
+                  <div className="text-[11px] text-[#8793A1] flex items-center gap-1 min-w-0">
+                    {mon.item && (
+                      <ItemSprite
+                        name={mon.item}
+                        className="w-4 h-4 object-contain shrink-0"
+                        loading="lazy"
+                      />
+                    )}
+                    <span className="truncate">{mon.item || 'Sem item'}</span>
                   </div>
                   {mon.moves.length > 0 && (
                     <div

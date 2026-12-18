@@ -22,12 +22,11 @@ const DIFFICULTY_LABELS = {
 };
 
 export const SINGLES_SHOWDOWN_FORMAT =
-  'gen9customgame@@@Species Clause,Sleep Clause Mod,OHKO Clause,Evasion Clause';
+  'gen9customgame@@@Species Clause,Sleep Clause Mod,OHKO Clause,Evasion Clause,Terastal Clause';
 export const DOUBLES_SHOWDOWN_FORMAT =
-  'gen9doublescustomgame@@@Species Clause,Item Clause=1,Picked Team Size=4,Adjust Level=50';
+  'gen9doublescustomgame@@@Species Clause,Item Clause=1,Picked Team Size=4,Adjust Level=50,Terastal Clause';
 export const ROGUELIKE_SINGLES_FORMAT = SINGLES_SHOWDOWN_FORMAT;
-export const ROGUELIKE_DOUBLES_FORMAT =
-  'gen9doublescustomgame@@@Species Clause,Item Clause=1,Adjust Level=50';
+export const ROGUELIKE_DOUBLES_FORMAT = DOUBLES_SHOWDOWN_FORMAT;
 
 // ======================================================
 // UTILITÁRIO DE EXTRAÇÃO DE PREVIEW DE POKÉPASTE
@@ -66,11 +65,12 @@ export function parseTeamPreviewSummary(pokePasteText) {
     return {
       species: sp && sp.exists ? sp.name : species,
       speciesId: sp && sp.exists ? sp.id : species.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      spriteId: sp && sp.exists && sp.spriteid ? sp.spriteid : species.toLowerCase().replace(/[^a-z0-9-]/g, ''),
       dexNum,
       types,
       item: itemRaw || null,
       ability: abilityLine ? abilityLine.replace(/^Ability:\s*/i, '').trim() : null,
-      teraType: teraLine ? teraLine.replace(/^Tera Type:\s*/i, '').trim() : null,
+      teraType: null,
       moves,
     };
   });
@@ -93,7 +93,7 @@ const DAILY_CHALLENGE_TEMPLATES = [
     opponentTitle: 'Estrategista de Duplas',
     archetype: 'Aleatório Balanceado',
     briefing: '',
-    rulesSummary: ['Doubles 4v4 (Team Preview de 6)', 'Nível ajustado para 50', 'Species Clause & Item Clause'],
+    rulesSummary: ['Doubles 4v4 (Team Preview de 6)', 'Nível ajustado para 50', 'Species & Item Clause', 'Sem Terastallization'],
     rentalTeamName: 'Rental Aleatório · Doubles VGC',
   },
   {
@@ -108,7 +108,7 @@ const DAILY_CHALLENGE_TEMPLATES = [
     opponentTitle: 'Analista Competitiva',
     archetype: 'Aleatório Balanceado',
     briefing: '',
-    rulesSummary: ['Singles 6v6', 'Species Clause & Sleep Clause', 'Terastallization liberada'],
+    rulesSummary: ['Singles 6v6', 'Species Clause & Sleep Clause', 'Sem Terastallization'],
     rentalTeamName: 'Rental Aleatório · Singles 6v6',
   },
   {
@@ -123,7 +123,7 @@ const DAILY_CHALLENGE_TEMPLATES = [
     opponentTitle: 'Mestra Tática',
     archetype: 'Aleatório Balanceado',
     briefing: '',
-    rulesSummary: ['Doubles 4v4 (Team Preview de 6)', 'Nível ajustado para 50', 'Species Clause & Item Clause'],
+    rulesSummary: ['Doubles 4v4 (Team Preview de 6)', 'Nível ajustado para 50', 'Species & Item Clause', 'Sem Terastallization'],
     rentalTeamName: 'Rental Aleatório · Doubles VGC',
   },
   {
@@ -138,7 +138,7 @@ const DAILY_CHALLENGE_TEMPLATES = [
     opponentTitle: 'Veterano da Liga',
     archetype: 'Aleatório Balanceado',
     briefing: '',
-    rulesSummary: ['Singles 6v6', 'Species Clause & Sleep Clause', 'Terastallization liberada'],
+    rulesSummary: ['Singles 6v6', 'Species Clause & Sleep Clause', 'Sem Terastallization'],
     rentalTeamName: 'Rental Aleatório · Singles 6v6',
   },
   {
@@ -153,7 +153,7 @@ const DAILY_CHALLENGE_TEMPLATES = [
     opponentTitle: 'Desafiante de Elite',
     archetype: 'Aleatório Balanceado',
     briefing: '',
-    rulesSummary: ['Doubles 4v4 (Team Preview de 6)', 'Nível ajustado para 50', 'Species Clause & Item Clause'],
+    rulesSummary: ['Doubles 4v4 (Team Preview de 6)', 'Nível ajustado para 50', 'Species & Item Clause', 'Sem Terastallization'],
     rentalTeamName: 'Rental Aleatório · Doubles VGC',
   },
   {
@@ -168,7 +168,7 @@ const DAILY_CHALLENGE_TEMPLATES = [
     opponentTitle: 'Desafiante da Fronteira',
     archetype: 'Aleatório Balanceado',
     briefing: '',
-    rulesSummary: ['Singles 6v6', 'Species Clause & Sleep Clause', 'Terastallization liberada'],
+    rulesSummary: ['Singles 6v6', 'Species Clause & Sleep Clause', 'Sem Terastallization'],
     rentalTeamName: 'Rental Aleatório · Singles 6v6',
   },
   {
@@ -183,7 +183,7 @@ const DAILY_CHALLENGE_TEMPLATES = [
     opponentTitle: 'Comandante da Fronteira',
     archetype: 'Aleatório Balanceado',
     briefing: '',
-    rulesSummary: ['Doubles 4v4 (Team Preview de 6)', 'Nível ajustado para 50', 'Species Clause & Item Clause'],
+    rulesSummary: ['Doubles 4v4 (Team Preview de 6)', 'Nível ajustado para 50', 'Species & Item Clause', 'Sem Terastallization'],
     rentalTeamName: 'Rental Aleatório · Doubles VGC',
   },
   {
@@ -198,7 +198,7 @@ const DAILY_CHALLENGE_TEMPLATES = [
     opponentTitle: 'Mestra da Arena',
     archetype: 'Aleatório Balanceado',
     briefing: '',
-    rulesSummary: ['Singles 6v6', 'Species Clause & Sleep Clause', 'Terastallization liberada'],
+    rulesSummary: ['Singles 6v6', 'Species Clause & Sleep Clause', 'Sem Terastallization'],
     rentalTeamName: 'Rental Aleatório · Singles 6v6',
   },
 ];
@@ -296,30 +296,59 @@ function getIsoWeekMondayUtc(year, week) {
   return new Date(week1Monday.getTime() + (week - 1) * 7 * 86400000);
 }
 
-export function getWeeklyTowerSummary(weekKey = getCurrentWeekKey()) {
-  const safeWeekKey =
-    typeof weekKey === 'string' && /^\d{4}-W\d{2}$/.test(weekKey)
-      ? weekKey
-      : getCurrentWeekKey();
-  const [yearStr, weekStr] = safeWeekKey.split('-W');
-  const year = Number(yearStr) || 2026;
-  const weekNumber = Number(weekStr) || 1;
-  const monday = getIsoWeekMondayUtc(year, weekNumber);
-  const sunday = new Date(monday.getTime() + 6 * 86400000);
+function parseDayIndexFromDateKey(dateKey) {
+  const [y, m, d] = String(dateKey || '2026-01-01').split('-').map(Number);
+  const utcMs = Date.UTC(y || 2026, (m || 1) - 1, d || 1);
+  return Math.floor(utcMs / 86400000);
+}
 
-  const fmt = (d) =>
-    `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-  const sequentialWeek = year * 53 + weekNumber;
-  const themeIndex = sequentialWeek % WEEKLY_TOWER_THEMES.length;
+export function getDailyTowerSummary(dateKey = getTodayDateKey()) {
+  const safeDateKey = isValidDateKey(dateKey) ? dateKey : getTodayDateKey();
+  const [yearStr, monthStr, dayStr] = safeDateKey.split('-');
+  const year = Number(yearStr) || 2026;
+  const month = Number(monthStr) || 1;
+  const day = Number(dayStr) || 1;
+
+  const dayIndex = parseDayIndexFromDateKey(safeDateKey);
+  const yearStartIndex = Math.floor(Date.UTC(year, 0, 1) / 86400000);
+  const dayOfYear = Math.max(1, dayIndex - yearStartIndex + 1);
+  const themeIndex = ((dayIndex % WEEKLY_TOWER_THEMES.length) + WEEKLY_TOWER_THEMES.length) % WEEKLY_TOWER_THEMES.length;
 
   return {
-    weekKey: safeWeekKey,
+    dateKey: safeDateKey,
+    weekKey: safeDateKey,
     year,
-    weekNumber,
+    dayOfYear,
+    weekNumber: dayOfYear,
     themeName: WEEKLY_TOWER_THEMES[themeIndex],
-    dateRangeLabel: `${fmt(monday)} a ${fmt(sunday)}`,
-    resetLabel: 'Troca toda segunda-feira',
+    dateRangeLabel: `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`,
+    resetLabel: 'Renova todos os dias à meia-noite',
   };
+}
+
+export function getWeeklyTowerSummary(cycleKey = getTodayDateKey()) {
+  if (typeof cycleKey === 'string' && /^\d{4}-W\d{2}$/.test(cycleKey)) {
+    const [yearStr, weekStr] = cycleKey.split('-W');
+    const year = Number(yearStr) || 2026;
+    const weekNumber = Number(weekStr) || 1;
+    const monday = getIsoWeekMondayUtc(year, weekNumber);
+    const sunday = new Date(monday.getTime() + 6 * 86400000);
+    const fmt = (d) =>
+      `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const sequentialWeek = year * 53 + weekNumber;
+    const themeIndex = sequentialWeek % WEEKLY_TOWER_THEMES.length;
+    return {
+      dateKey: cycleKey,
+      weekKey: cycleKey,
+      year,
+      dayOfYear: weekNumber,
+      weekNumber,
+      themeName: WEEKLY_TOWER_THEMES[themeIndex],
+      dateRangeLabel: `${fmt(monday)} a ${fmt(sunday)}`,
+      resetLabel: 'Renova todos os dias à meia-noite',
+    };
+  }
+  return getDailyTowerSummary(cycleKey);
 }
 
 export function isValidDateKey(dateKey) {
@@ -407,17 +436,20 @@ export function getTowerFloor(floorNumber, dateKey = getTodayDateKey()) {
   return floors.find((f) => f.floor === num) || null;
 }
 
-export function getTowerFloorMeta(floorNumber, weekKey = getCurrentWeekKey()) {
+export function getTowerFloorMeta(floorNumber, cycleKey = getTodayDateKey()) {
   const num = Math.max(1, Math.min(TOWER_FLOOR_DEFS.length, Number(floorNumber) || 1));
   const def = TOWER_FLOOR_DEFS.find((d) => d.floor === num) || TOWER_FLOOR_DEFS[0];
   const sector = TOWER_SECTORS.find((s) => s.id === def.sectorId) || TOWER_SECTORS[0];
 
-  // Rotaciona os chefes dentro de cada setor de forma garantida toda semana
+  // Rotaciona os chefes dentro de cada setor todo dia
   const sectorDefs = TOWER_FLOOR_DEFS.filter((d) => d.sectorId === sector.id);
   const localIdx = sectorDefs.findIndex((d) => d.floor === num);
-  const summary = getWeeklyTowerSummary(weekKey);
+  const summary = getWeeklyTowerSummary(cycleKey);
   const sectorIdx = TOWER_SECTORS.findIndex((s) => s.id === sector.id);
-  const shift = (summary.year * 53 + summary.weekNumber + Math.max(0, sectorIdx)) % sectorDefs.length;
+  const rotationCounter = isValidDateKey(summary.dateKey)
+    ? parseDayIndexFromDateKey(summary.dateKey)
+    : summary.year * 53 + summary.weekNumber;
+  const shift = (((rotationCounter + Math.max(0, sectorIdx)) % sectorDefs.length) + sectorDefs.length) % sectorDefs.length;
   const rotatedBossDef =
     localIdx >= 0 ? sectorDefs[(localIdx + shift) % sectorDefs.length] : def;
 

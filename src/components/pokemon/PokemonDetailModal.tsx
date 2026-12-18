@@ -21,6 +21,11 @@ import {
 } from '../../domain/constants/versionGroups';
 import { getPokemonTypeLabel, POKEMON_TYPES } from '../../domain/constants/types';
 import { MoveDetail } from '../../domain/models/pokemon';
+import {
+  filterAndSortMoves,
+  MovePriorityFilter,
+  MoveSort,
+} from '../../features/team-builder/components/moveSelectorFilters';
 import { GlsCornerTicks, GlsGeoLoader } from '../gls';
 
 interface PokemonDetailModalProps {
@@ -43,6 +48,8 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
   >('');
   const [minPower, setMinPower] = useState('');
   const [minAccuracy, setMinAccuracy] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState<MovePriorityFilter>('all');
+  const [sortOrder, setSortOrder] = useState<MoveSort>('name');
 
   useEscapeKey(pokemonId !== null, onClose);
 
@@ -57,6 +64,8 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
     setCategoryFilter('');
     setMinPower('');
     setMinAccuracy('');
+    setPriorityFilter('all');
+    setSortOrder('name');
   }, [versionGroup, pokemonId]);
 
   const {
@@ -158,7 +167,7 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
     const minimumPower = minPower ? Number(minPower) : null;
     const minimumAccuracy = minAccuracy ? Number(minAccuracy) : null;
 
-    return resolvedMoves.names
+    const baseFiltered = resolvedMoves.names
       .map((name) => moveDetails[name])
       .filter((move): move is MoveDetail => {
         if (!move) return false;
@@ -185,13 +194,17 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
         }
         return true;
       });
+
+    return filterAndSortMoves(baseFiltered, priorityFilter, sortOrder);
   }, [
     categoryFilter,
     minAccuracy,
     minPower,
     moveDetails,
+    priorityFilter,
     resolvedMoves.names,
     searchTerm,
+    sortOrder,
     typeFilter,
   ]);
 
@@ -414,8 +427,8 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                     </p>
                   )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
-                  <div className="relative xl:col-span-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+                  <div className="relative sm:col-span-2">
                     <Search className="w-3.5 h-3.5 text-[#8793A1] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
@@ -451,6 +464,34 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                     <option value="physical">Físico</option>
                     <option value="special">Especial</option>
                     <option value="status">Estado</option>
+                  </select>
+                  <select
+                    aria-label="Filtrar por prioridade"
+                    value={priorityFilter}
+                    onChange={(event) =>
+                      setPriorityFilter(event.target.value as MovePriorityFilter)
+                    }
+                    className="w-full rounded-sm border border-[#28313C] bg-[#11151B] px-3 py-2 text-xs text-[#F0F2F5] focus:border-[#38C8E8] focus:outline-none"
+                  >
+                    <option value="all">Todas as prioridades</option>
+                    <option value="positive">Prioridade positiva</option>
+                    <option value="neutral">Prioridade normal (0)</option>
+                    <option value="negative">Prioridade negativa</option>
+                  </select>
+                  <select
+                    aria-label="Ordenar golpes"
+                    value={sortOrder}
+                    onChange={(event) =>
+                      setSortOrder(event.target.value as MoveSort)
+                    }
+                    className="w-full rounded-sm border border-[#28313C] bg-[#11151B] px-3 py-2 text-xs text-[#F0F2F5] focus:border-[#38C8E8] focus:outline-none"
+                  >
+                    <option value="name">Ordenar por nome</option>
+                    <option value="type">Separar por tipo</option>
+                    <option value="power-desc">Poder: maior primeiro</option>
+                    <option value="power-asc">Poder: menor primeiro</option>
+                    <option value="accuracy-desc">Precisão: maior primeiro</option>
+                    <option value="accuracy-asc">Precisão: menor primeiro</option>
                   </select>
                   <input
                     type="number"
@@ -508,67 +549,81 @@ export const PokemonDetailModal: React.FC<PokemonDetailModalProps> = ({
                     Nenhum golpe encontrado com esses filtros.
                   </div>
                 ) : (
-                  filteredMoves.map((move) => (
-                    <article
-                      key={move.name}
-                      className="w-full p-3 rounded-sm border border-[#28313C] bg-[#080A0E]/80 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="space-y-1 flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-display font-bold text-sm text-[#F0F2F5] capitalize">
-                            {move.name.replace(/-/g, ' ')}
-                          </span>
-                          <TypeBadge type={move.type} size="sm" />
-                          <span
-                            className={`font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded-sm border ${
-                              move.damageClass === 'physical'
-                                ? 'bg-orange-950/50 text-orange-300 border-orange-700/60'
-                                : move.damageClass === 'special'
-                                  ? 'bg-[#38C8E8]/10 text-[#38C8E8] border-[#38C8E8]/40'
-                                  : 'bg-[#1A2029] text-[#8793A1] border-[#28313C]'
-                            }`}
-                          >
-                            {move.damageClass === 'physical'
-                              ? 'Físico'
-                              : move.damageClass === 'special'
-                                ? 'Especial'
-                                : 'Estado'}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#8793A1] leading-relaxed">
-                          {move.description}
-                        </p>
-                      </div>
+                  filteredMoves.map((move, index) => {
+                    const startsTypeGroup =
+                      sortOrder === 'type' &&
+                      (index === 0 || filteredMoves[index - 1].type !== move.type);
 
-                      <div className="grid grid-cols-4 gap-3 shrink-0 rounded-sm border border-[#28313C] bg-[#11151B] px-3 py-2 text-xs font-mono tabular-nums sm:min-w-56">
-                        <div>
-                          <span className="text-[#8793A1] block text-[9px]">PODER</span>
-                          <span className="font-bold text-[#F0F2F5]">
-                            {move.power ?? '—'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[#8793A1] block text-[9px]">PREC.</span>
-                          <span className="font-bold text-[#F0F2F5]">
-                            {move.accuracy !== null ? `${move.accuracy}%` : '—'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[#8793A1] block text-[9px]">PP</span>
-                          <span className="font-bold text-[#F0F2F5]">
-                            {move.pp ?? '—'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[#8793A1] block text-[9px]">PRIOR.</span>
-                          <span className="font-bold text-[#F0F2F5]">
-                            {move.priority > 0 ? '+' : ''}
-                            {move.priority}
-                          </span>
-                        </div>
-                      </div>
-                    </article>
-                  ))
+                    return (
+                      <React.Fragment key={move.name}>
+                        {startsTypeGroup && (
+                          <div className="flex items-center gap-2 pb-1 pt-3 first:pt-0">
+                            <TypeBadge type={move.type} size="sm" />
+                            <span className="text-xs font-mono font-bold uppercase tracking-wide text-[#8793A1]">
+                              Golpes do tipo {getPokemonTypeLabel(move.type)}
+                            </span>
+                            <div className="h-px flex-1 bg-[#28313C]" />
+                          </div>
+                        )}
+                        <article className="w-full p-3 rounded-sm border border-[#28313C] bg-[#080A0E]/80 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="space-y-1 flex-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-display font-bold text-sm text-[#F0F2F5] capitalize">
+                                {move.name.replace(/-/g, ' ')}
+                              </span>
+                              <TypeBadge type={move.type} size="sm" />
+                              <span
+                                className={`font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded-sm border ${
+                                  move.damageClass === 'physical'
+                                    ? 'bg-orange-950/50 text-orange-300 border-orange-700/60'
+                                    : move.damageClass === 'special'
+                                      ? 'bg-[#38C8E8]/10 text-[#38C8E8] border-[#38C8E8]/40'
+                                      : 'bg-[#1A2029] text-[#8793A1] border-[#28313C]'
+                                }`}
+                              >
+                                {move.damageClass === 'physical'
+                                  ? 'Físico'
+                                  : move.damageClass === 'special'
+                                    ? 'Especial'
+                                    : 'Estado'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#8793A1] leading-relaxed">
+                              {move.description}
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-4 gap-3 shrink-0 rounded-sm border border-[#28313C] bg-[#11151B] px-3 py-2 text-xs font-mono tabular-nums sm:min-w-56">
+                            <div>
+                              <span className="text-[#8793A1] block text-[9px]">PODER</span>
+                              <span className="font-bold text-[#F0F2F5]">
+                                {move.power ?? '—'}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[#8793A1] block text-[9px]">PREC.</span>
+                              <span className="font-bold text-[#F0F2F5]">
+                                {move.accuracy !== null ? `${move.accuracy}%` : '—'}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[#8793A1] block text-[9px]">PP</span>
+                              <span className="font-bold text-[#F0F2F5]">
+                                {move.pp ?? '—'}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[#8793A1] block text-[9px]">PRIOR.</span>
+                              <span className="font-bold text-[#F0F2F5]">
+                                {move.priority > 0 ? '+' : ''}
+                                {move.priority}
+                              </span>
+                            </div>
+                          </div>
+                        </article>
+                      </React.Fragment>
+                    );
+                  })
                 )}
               </div>
             </div>

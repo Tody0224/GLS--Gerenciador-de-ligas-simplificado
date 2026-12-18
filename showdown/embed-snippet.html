@@ -21,6 +21,12 @@
     display: none !important;
   }
 
+  body.pve-no-tera .terastallize,
+  body.pve-no-tera label.megaevo.terastallize,
+  body.pve-no-tera input[name="terastallize"] {
+    display: none !important;
+  }
+
   body.embed-mode .ps-room {
     top: 0 !important;
     left: 0 !important;
@@ -473,6 +479,11 @@
     const apiBase = (params.get('apiBase') || window.location.origin).replace(/\/$/, '');
     const gameNumber = Number(session.matchKey?.split(':g')[1] || 1);
     const isSpectator = session.role === 'spectator';
+    const isPvESession = session.kind === 'pve';
+
+    if (isPvESession && document.body) {
+      document.body.classList.add('pve-no-tera');
+    }
 
     const registeredRooms = new Set();
     const joinedSpectatorRooms = new Set();
@@ -793,9 +804,43 @@
         const origReceive = window.app.receive.bind(window.app);
 
         window.app.receive = function (data) {
-          origReceive(data);
+          let incoming = String(data || '');
+          if (isPvESession && incoming.includes('|request|')) {
+            incoming = incoming
+              .split('\n')
+              .map((line) => {
+                if (!line.startsWith('|request|')) return line;
+                const rawJson = line.slice('|request|'.length).trim();
+                if (!rawJson) return line;
+                try {
+                  const reqObj = JSON.parse(rawJson);
+                  if (Array.isArray(reqObj?.active)) {
+                    for (const act of reqObj.active) {
+                      if (act && typeof act === 'object') {
+                        delete act.canTerastallize;
+                        delete act.canTerastall;
+                      }
+                    }
+                  }
+                  if (Array.isArray(reqObj?.side?.pokemon)) {
+                    for (const pk of reqObj.side.pokemon) {
+                      if (pk && typeof pk === 'object') {
+                        delete pk.canTerastallize;
+                        delete pk.canTerastall;
+                        delete pk.teraType;
+                      }
+                    }
+                  }
+                  return `|request|${JSON.stringify(reqObj)}`;
+                } catch (_) {
+                  return line;
+                }
+              })
+              .join('\n');
+          }
+          origReceive(incoming);
 
-          const lines = String(data || '').split('\n');
+          const lines = incoming.split('\n');
           for (const line of lines) {
             if (line.startsWith('>')) {
               const roomId = line.slice(1).trim();

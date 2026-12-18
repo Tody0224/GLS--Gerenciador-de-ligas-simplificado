@@ -684,7 +684,10 @@ export class ShowdownLocalServer {
     aiDecisionDelayMs = 550,
     onBattleEnd = null,
   }) {
-    const fullFormatId = normalizeShowdownFormat(format);
+    let fullFormatId = normalizeShowdownFormat(format);
+    if (!fullFormatId.toLowerCase().includes('terastal clause')) {
+      fullFormatId += (fullFormatId.includes('@@@') ? ',' : '@@@') + 'Terastal Clause';
+    }
     const baseFormatId = fullFormatId.split('@@@')[0];
     const roomId = `battle-${baseFormatId}-pve-${++this.roomSeq}`;
 
@@ -754,19 +757,82 @@ export class ShowdownLocalServer {
     };
   }
 
-  forfeitPvERoom(roomId) {
+  forfeitBattleRoom(roomId, sideOrUserid) {
     const room = this.rooms.get(roomId);
     if (!room || room.ended) return false;
+
+    let side = null;
+    if (sideOrUserid === 'p1' || sideOrUserid === 'p2') {
+      side = sideOrUserid;
+    } else if (typeof sideOrUserid === 'string' && sideOrUserid) {
+      const cleanTarget = toID(sideOrUserid);
+      if (cleanTarget === room.p1Id || cleanTarget === toID(room.p1Name)) {
+        side = 'p1';
+      } else if (cleanTarget === room.p2Id || cleanTarget === toID(room.p2Name)) {
+        side = 'p2';
+      }
+    }
+
+    if (!side) return false;
+
     if (room.pve?.pendingAiTimer) {
       clearTimeout(room.pve.pendingAiTimer);
       room.pve.pendingAiTimer = null;
     }
-    try {
-      void room.stream.write('>forcelose p1');
-      return true;
-    } catch {
-      return false;
+
+    const forfeiterName = side === 'p1' ? room.p1Name : room.p2Name;
+    const winnerName = side === 'p1' ? room.p2Name : room.p1Name;
+
+    room.ended = true;
+    room.endedAt = Date.now();
+    room.winner = winnerName;
+
+    const noticeLines = [
+      `|-message|${forfeiterName} desistiu da partida.`,
+      `|win|${winnerName}`,
+    ];
+    room.publicLogs.push(...noticeLines);
+    for (const line of noticeLines) {
+      for (const c of room.clients) {
+        this.sendToClient(c, `>${room.roomId}\n${line}`);
+      }
     }
+
+    try {
+      void Promise.resolve(room.stream.write(`>forcelose ${side}`)).catch(() => {});
+    } catch (_) {}
+
+    if (room.pve?.onBattleEnd && !room.pve.endNotified) {
+      room.pve.endNotified = true;
+      void Promise.resolve(
+        room.pve.onBattleEnd({
+          roomId: room.roomId,
+          winnerName,
+          p1Id: room.p1Id,
+          p2Id: room.p2Id,
+          turns: room.pve.aiAgent?.tracker?.turn || 1,
+          p1Remaining: 0,
+          p2Remaining: room.pve.aiAgent?.tracker?.countRemaining('p2') ?? 0,
+          logs: room.publicLogs,
+        })
+      ).catch(() => {});
+    } else if (this.onBattleWin) {
+      void Promise.resolve(
+        this.onBattleWin({
+          roomId: room.roomId,
+          winnerName,
+          p1Id: room.p1Id,
+          p2Id: room.p2Id,
+          logs: room.publicLogs,
+        })
+      ).catch(() => {});
+    }
+
+    return true;
+  }
+
+  forfeitPvERoom(roomId) {
+    return this.forfeitBattleRoom(roomId, 'p1');
   }
 
   schedulePvEAiDecision(room, parsedRequest) {
@@ -835,6 +901,25 @@ export class ShowdownLocalServer {
                   if (parsed && typeof parsed === 'object') {
                     room.rqid[side] = (room.rqid[side] || 0) + 1;
                     if (!parsed.rqid) parsed.rqid = room.rqid[side];
+                    if (room.pve) {
+                      if (Array.isArray(parsed.active)) {
+                        for (const act of parsed.active) {
+                          if (act && typeof act === 'object') {
+                            delete act.canTerastallize;
+                            delete act.canTerastall;
+                          }
+                        }
+                      }
+                      if (parsed.side && Array.isArray(parsed.side.pokemon)) {
+                        for (const pk of parsed.side.pokemon) {
+                          if (pk && typeof pk === 'object') {
+                            delete pk.canTerastallize;
+                            delete pk.canTerastall;
+                            delete pk.teraType;
+                          }
+                        }
+                      }
+                    }
                     parsedRequest = parsed;
                     payload = `|request|${JSON.stringify(parsed)}`;
                   }
@@ -1018,10 +1103,11 @@ export class ShowdownLocalServer {
     const room = this.rooms.get(roomId);
     if (!room) return;
 
+    const clientId = toID(client.userid || client.nick);
     const side =
-      client.userid === room.p1Id
+      clientId && (clientId === room.p1Id || clientId === toID(room.p1Name))
         ? 'p1'
-        : client.userid === room.p2Id
+        : clientId && (clientId === room.p2Id || clientId === toID(room.p2Name))
         ? 'p2'
         : null;
 
@@ -1029,7 +1115,7 @@ export class ShowdownLocalServer {
       const spaceIdx = message.indexOf(' ');
       const cmd = (spaceIdx >= 0 ? message.slice(1, spaceIdx) : message.slice(1)).toLowerCase();
       const rawArg = spaceIdx >= 0 ? message.slice(spaceIdx + 1).trim() : '';
-      const cleanArg = rawArg.split('|')[0].trim();
+      let cleanArg = rawArg.split('|')[0].trim();
 
       if (cmd === 'leave' || cmd === 'part' || cmd === 'leavebattle') {
         room.clients.delete(client);
@@ -1096,7 +1182,15 @@ export class ShowdownLocalServer {
 
       if (!side || room.ended) return;
 
+      if (room.pve && cleanArg) {
+        cleanArg = cleanArg.replace(/\bterastallize\b|\bterastal\b/gi, '').trim();
+      }
+
       if (cmd === 'choose' && cleanArg) {
+        if (cleanArg === 'forfeit') {
+          this.forfeitBattleRoom(room.roomId, side);
+          return;
+        }
         void room.stream.write(`>${side} ${cleanArg}`);
         return;
       }
@@ -1116,8 +1210,13 @@ export class ShowdownLocalServer {
         void room.stream.write(`>${side} ${cmd}`);
         return;
       }
-      if (cmd === 'forfeit') {
-        void room.stream.write(`>forcelose ${side}`);
+      if (
+        cmd === 'forfeit' ||
+        cmd === 'surrender' ||
+        cmd === 'concede' ||
+        cmd === 'ff'
+      ) {
+        this.forfeitBattleRoom(room.roomId, side);
         return;
       }
       return;
