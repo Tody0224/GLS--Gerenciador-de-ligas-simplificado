@@ -67,14 +67,15 @@ export const PvEPokemonStrip: React.FC<PvEPokemonStripProps> = ({
                 <>
                   <div className="text-[11px] text-[#8793A1] truncate">
                     {mon.item || 'Sem item'}
-                    {mon.teraType ? ` · Tera ${mon.teraType}` : ''}
                   </div>
                   {mon.moves.length > 0 && (
                     <div
-                      className="text-[10px] font-mono text-[#6E7C8C] truncate mt-0.5"
+                      className="text-[10px] font-mono text-[#6E7C8C] mt-1 space-y-0.5 leading-tight"
                       title={mon.moves.join(' / ')}
                     >
-                      {mon.moves.join(' · ')}
+                      {mon.moves.map((mv) => (
+                        <div key={mv} className="truncate">• {mv}</div>
+                      ))}
                     </div>
                   )}
                 </>

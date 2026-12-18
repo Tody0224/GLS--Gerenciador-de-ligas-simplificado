@@ -908,10 +908,11 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   <div className="border-t border-[#1D2430] pt-2 space-y-1 text-[10px] font-mono">
                     <div className="text-[#8793A1] truncate">
                       {mon.item || 'Sem item'} · {mon.ability || '—'}
-                      {mon.teraType ? ` · Tera ${mon.teraType}` : ''}
                     </div>
-                    <div className="text-[#C3CCD6] truncate" title={mon.moves.join(' / ')}>
-                      {mon.moves.join(' · ')}
+                    <div className="space-y-0.5 leading-tight text-[#C3CCD6]" title={mon.moves.join(' / ')}>
+                      {mon.moves.map((mv) => (
+                        <div key={mv} className="truncate">• {mv}</div>
+                      ))}
                     </div>
                   </div>
                 )}

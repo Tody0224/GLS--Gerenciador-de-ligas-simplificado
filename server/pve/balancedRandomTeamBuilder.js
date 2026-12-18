@@ -1546,7 +1546,6 @@ export function formatEntryToPokePasteBlock(entry, format, chosenItem) {
   if (format === 'doubles') {
     lines.push('Level: 50');
   }
-  lines.push(`Tera Type: ${build.teraType}`);
   lines.push(`EVs: ${build.evs}`);
   lines.push(`${build.nature} Nature`);
   for (const move of build.moves) {
