@@ -5,6 +5,7 @@ import {
   LogOut,
   KeyRound,
   Sparkles,
+  Swords,
 } from 'lucide-react';
 import { useRegulationsStore } from '../store/useRegulationsStore';
 import { useTeamsStore } from '../store/useTeamsStore';
@@ -201,6 +202,16 @@ export const Layout: React.FC = () => {
                 </>
               )}
             </NavLink>
+            <NavLink to="/pve" className={linkClass}>
+              {({ isActive }) => (
+                <>
+                  <Swords
+                    className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#38C8E8]' : ''}`}
+                  />
+                  <span>PvE</span>
+                </>
+              )}
+            </NavLink>
             <NavLink to="/amigos" className={linkClass}>
               {({ isActive }) => (
                 <>
@@ -291,6 +302,10 @@ export const Layout: React.FC = () => {
         <NavLink to="/campeonatos" className={mobileLinkClass}>
           <GlsGlyphTournaments className="h-5 w-5" />
           <span>Torneios</span>
+        </NavLink>
+        <NavLink to="/pve" className={mobileLinkClass}>
+          <Swords className="h-5 w-5" />
+          <span>PvE</span>
         </NavLink>
         <NavLink to="/amigos" className={mobileLinkClass}>
           <GlsGlyphSocial className="h-5 w-5" />

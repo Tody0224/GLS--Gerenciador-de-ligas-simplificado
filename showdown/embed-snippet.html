@@ -584,6 +584,15 @@
       if (!nickConfirmed) return;
       if (!ensureTeamUploaded()) return;
 
+      if (session.kind === 'pve') {
+        const targetRoom = session.battleRoomId || params.get('room');
+        if (targetRoom && !battleStarted) {
+          setStatusMessage('Entrando na arena PvE...');
+          window.app.send(`/join ${targetRoom}`);
+        }
+        return;
+      }
+
       if (session.battleRoomId && !battleStarted) {
         window.app.send(`/join ${session.battleRoomId}`);
       }

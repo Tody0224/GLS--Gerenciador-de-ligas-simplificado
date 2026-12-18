@@ -674,6 +674,144 @@ export class ShowdownLocalServer {
     }
   }
 
+  async startPvEBattle({
+    p1Nick,
+    p2Nick,
+    p1TeamPaste,
+    p2TeamPaste,
+    format,
+    aiAgent,
+    aiDecisionDelayMs = 550,
+    onBattleEnd = null,
+  }) {
+    const fullFormatId = normalizeShowdownFormat(format);
+    const baseFormatId = fullFormatId.split('@@@')[0];
+    const roomId = `battle-${baseFormatId}-pve-${++this.roomSeq}`;
+
+    const safeP1Name = String(p1Nick || 'Treinador').trim() || 'Treinador';
+    let safeP2Name = String(p2Nick || 'IA GLS').trim() || 'IA GLS';
+    if (toID(safeP1Name) === toID(safeP2Name)) {
+      safeP2Name = `${safeP2Name} IA`;
+    }
+
+    const p1Packed = packPokePaste(p1TeamPaste || '');
+    const p2Packed = packPokePaste(p2TeamPaste || '');
+    const p1Team = preparePackedTeamForFormat(p1Packed, fullFormatId);
+    const p2Team = preparePackedTeamForFormat(p2Packed, fullFormatId);
+
+    const stream = new BattleStream();
+    const room = {
+      roomId,
+      formatId: fullFormatId,
+      p1Id: toID(safeP1Name),
+      p2Id: toID(safeP2Name),
+      p1Name: safeP1Name,
+      p2Name: safeP2Name,
+      stream,
+      clients: new Set(),
+      rawUpdateChunks: [],
+      publicLogs: [],
+      lastRequest: { p1: null, p2: null },
+      rqid: { p1: 0, p2: 0 },
+      rematchRequestedBy: new Set(),
+      ended: false,
+      winner: null,
+      createdAt: Date.now(),
+      endedAt: 0,
+      pve: {
+        aiAgent,
+        aiDecisionDelayMs: Math.max(0, Number(aiDecisionDelayMs) || 0),
+        onBattleEnd,
+        pendingAiTimer: null,
+        lastHandledRqid: 0,
+        endNotified: false,
+      },
+    };
+
+    this.rooms.set(roomId, room);
+    this.pumpBattleStream(room);
+
+    try {
+      await stream.write(
+        `>start ${JSON.stringify({ formatid: fullFormatId })}\n` +
+          `>player p1 ${JSON.stringify({ name: room.p1Name, team: p1Team })}\n` +
+          `>player p2 ${JSON.stringify({ name: room.p2Name, team: p2Team })}`
+      );
+    } catch (err) {
+      console.error(`[ShowdownLocalServer] Erro ao iniciar BattleStream PvE (${roomId}):`, err);
+      room.ended = true;
+      room.endedAt = Date.now();
+      throw err;
+    }
+
+    return {
+      roomId,
+      formatId: fullFormatId,
+      p1Id: room.p1Id,
+      p2Id: room.p2Id,
+      p1Name: room.p1Name,
+      p2Name: room.p2Name,
+    };
+  }
+
+  forfeitPvERoom(roomId) {
+    const room = this.rooms.get(roomId);
+    if (!room || room.ended) return false;
+    if (room.pve?.pendingAiTimer) {
+      clearTimeout(room.pve.pendingAiTimer);
+      room.pve.pendingAiTimer = null;
+    }
+    try {
+      void room.stream.write('>forcelose p1');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  schedulePvEAiDecision(room, parsedRequest) {
+    if (!room?.pve?.aiAgent || room.ended || !parsedRequest || parsedRequest.wait) return;
+
+    const reqId = Number(parsedRequest.rqid) || 0;
+    if (reqId > 0 && reqId === room.pve.lastHandledRqid) return;
+    room.pve.lastHandledRqid = reqId;
+
+    if (room.pve.pendingAiTimer) {
+      clearTimeout(room.pve.pendingAiTimer);
+      room.pve.pendingAiTimer = null;
+    }
+
+    const executeDecision = () => {
+      room.pve.pendingAiTimer = null;
+      if (room.ended) return;
+      let choice = 'default';
+      try {
+        const computed = room.pve.aiAgent.chooseAction(parsedRequest);
+        if (typeof computed === 'string' && computed.trim()) {
+          choice = computed.trim();
+        }
+      } catch (err) {
+        console.error(`[ShowdownLocalServer] Erro na IA PvE (${room.roomId}):`, err);
+        choice = 'default';
+      }
+      try {
+        void Promise.resolve(room.stream.write(`>p2 ${choice}`)).catch(() => {});
+      } catch {
+        // Ignora escrita após encerramento do stream
+      }
+    };
+
+    const delayMs = parsedRequest.teamPreview
+      ? Math.min(180, room.pve.aiDecisionDelayMs)
+      : room.pve.aiDecisionDelayMs;
+
+    if (delayMs <= 0) {
+      queueMicrotask(executeDecision);
+    } else {
+      room.pve.pendingAiTimer = setTimeout(executeDecision, delayMs);
+    }
+  }
+
   pumpBattleStream(room) {
     (async () => {
       try {
@@ -688,6 +826,7 @@ export class ShowdownLocalServer {
             const side = rest.slice(0, sideNl).trim();
             let payload = rest.slice(sideNl + 1);
 
+            let parsedRequest = null;
             if (payload.startsWith('|request|')) {
               const rawJson = payload.slice('|request|'.length).trim();
               if (rawJson) {
@@ -696,6 +835,7 @@ export class ShowdownLocalServer {
                   if (parsed && typeof parsed === 'object') {
                     room.rqid[side] = (room.rqid[side] || 0) + 1;
                     if (!parsed.rqid) parsed.rqid = room.rqid[side];
+                    parsedRequest = parsed;
                     payload = `|request|${JSON.stringify(parsed)}`;
                   }
                 } catch {
@@ -703,6 +843,18 @@ export class ShowdownLocalServer {
                 }
               }
               room.lastRequest[side] = payload;
+            }
+
+            if (side === 'p2' && room.pve?.aiAgent && !room.ended) {
+              if (parsedRequest && !parsedRequest.wait) {
+                this.schedulePvEAiDecision(room, parsedRequest);
+              } else if (payload.startsWith('|error|[Invalid choice]')) {
+                try {
+                  void Promise.resolve(room.stream.write('>p2 default')).catch(() => {});
+                } catch {
+                  // Ignora escrita após encerramento do stream
+                }
+              }
             }
 
             const targetUserId = side === 'p1' ? room.p1Id : side === 'p2' ? room.p2Id : '';
@@ -722,6 +874,14 @@ export class ShowdownLocalServer {
 
             const spectatorLines = extractSideProtocol(lines, 'spectator');
             room.publicLogs.push(...spectatorLines);
+
+            if (room.pve?.aiAgent) {
+              try {
+                room.pve.aiAgent.observeProtocol(spectatorLines);
+              } catch (err) {
+                console.error(`[ShowdownLocalServer] Erro ao observar protocolo PvE (${room.roomId}):`, err);
+              }
+            }
 
             const p1Payload = `>${room.roomId}\n${extractSideProtocol(lines, 'p1').join('\n')}`;
             const p2Payload = `>${room.roomId}\n${extractSideProtocol(lines, 'p2').join('\n')}`;
@@ -743,7 +903,27 @@ export class ShowdownLocalServer {
                   room.ended = true;
                   room.endedAt = Date.now();
                   room.winner = line.slice('|win|'.length).trim();
-                  if (this.onBattleWin) {
+                  if (room.pve?.pendingAiTimer) {
+                    clearTimeout(room.pve.pendingAiTimer);
+                    room.pve.pendingAiTimer = null;
+                  }
+                  if (room.pve?.onBattleEnd && !room.pve.endNotified) {
+                    room.pve.endNotified = true;
+                    void Promise.resolve(
+                      room.pve.onBattleEnd({
+                        roomId: room.roomId,
+                        winnerName: room.winner,
+                        p1Id: room.p1Id,
+                        p2Id: room.p2Id,
+                        turns: room.pve.aiAgent?.tracker?.turn || 1,
+                        p1Remaining: room.pve.aiAgent?.tracker?.countRemaining('p1') ?? 0,
+                        p2Remaining: room.pve.aiAgent?.tracker?.countRemaining('p2') ?? 0,
+                        logs: room.publicLogs,
+                      })
+                    ).catch((err) => {
+                      console.error('[ShowdownLocalServer] Erro em onBattleEnd PvE:', err);
+                    });
+                  } else if (this.onBattleWin) {
                     void Promise.resolve(
                       this.onBattleWin({
                         roomId: room.roomId,
@@ -761,6 +941,25 @@ export class ShowdownLocalServer {
                 if (line === '|tie') {
                   room.ended = true;
                   room.endedAt = Date.now();
+                  if (room.pve?.pendingAiTimer) {
+                    clearTimeout(room.pve.pendingAiTimer);
+                    room.pve.pendingAiTimer = null;
+                  }
+                  if (room.pve?.onBattleEnd && !room.pve.endNotified) {
+                    room.pve.endNotified = true;
+                    void Promise.resolve(
+                      room.pve.onBattleEnd({
+                        roomId: room.roomId,
+                        winnerName: null,
+                        p1Id: room.p1Id,
+                        p2Id: room.p2Id,
+                        turns: room.pve.aiAgent?.tracker?.turn || 1,
+                        p1Remaining: room.pve.aiAgent?.tracker?.countRemaining('p1') ?? 0,
+                        p2Remaining: room.pve.aiAgent?.tracker?.countRemaining('p2') ?? 0,
+                        logs: room.publicLogs,
+                      })
+                    ).catch(() => {});
+                  }
                   break;
                 }
               }
@@ -777,6 +976,10 @@ export class ShowdownLocalServer {
         console.error(`[ShowdownLocalServer] Erro no stream da sala ${room.roomId}:`, err);
       } finally {
         room.ended = true;
+        if (room.pve?.pendingAiTimer) {
+          clearTimeout(room.pve.pendingAiTimer);
+          room.pve.pendingAiTimer = null;
+        }
         if (!room.endedAt) room.endedAt = Date.now();
       }
     })();

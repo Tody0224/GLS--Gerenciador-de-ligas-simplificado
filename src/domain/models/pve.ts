@@ -1,0 +1,234 @@
+export type PvEFormat = 'singles' | 'doubles';
+export type PvEDifficulty = 'tactical' | 'advanced' | 'master';
+export type PvEMode = 'daily' | 'tower';
+export type PvETeamSource = 'rental' | 'own';
+export type PvERoguelikeRole = 'physical' | 'special' | 'bulky' | 'support';
+export type PvERoguelikePhase =
+  | 'drafting_starter'
+  | 'ready'
+  | 'reward_draft'
+  | 'defeated'
+  | 'victory';
+
+export interface PvEPokemonPreview {
+  species: string;
+  speciesId: string;
+  dexNum: number;
+  types: string[];
+  item: string | null;
+  ability: string | null;
+  teraType: string | null;
+  moves: string[];
+}
+
+export interface PvEDailyRentalOption {
+  id: string;
+  index: number;
+  name: string;
+  preview: PvEPokemonPreview[];
+}
+
+export interface PvEProfile {
+  userId: string;
+  currentStreak: number;
+  bestStreak: number;
+  lastDailyWinDate: string | null;
+  unlockedTowerFloor: number;
+  bestTowerFloor: number;
+  totalWins: number;
+  totalBattles: number;
+  updatedAt: string;
+}
+
+export interface PvEDailyChallenge {
+  dateKey: string;
+  challengeId: string;
+  title: string;
+  subtitle: string;
+  format: PvEFormat;
+  formatLabel: string;
+  difficulty: PvEDifficulty;
+  difficultyLabel: string;
+  opponentName: string;
+  opponentTitle: string;
+  archetype: string;
+  briefing: string;
+  rulesSummary: string[];
+  maxRankedAttempts: number;
+  opponentPreview: PvEPokemonPreview[];
+  rentalTeamName: string;
+  rentalPreview: PvEPokemonPreview[];
+  rentalOptions: PvEDailyRentalOption[];
+}
+
+export interface PvEDailyEntry {
+  userId: string;
+  dateKey: string;
+  attemptsUsed: number;
+  completed: boolean;
+  bestScore?: number;
+  bestTurns: number | null;
+  bestRemainingPokemon: number | null;
+  updatedAt: string | null;
+}
+
+export interface PvELeaderboardRow {
+  rank: number;
+  userId: string;
+  username: string;
+  isSelf: boolean;
+  completed: boolean;
+  attemptsUsed: number;
+  bestTurns: number | null;
+  bestRemainingPokemon: number | null;
+  currentStreak: number;
+  bestStreak: number;
+  bestTowerFloor: number;
+  status: 'completed' | 'attempted' | 'pending';
+}
+
+export interface PvETowerSector {
+  id: string;
+  name: string;
+  floorsRange: [number, number];
+  difficulty: PvEDifficulty;
+  description: string;
+}
+
+export interface PvERoguelikeMemberPreview extends PvEPokemonPreview {
+  lineId: string;
+  role: PvERoguelikeRole;
+  stageIndex: number;
+  maxStageIndex: number;
+  isFinalStage: boolean;
+  battlesWon: number;
+  nextEvolutionSpecies: string | null;
+  battlesUntilEvolution: number | null;
+}
+
+export interface PvERoguelikeChoice {
+  choiceId: string;
+  lineId: string;
+  stageIndex: number;
+  preview: PvERoguelikeMemberPreview;
+}
+
+export interface PvEEvolutionEvent {
+  lineId: string;
+  fromSpecies: string;
+  toSpecies: string;
+}
+
+export interface PvERoguelikeBoss {
+  floor: number;
+  sectorId: string;
+  sectorName: string;
+  isMilestone: boolean;
+  difficulty: PvEDifficulty;
+  difficultyLabel: string;
+  bossName: string;
+  bossTitle: string;
+  teamSize: number;
+  preview: PvERoguelikeMemberPreview[];
+}
+
+export interface PvEWeeklyTowerInfo {
+  weekKey: string;
+  year: number;
+  weekNumber: number;
+  themeName: string;
+  dateRangeLabel: string;
+  resetLabel: string;
+}
+
+export interface PvERoguelikeRun {
+  runId: string;
+  weekKey?: string;
+  format: PvEFormat;
+  formatLabel: string;
+  phase: PvERoguelikePhase;
+  currentFloor: number;
+  totalFloors: number;
+  floorsCleared: number;
+  starterTarget: number;
+  starterPoolSize?: number;
+  party: PvERoguelikeMemberPreview[];
+  pendingChoices: PvERoguelikeChoice[];
+  lastEvolutions: PvEEvolutionEvent[];
+  currentBoss: PvERoguelikeBoss | null;
+  startedAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface PvEDailyFormatBundle {
+  challenge: PvEDailyChallenge;
+  todayEntry: PvEDailyEntry;
+  friendsLeaderboard: PvELeaderboardRow[];
+}
+
+export interface PvEOverviewResponse {
+  todayDateKey: string;
+  profile: PvEProfile;
+  dailyChallenge: PvEDailyChallenge;
+  todayEntry: PvEDailyEntry;
+  friendsLeaderboard: PvELeaderboardRow[];
+  dailyByFormat?: Record<PvEFormat, PvEDailyFormatBundle>;
+  tower: {
+    sectors: PvETowerSector[];
+    bestFloor: number;
+    totalFloors: number;
+    weekly?: PvEWeeklyTowerInfo;
+    activeRun: PvERoguelikeRun | null;
+  };
+}
+
+export interface PvEActiveSession {
+  sessionId: string;
+  battleRoomId: string;
+  battleUrl: string;
+  mode: PvEMode;
+  title: string;
+  format: PvEFormat;
+  formatLabel: string;
+  difficulty: PvEDifficulty;
+  difficultyLabel: string;
+  playerAName: string;
+  playerBName: string;
+  opponentTitle: string;
+  teamSource: PvETeamSource;
+  teamName: string;
+  floorNumber: number | null;
+  isRankedAttempt: boolean;
+}
+
+export interface PvEResultSummary {
+  sessionId: string;
+  mode: PvEMode;
+  title: string;
+  playerWon: boolean;
+  winnerName: string | null;
+  turns: number;
+  playerRemaining: number;
+  aiRemaining: number;
+  teamSource: PvETeamSource;
+  teamName: string;
+  difficulty: PvEDifficulty;
+  difficultyLabel: string;
+  streak: {
+    previousStreak: number;
+    currentStreak: number;
+    bestStreak: number;
+    incremented: boolean;
+  };
+  tower: {
+    floorNumber: number;
+    clearedNow: boolean;
+    unlockedNextFloor: number | null;
+    bestFloor: number;
+    isMilestoneCleared: boolean;
+    towerCompleted: boolean;
+    evolutions: PvEEvolutionEvent[];
+    needsRewardDraft: boolean;
+    runEnded: boolean;
+  } | null;
+}

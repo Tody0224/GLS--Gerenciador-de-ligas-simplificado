@@ -21,6 +21,8 @@ import { propagateTopCutBracket, ShowdownBridge } from './showdownBridge.js';
 import { createShowdownLocalServer } from './showdownLocalServer.js';
 import { kickTournamentParticipant } from './tournamentKick.js';
 import { UserPresenceTracker } from './userPresence.js';
+import { PvEManager } from './pve/pveManager.js';
+import { getTodayDateKey } from './pve/pveCatalog.js';
 
 const { Pool } = pg;
 
@@ -144,7 +146,54 @@ function createInitialSeedData() {
     },
   ];
 
-  return { users, friendships, messages, tournaments: [], deletedTournamentIds: [], accountSessions: [], accountData: {} };
+  const todayKey = getTodayDateKey();
+  const pveProfiles = {
+    [DEMO_RIVAL_CYNTHIA_ID]: {
+      userId: DEMO_RIVAL_CYNTHIA_ID,
+      currentStreak: 3,
+      bestStreak: 5,
+      lastDailyWinDate: todayKey,
+      unlockedTowerFloor: 7,
+      bestTowerFloor: 6,
+      totalWins: 11,
+      totalBattles: 14,
+      updatedAt: now,
+    },
+  };
+  const pveDailyEntries = {
+    [`${DEMO_RIVAL_CYNTHIA_ID}__${todayKey}`]: {
+      userId: DEMO_RIVAL_CYNTHIA_ID,
+      dateKey: todayKey,
+      attemptsUsed: 1,
+      completed: true,
+      bestScore: 2140,
+      bestBreakdown: {
+        total: 2140,
+        baseWinPoints: 1000,
+        remainingBonus: 450,
+        turnEfficiencyBonus: 288,
+        ownTeamBonus: 261,
+        difficultyBonus: 81,
+        streakBonus: 60,
+      },
+      bestTeamSource: 'own',
+      bestTurns: 9,
+      bestRemainingPokemon: 3,
+      updatedAt: now,
+    },
+  };
+
+  return {
+    users,
+    friendships,
+    messages,
+    tournaments: [],
+    deletedTournamentIds: [],
+    accountSessions: [],
+    accountData: {},
+    pveProfiles,
+    pveDailyEntries,
+  };
 }
 
 function toPublicUser(u, isOnline = false) {
@@ -187,6 +236,8 @@ function loadLocalDatabase() {
       deletedTournamentIds: Array.isArray(parsed.deletedTournamentIds) ? parsed.deletedTournamentIds : [],
       accountSessions: Array.isArray(parsed.accountSessions) ? parsed.accountSessions : [],
       accountData: parsed.accountData && typeof parsed.accountData === 'object' ? parsed.accountData : {},
+      pveProfiles: parsed.pveProfiles && typeof parsed.pveProfiles === 'object' ? parsed.pveProfiles : {},
+      pveDailyEntries: parsed.pveDailyEntries && typeof parsed.pveDailyEntries === 'object' ? parsed.pveDailyEntries : {},
     };
   } catch (err) {
     console.error('Erro ao ler db.json, recriando banco local:', err);
@@ -267,6 +318,18 @@ async function initPostgresDatabase() {
       user_id TEXT PRIMARY KEY,
       revision INTEGER NOT NULL,
       data JSONB NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS gls_pve_profiles (
+      user_id TEXT PRIMARY KEY,
+      data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS gls_pve_daily_entries (
+      user_id TEXT NOT NULL,
+      date_key TEXT NOT NULL,
+      data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, date_key)
     );
   `);
 
@@ -3094,6 +3157,305 @@ app.post('/api/friendly-battles/:inviteId/room', async (req, res) => {
     return res.json({ ok: true });
   } catch {
     return res.status(500).json({ ok: false, error: 'Erro ao registrar sala da batalha.' });
+  }
+});
+
+// ==========================================
+// MODO PVE (DESAFIO DIÁRIO, TORRE DE CHEFES & IA COMPETITIVA)
+// ==========================================
+async function getUserRecordById(userId) {
+  if (!userId) return null;
+  if (pool) {
+    const { rows } = await pool.query(
+      'SELECT id, username FROM gls_users WHERE id = $1 LIMIT 1',
+      [userId]
+    );
+    return rows[0] ? { id: rows[0].id, username: rows[0].username } : null;
+  }
+  const db = loadLocalDatabase();
+  const user = db.users.find((u) => u.id === userId);
+  return user ? { id: user.id, username: user.username } : null;
+}
+
+const pveStorageAdapter = {
+  async getPvEProfile(userId) {
+    if (!userId) return null;
+    if (pool) {
+      const { rows } = await pool.query(
+        'SELECT data FROM gls_pve_profiles WHERE user_id = $1',
+        [userId]
+      );
+      return rows[0]?.data ?? null;
+    }
+    const db = loadLocalDatabase();
+    return db.pveProfiles?.[userId] ?? null;
+  },
+
+  async getPvEProfilesForUsers(userIds) {
+    const ids = Array.from(new Set((userIds || []).filter(Boolean)));
+    if (ids.length === 0) return [];
+    if (pool) {
+      const { rows } = await pool.query(
+        'SELECT data FROM gls_pve_profiles WHERE user_id = ANY($1::text[])',
+        [ids]
+      );
+      return rows.map((r) => r.data).filter(Boolean);
+    }
+    const db = loadLocalDatabase();
+    return ids.map((id) => db.pveProfiles?.[id]).filter(Boolean);
+  },
+
+  async savePvEProfile(profile) {
+    if (!profile?.userId) return;
+    if (pool) {
+      await pool.query(
+        `INSERT INTO gls_pve_profiles (user_id, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (user_id)
+         DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [profile.userId, JSON.stringify(profile)]
+      );
+      return;
+    }
+    const db = loadLocalDatabase();
+    db.pveProfiles = db.pveProfiles || {};
+    db.pveProfiles[profile.userId] = profile;
+    saveLocalDatabase(db);
+  },
+
+  async getPvEDailyEntry(userId, dateKey) {
+    if (!userId || !dateKey) return null;
+    if (pool) {
+      const { rows } = await pool.query(
+        'SELECT data FROM gls_pve_daily_entries WHERE user_id = $1 AND date_key = $2',
+        [userId, dateKey]
+      );
+      return rows[0]?.data ?? null;
+    }
+    const db = loadLocalDatabase();
+    return db.pveDailyEntries?.[`${userId}__${dateKey}`] ?? null;
+  },
+
+  async getPvEDailyEntriesForUsers(userIds, dateKey) {
+    const ids = Array.from(new Set((userIds || []).filter(Boolean)));
+    if (ids.length === 0 || !dateKey) return [];
+    if (pool) {
+      const { rows } = await pool.query(
+        'SELECT data FROM gls_pve_daily_entries WHERE date_key = $1 AND user_id = ANY($2::text[])',
+        [dateKey, ids]
+      );
+      return rows.map((r) => r.data).filter(Boolean);
+    }
+    const db = loadLocalDatabase();
+    return ids
+      .map((id) => db.pveDailyEntries?.[`${id}__${dateKey}`])
+      .filter(Boolean);
+  },
+
+  async savePvEDailyEntry(entry) {
+    if (!entry?.userId || !entry?.dateKey) return;
+    if (pool) {
+      await pool.query(
+        `INSERT INTO gls_pve_daily_entries (user_id, date_key, data, updated_at)
+         VALUES ($1, $2, $3::jsonb, NOW())
+         ON CONFLICT (user_id, date_key)
+         DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [entry.userId, entry.dateKey, JSON.stringify(entry)]
+      );
+      return;
+    }
+    const db = loadLocalDatabase();
+    db.pveDailyEntries = db.pveDailyEntries || {};
+    db.pveDailyEntries[`${entry.userId}__${entry.dateKey}`] = entry;
+    saveLocalDatabase(db);
+  },
+
+  async getAcceptedFriendsForUser(userId) {
+    if (!userId) return [];
+    if (pool) {
+      const { rows } = await pool.query(
+        `SELECT requester_id, requester_username, addressee_id, addressee_username
+         FROM gls_friendships
+         WHERE status = 'accepted' AND (requester_id = $1 OR addressee_id = $1)`,
+        [userId]
+      );
+      return rows.map((row) =>
+        row.requester_id === userId
+          ? { userId: row.addressee_id, username: row.addressee_username }
+          : { userId: row.requester_id, username: row.requester_username }
+      );
+    }
+    const db = loadLocalDatabase();
+    return (db.friendships || [])
+      .filter(
+        (f) => f.status === 'accepted' && (f.requesterId === userId || f.addresseeId === userId)
+      )
+      .map((f) =>
+        f.requesterId === userId
+          ? { userId: f.addresseeId, username: f.addresseeUsername }
+          : { userId: f.requesterId, username: f.requesterUsername }
+      );
+  },
+};
+
+const pveManager = new PvEManager({
+  showdownLocalServer,
+  storage: pveStorageAdapter,
+  aiDecisionDelayMs: 550,
+});
+
+app.get('/api/pve/overview', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida para acessar o modo PvE.' });
+    }
+    presenceTracker.markOnline(userId);
+    const user = await getUserRecordById(userId);
+    const overview = await pveManager.getOverviewForUser(userId, user?.username || 'Treinador');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, ...overview });
+  } catch (err) {
+    console.error('Erro em GET /api/pve/overview:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao carregar dados do modo PvE.' });
+  }
+});
+
+app.post('/api/pve/start', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida para iniciar batalha PvE.' });
+    }
+    presenceTracker.markOnline(userId);
+    const user = await getUserRecordById(userId);
+    const { mode, format, rentalOptionIndex } = req.body ?? {};
+    const clientBaseUrl = (process.env.SHOWDOWN_CLIENT_URL || '/showdown-client').replace(/\/$/, '');
+
+    const sessionInfo = await pveManager.startSession({
+      userId,
+      username: user?.username || 'Treinador',
+      mode,
+      format,
+      rentalOptionIndex,
+      clientBaseUrl,
+    });
+
+    return res.json({ ok: true, session: sessionInfo });
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível iniciar a batalha PvE.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/start', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida para iniciar a Torre.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { format } = req.body ?? {};
+    const result = await pveManager.startTowerRun({ userId, format });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível iniciar a escalada Roguelike.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/pick', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const { choiceId, choiceIds, replaceIndex, skip } = req.body ?? {};
+    const result = await pveManager.pickTowerChoice({
+      userId,
+      choiceId,
+      choiceIds: Array.isArray(choiceIds) ? choiceIds : null,
+      replaceIndex,
+      skip: Boolean(skip),
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível registrar a escolha.',
+    });
+  }
+});
+
+app.post('/api/pve/tower/run/abandon', async (req, res) => {
+  try {
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    presenceTracker.markOnline(userId);
+    const result = await pveManager.abandonTowerRun({ userId });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Não foi possível reiniciar a escalada.',
+    });
+  }
+});
+
+app.get('/api/pve/sessions/:sessionId/status', async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    const userId = await accountUser(req);
+    const token = typeof req.query?.token === 'string' ? req.query.token : '';
+
+    const status = pveManager.getSessionStatus(sessionId, { userId, token });
+    if (!status) {
+      return res.status(404).json({ ok: false, error: 'Sessão PvE não encontrada.' });
+    }
+    if (status.forbidden) {
+      return res.status(403).json({ ok: false, error: 'Acesso negado a esta sessão PvE.' });
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(status);
+  } catch (err) {
+    console.error('Erro em GET /api/pve/sessions/:sessionId/status:', err);
+    return res.status(500).json({ ok: false, error: 'Erro ao consultar status da batalha PvE.' });
+  }
+});
+
+app.post('/api/pve/sessions/:sessionId/leave', async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    const userId = await accountUser(req);
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
+    }
+    pveManager.leaveSession(sessionId, userId);
+    return res.json({ ok: true });
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Erro ao encerrar sessão PvE.' });
+  }
+});
+
+app.post('/api/pve/sessions/:sessionId/room', async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    const userId = await accountUser(req);
+    const token = typeof req.body?.token === 'string' ? req.body.token : '';
+    const status = pveManager.getSessionStatus(sessionId, { userId, token });
+    if (!status || status.forbidden) {
+      return res.status(403).json({ ok: false, error: 'Acesso negado.' });
+    }
+    return res.json({ ok: true });
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Erro ao confirmar sala PvE.' });
   }
 });
 

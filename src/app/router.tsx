@@ -43,6 +43,9 @@ const TournamentDetailPage = lazy(() =>
 const AmigosPage = lazy(() =>
   import('../features/social/AmigosPage').then(({ AmigosPage }) => ({ default: AmigosPage }))
 );
+const PvEPage = lazy(() =>
+  import('../features/pve/PvEPage').then(({ PvEPage }) => ({ default: PvEPage }))
+);
 
 const PageSuspense: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Suspense fallback={<LoadingSkeleton variant="page" />}>
@@ -141,6 +144,14 @@ export const AppRouter: React.FC = () => {
             element={
               <PageSuspense>
                 <TournamentDetailPage />
+              </PageSuspense>
+            }
+          />
+          <Route
+            path="/pve"
+            element={
+              <PageSuspense>
+                <PvEPage />
               </PageSuspense>
             }
           />
