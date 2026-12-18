@@ -129,8 +129,8 @@ export const TowerAugmentDraftView: React.FC<TowerAugmentDraftViewProps> = ({
           />
         )}
 
-        {/* Grade de 3 Cartas estilo TFT */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Grade de 3 Cartas com Sistema Tático */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           {draft.options.map((aug, slotIdx) => {
             const isSelected = selectedId === aug.id;
             const slotUsedReroll = Boolean(draft.rerolledSlots?.[slotIdx]);
@@ -220,7 +220,7 @@ export const TowerAugmentDraftView: React.FC<TowerAugmentDraftViewProps> = ({
                   </div>
                 </div>
 
-                {/* Rodapé: Reroll individual do slot (estilo TFT) */}
+                {/* Rodapé: Reroll individual do slot */}
                 <div className="px-4 sm:px-5 pb-4 pt-2 border-t border-[#1A222E] flex items-center justify-between gap-2">
                   <button
                     type="button"

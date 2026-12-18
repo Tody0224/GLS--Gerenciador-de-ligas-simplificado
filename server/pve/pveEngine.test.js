@@ -1220,7 +1220,7 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
     expect(s4.savedRuns).toHaveLength(3);
   });
 
-  it('Modo Augments (estilo TFT): Augment obrigatório no Andar 1, reroll individual, marcos 5/10, modificadores de loja/risco, Chefes Marco e persistência em save', async () => {
+  it('Modo Augments (Cartas Táticas): Augment obrigatório no Andar 1, reroll individual, marcos 5/10, modificadores de loja/risco, Chefes Marco e persistência em save', async () => {
     expect(PLAYER_AUGMENT_CATALOG.length).toBeGreaterThanOrEqual(24);
     expect(BOSS_AUGMENT_CATALOG.length).toBe(6);
 

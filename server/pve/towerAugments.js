@@ -17,7 +17,7 @@ import {
 const { Dex } = showdownPkg;
 
 // ======================================================
-// CATÁLOGO & MOTOR DE AUGMENTS DA TORRE PvE (ESTILO TFT)
+// CATÁLOGO & MOTOR DE AUGMENTS DA TORRE PvE (MODO DE CARTAS TÁTICAS)
 // 3 escolhas por run: Andares 1, 5 e 10 (Andar 1 obrigatório antes da 1ª luta)
 // Chefes Marco com Augment visível antes: Andares 5, 10 e 15
 // ======================================================

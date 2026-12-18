@@ -106,6 +106,12 @@ const HIGH_VALUE_PRIORITY_OR_MULTI_MOVES = new Set([
   'ceaselessedge', 'stoneaxe', 'dragontail', 'whirlwind',
 ]);
 
+export const FORBIDDEN_COMPLEX_AI_MOVES = new Set([
+  'focuspunch', 'lastresort', 'bide', 'counter', 'mirrorcoat', 'explosion',
+  'selfdestruct', 'destinybond', 'perishsong', 'metronome', 'splash', 'transform',
+  'sketch',
+]);
+
 function pickVerifiedAltMoves(speciesName, primaryMoves, format = 'singles', preferredCategory = null) {
   const sp = Dex.species.get(speciesName);
   if (!sp || !sp.exists) return primaryMoves.slice(0, 4);
@@ -118,7 +124,7 @@ function pickVerifiedAltMoves(speciesName, primaryMoves, format = 'singles', pre
   for (const moveId of legalIds) {
     if (primaryIds.has(moveId)) continue;
     const mv = Dex.moves.get(moveId);
-    if (!mv || !mv.exists || mv.isNonstandard || mv.id === 'terablast') continue;
+    if (!mv || !mv.exists || mv.isNonstandard || mv.id === 'terablast' || FORBIDDEN_COMPLEX_AI_MOVES.has(mv.id)) continue;
     // Evita golpes ruins/inconsistentes
     if (mv.flags?.charge || mv.flags?.recharge || mv.ohko || mv.selfdestruct) continue;
     if (mv.category !== 'Status' && mv.basePower < 40 && !HIGH_VALUE_PRIORITY_OR_MULTI_MOVES.has(mv.id)) continue;
@@ -2131,7 +2137,7 @@ export function replaceProtectMovesForSpecies(speciesName, moves = [], format = 
   for (const moveId of legalIds) {
     if (usedIds.has(moveId) || AI_FORBIDDEN_PROTECT_IDS.has(moveId)) continue;
     const mv = Dex.moves.get(moveId);
-    if (!mv || !mv.exists || mv.isNonstandard || mv.isZ || mv.isMax || mv.id === 'terablast') continue;
+    if (!mv || !mv.exists || mv.isNonstandard || mv.isZ || mv.isMax || mv.id === 'terablast' || FORBIDDEN_COMPLEX_AI_MOVES.has(mv.id)) continue;
     if (mv.flags?.charge || mv.flags?.recharge || mv.ohko || mv.selfdestruct) continue;
     if (blockStatus && mv.category === 'Status') continue;
 
@@ -2286,19 +2292,22 @@ export function sanitizeCustomMovesForStage(speciesName, customMoves, fallbackMo
   const result = [];
   const used = new Set();
   for (const mv of customMoves || []) {
-    if (isMoveLegalForSpecies(speciesName, mv)) {
+    const mvObj = Dex.moves.get(mv);
+    if (mvObj && mvObj.exists && !FORBIDDEN_COMPLEX_AI_MOVES.has(mvObj.id) && isMoveLegalForSpecies(speciesName, mv)) {
       const id = Dex.toID(mv);
       if (!used.has(id)) {
-        result.push(Dex.moves.get(mv).name);
+        result.push(mvObj.name);
         used.add(id);
       }
     }
   }
   for (const fb of fallbackMoves || []) {
     if (result.length >= 4) break;
+    const mvObj = Dex.moves.get(fb);
+    if (!mvObj || !mvObj.exists || FORBIDDEN_COMPLEX_AI_MOVES.has(mvObj.id)) continue;
     const id = Dex.toID(fb);
     if (!used.has(id)) {
-      result.push(fb);
+      result.push(mvObj.name);
       used.add(id);
     }
   }
@@ -2685,11 +2694,16 @@ export function advancePartyEvolutions({
       if (isFinal && nextCustomItem === 'Eviolite') {
         nextCustomItem = null;
       }
-      let nextCustomMoves = member.customMoves || null;
-      if (Array.isArray(nextCustomMoves) && nextCustomMoves.length === 4) {
-        const targetBuild = format === 'doubles' ? toStageObj.doubles : toStageObj.singles;
-        nextCustomMoves = sanitizeCustomMovesForStage(toStageObj.species, nextCustomMoves, targetBuild.moves);
-      }
+
+      // Preserva rigorosamente os golpes atuais do Pokémon ao evoluir (não troca de moveset)
+      const currentPreview = buildMemberPreview(member, format);
+      const existingMoves = currentPreview.moves || [];
+      const targetBuild = format === 'doubles' ? toStageObj.doubles : toStageObj.singles;
+      let nextCustomMoves = sanitizeCustomMovesForStage(
+        toStageObj.species,
+        existingMoves,
+        targetBuild.moves
+      );
 
       const nextCustomAbility =
         member.customAbility && isAbilityLegalForSpecies(toStageObj.species, member.customAbility)

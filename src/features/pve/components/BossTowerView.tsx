@@ -638,7 +638,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 <Sparkles className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
                   <div className="font-semibold text-[#F0F2F5]">
-                    Modo Augments (estilo TFT) selecionado
+                    Modo Augments (com Cartas Táticas) selecionado
                   </div>
                   <p className="text-[#9BA7B6] leading-relaxed">
                     Escolha 1 de 3 cartas com reroll individual gratuito nos andares{' '}
@@ -944,7 +944,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
   }
 
   // ==========================================================
-  // FASE 1.5: ESCOLHA DE AUGMENT ESTILO TFT (ANDARES 1, 5 E 10)
+  // FASE 1.5: ESCOLHA DE AUGMENT COM CARTAS TÁTICAS (ANDARES 1, 5 E 10)
   // ==========================================================
   if (activeRun.phase === 'augment_draft' && activeRun.pendingAugmentDraft) {
     return (
@@ -1387,7 +1387,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8793A1]">
                   1. Selecione o Pokémon da equipe
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5 sm:gap-2">
                   {activeRun.party.map((mon, idx) => {
                     const isSelected = idx === safeShopPartyIdx;
                     return (
