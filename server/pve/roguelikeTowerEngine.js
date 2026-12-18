@@ -1,4 +1,5 @@
 import showdownPkg from 'pokemon-showdown';
+import { buildExtraRoguelikeLines } from './roguelikeExtraLines.js';
 
 const { Dex } = showdownPkg;
 
@@ -1923,6 +1924,7 @@ export const ROGUELIKE_EVOLUTION_LINES = [
       }),
     ],
   },
+  ...buildExtraRoguelikeLines({ makeStage, makeBranchedStage }),
 ];
 
 const LINE_BY_ID = new Map(ROGUELIKE_EVOLUTION_LINES.map((l) => [l.lineId, l]));
@@ -1944,6 +1946,18 @@ const SAFE_UNIQUE_ITEMS = [
   'Mental Herb',
   'Clear Amulet',
   'Wide Lens',
+  'Heavy-Duty Boots',
+  'Assault Vest',
+  'Choice Scarf',
+  'Choice Band',
+  'Choice Specs',
+  'Muscle Band',
+  'Wise Glasses',
+  'Scope Lens',
+  'Weakness Policy',
+  'Salac Berry',
+  'Yache Berry',
+  'Shuca Berry',
 ];
 
 export const TOWER_SHOP_COSTS = {
@@ -2407,6 +2421,113 @@ export function getNextEvolutionInfo(lineId, stageIndex, battlesWon) {
   };
 }
 
+export function getSpeciesDexKey(speciesName) {
+  const sp = Dex.species.get(speciesName);
+  if (sp && sp.exists) {
+    if (sp.num > 0) return `dex:${sp.num}`;
+    return `base:${Dex.toID(sp.baseSpecies || sp.name)}`;
+  }
+  return `raw:${Dex.toID(speciesName)}`;
+}
+
+export function getLineDexKey(lineOrId) {
+  const line = typeof lineOrId === 'string' ? getEvolutionLine(lineOrId) : lineOrId;
+  if (!line || !Array.isArray(line.stages) || line.stages.length === 0) return null;
+  const baseStage = resolveStageFromLine(line, 0);
+  return baseStage?.species ? getSpeciesDexKey(baseStage.species) : null;
+}
+
+const CHOICE_ITEMS_SET = new Set(['choiceband', 'choicespecs', 'choicescarf']);
+
+function pickSafeUniqueItemForBuild(member, resolved, usedItemIds) {
+  const line = getEvolutionLine(member.lineId);
+  const isFinal = line ? resolved.stageIdx >= line.stages.length - 1 : true;
+  const hasStatus = Array.isArray(resolved.moves)
+    ? resolved.moves.some((mv) => Dex.moves.get(mv)?.category === 'Status')
+    : false;
+
+  const isSafe = (itemName) => {
+    const id = Dex.toID(itemName);
+    if (!id || usedItemIds.has(id)) return false;
+    if (id === 'eviolite' && isFinal) return false;
+    if (id === 'assaultvest' && hasStatus) return false;
+    if (CHOICE_ITEMS_SET.has(id) && hasStatus) return false;
+    return true;
+  };
+
+  const preferred = SAFE_UNIQUE_ITEMS.find(isSafe);
+  if (preferred) return preferred;
+  return (
+    SAFE_UNIQUE_ITEMS.find((item) => {
+      const id = Dex.toID(item);
+      if (!id || usedItemIds.has(id)) return false;
+      if (id === 'eviolite' && isFinal) return false;
+      if (id === 'assaultvest' && hasStatus) return false;
+      return true;
+    }) || resolved.item
+  );
+}
+
+/**
+ * Resolve builds de uma equipe inteira garantindo:
+ * - Item Clause estrito (zero itens repetidos entre os Pokémon da equipe, Singles e Doubles)
+ * - Prioriza itens comprados/customizados (customItem) antes de itens padrão que colidam
+ * - Species Clause estrito (zero espécies repetidas, inclusive formas regionais)
+ */
+export function resolveUniqueTeamBuilds(party = [], format = 'singles') {
+  const normalizedFormat = format === 'doubles' ? 'doubles' : 'singles';
+  const rawBuilds = party
+    .map((member, index) => {
+      const resolved = getBuildForMember(member, normalizedFormat);
+      if (!resolved) return null;
+      return { member, resolved, index };
+    })
+    .filter(Boolean);
+
+  // Deduplica espécies mantendo a primeira ocorrência
+  const seenSpeciesKeys = new Set();
+  const deduped = [];
+  for (const entry of rawBuilds) {
+    const speciesKey = getSpeciesDexKey(entry.resolved.stage.species);
+    if (seenSpeciesKeys.has(speciesKey)) continue;
+    seenSpeciesKeys.add(speciesKey);
+    deduped.push(entry);
+  }
+
+  // Reserva itens customizados (comprados na Loja / Augments) primeiro para respeitar a escolha do jogador
+  const usedItemIds = new Set();
+  const assignedItems = new Map();
+
+  for (const entry of deduped) {
+    if (!entry.member.customItem) continue;
+    const itemId = Dex.toID(entry.resolved.item);
+    if (itemId && !usedItemIds.has(itemId)) {
+      usedItemIds.add(itemId);
+      assignedItems.set(entry.index, entry.resolved.item);
+    }
+  }
+
+  // Depois atribui itens padrão ou fallbacks seguros únicos para o restante da equipe
+  for (const entry of deduped) {
+    if (assignedItems.has(entry.index)) continue;
+    const itemId = Dex.toID(entry.resolved.item);
+    let chosenItem = entry.resolved.item;
+    if (!itemId || usedItemIds.has(itemId)) {
+      chosenItem = pickSafeUniqueItemForBuild(entry.member, entry.resolved, usedItemIds);
+    }
+    usedItemIds.add(Dex.toID(chosenItem));
+    assignedItems.set(entry.index, chosenItem);
+  }
+
+  return deduped.map((entry) => ({
+    member: entry.member,
+    resolved: {
+      ...entry.resolved,
+      item: assignedItems.get(entry.index) || entry.resolved.item,
+    },
+  }));
+}
+
 export function buildMemberPreview(member, format = 'singles', options = {}) {
   const line = getEvolutionLine(member.lineId);
   if (!line) return null;
@@ -2445,11 +2566,19 @@ export function buildMemberPreview(member, format = 'singles', options = {}) {
     spriteId: sp && sp.exists && sp.spriteid ? sp.spriteid : stage.species.toLowerCase().replace(/[^a-z0-9-]/g, ''),
     dexNum: sp && sp.exists ? sp.num : 0,
     types: sp && sp.exists && sp.types ? sp.types : ['Normal'],
-    item: resolved.item,
+    item: options.overrideItem || resolved.item,
     ability: resolved.ability,
     teraType: null,
     moves: resolved.moves,
   };
+}
+
+export function buildRoguelikePartyPreviews(party = [], format = 'singles', options = {}) {
+  return resolveUniqueTeamBuilds(party, format)
+    .map(({ member, resolved }) =>
+      buildMemberPreview(member, format, { ...options, overrideItem: resolved.item })
+    )
+    .filter(Boolean);
 }
 
 /**
@@ -2462,46 +2591,30 @@ export function buildRoguelikePartyPokePaste(party, format = 'singles', options 
   const explicitLevelBase =
     typeof options.explicitLevelBase === 'number' ? options.explicitLevelBase : null;
   const teamLevelBonus = Number(options.teamLevelBonus) || 0;
-  const usedItems = new Set();
 
-  const blocks = party
-    .map((member) => {
-      const resolved = getBuildForMember(member, normalizedFormat);
-      if (!resolved) return null;
-      const { stage } = resolved;
+  const blocks = resolveUniqueTeamBuilds(party, normalizedFormat).map(({ member, resolved }) => {
+    const { stage } = resolved;
 
-      let chosenItem = resolved.item;
-      if (usedItems.has(chosenItem)) {
-        const line = getEvolutionLine(member.lineId);
-        const isFinal = line ? resolved.stageIdx >= line.stages.length - 1 : true;
-        const fallback = SAFE_UNIQUE_ITEMS.find(
-          (item) => !usedItems.has(item) && (item !== 'Eviolite' || !isFinal)
-        );
-        if (fallback) chosenItem = fallback;
-      }
-      usedItems.add(chosenItem);
-
-      const lines = [
-        `${stage.species} @ ${chosenItem}`,
-        `Ability: ${resolved.ability}`,
-      ];
-      if (explicitLevelBase !== null) {
-        const memberLevel = Math.max(
-          1,
-          Math.min(100, explicitLevelBase + teamLevelBonus + (Number(member.levelOffset) || 0))
-        );
-        lines.push(`Level: ${memberLevel}`);
-      } else if (normalizedFormat === 'doubles') {
-        lines.push('Level: 50');
-      }
-      lines.push(`EVs: ${resolved.evs}`);
-      lines.push(`${resolved.nature} Nature`);
-      for (const mv of resolved.moves) {
-        lines.push(`- ${mv}`);
-      }
-      return lines.join('\n');
-    })
-    .filter(Boolean);
+    const lines = [
+      `${stage.species} @ ${resolved.item}`,
+      `Ability: ${resolved.ability}`,
+    ];
+    if (explicitLevelBase !== null) {
+      const memberLevel = Math.max(
+        1,
+        Math.min(100, explicitLevelBase + teamLevelBonus + (Number(member.levelOffset) || 0))
+      );
+      lines.push(`Level: ${memberLevel}`);
+    } else if (normalizedFormat === 'doubles') {
+      lines.push('Level: 50');
+    }
+    lines.push(`EVs: ${resolved.evs}`);
+    lines.push(`${resolved.nature} Nature`);
+    for (const mv of resolved.moves) {
+      lines.push(`- ${mv}`);
+    }
+    return lines.join('\n');
+  });
 
   return blocks.join('\n\n');
 }
@@ -2531,10 +2644,19 @@ export function rollSelectiveRandomChoices({
   if (count <= 0) return [];
   const rng = createSeededRng(hashSeed(`${seedKey}:${floorNumber}:${party.length}`));
   const ownedLines = new Set([...party.map((m) => m.lineId), ...(excludeLineIds || [])]);
-  let available = ROGUELIKE_EVOLUTION_LINES.filter((line) => !ownedLines.has(line.lineId));
+  const ownedDexKeys = new Set(
+    [...party.map((m) => getLineDexKey(m.lineId)), ...(excludeLineIds || []).map((id) => getLineDexKey(id))]
+      .filter(Boolean)
+  );
+  let available = ROGUELIKE_EVOLUTION_LINES.filter(
+    (line) => !ownedLines.has(line.lineId) && !ownedDexKeys.has(getLineDexKey(line))
+  );
   if (available.length < count) {
     const strictlyOwned = new Set(party.map((m) => m.lineId));
-    available = ROGUELIKE_EVOLUTION_LINES.filter((line) => !strictlyOwned.has(line.lineId));
+    const strictlyOwnedDex = new Set(party.map((m) => getLineDexKey(m.lineId)).filter(Boolean));
+    available = ROGUELIKE_EVOLUTION_LINES.filter(
+      (line) => !strictlyOwned.has(line.lineId) && !strictlyOwnedDex.has(getLineDexKey(line))
+    );
   }
 
   const roleCount = { physical: 0, special: 0, bulky: 0, support: 0 };
@@ -2551,12 +2673,15 @@ export function rollSelectiveRandomChoices({
   });
 
   const chosenLines = [];
+  const chosenDexKeys = new Set();
   const chosenPrimaryTypes = new Set();
   const stageOpts = { forceFinalFloor, stageBoost, forceFinal };
 
   for (let i = 0; i < count; i++) {
     const preferredRole = sortedRoles[i % sortedRoles.length];
-    const remaining = available.filter((l) => !chosenLines.some((c) => c.lineId === l.lineId));
+    const remaining = available.filter(
+      (l) => !chosenLines.some((c) => c.lineId === l.lineId) && !chosenDexKeys.has(getLineDexKey(l))
+    );
     if (remaining.length === 0) break;
 
     let best = null;
@@ -2577,6 +2702,8 @@ export function rollSelectiveRandomChoices({
 
     if (best) {
       chosenLines.push(best);
+      const dk = getLineDexKey(best);
+      if (dk) chosenDexKeys.add(dk);
       const stageIdx = getRecruitStageForFloor(best, floorNumber, stageOpts);
       const stage = resolveStageFromLine(best, stageIdx);
       const sp = Dex.species.get(stage.species);
@@ -2609,11 +2736,11 @@ export function rollSelectiveRandomChoices({
 }
 
 /**
- * Aplica XP de vitória à equipe atual e evolui Pokémon que atingiram o marco.
- * - A partir da entrada no Andar 7 (ou antes com Augments), TODOS os Pokémon pendentes evoluem
- *   automaticamente para o estágio final.
- * - Se o próximo estágio for ramificado (ex: Scyther -> Scizor ou Kleavor), retorna
- *   `pendingBranchEvolutions` para o jogador escolher o ramo desejado antes da próxima batalha.
+ * Aplica XP de vitória à equipe atual e identifica evoluções OPCIONAIS elegíveis.
+ * - Os Pokémon do jogador NUNCA evoluem automaticamente (nem no Andar 7, que se aplica aos inimigos).
+ * - Sempre que um Pokémon atinge o marco de batalhas/andar (ou o marco antecipado por Augment),
+ *   ele entra em `pendingBranchEvolutions` (tanto evoluções lineares quanto ramificadas) para que
+ *   o jogador escolha se deseja evoluir ou manter a forma atual.
  */
 export function advancePartyEvolutions({
   party = [],
@@ -2624,7 +2751,8 @@ export function advancePartyEvolutions({
   const evolutions = [];
   const pendingBranchEvolutions = [];
   const safeForceFinalFloor = Math.max(1, Number(forceFinalFloor) || 7);
-  const forceFinalEvolution = clearedFloor >= safeForceFinalFloor - 1;
+  // O marco padrão do Andar 7 aplica-se aos INIMIGOS; apenas Augments (< 7) liberam a opção final antecipada ao jogador
+  const augmentUnlocksFinal = safeForceFinalFloor < 7 && clearedFloor >= safeForceFinalFloor - 1;
 
   const nextParty = party.map((member, partyIndex) => {
     const line = getEvolutionLine(member.lineId);
@@ -2636,7 +2764,7 @@ export function advancePartyEvolutions({
     let targetStage = prevStage;
 
     if (prevStage < maxStage) {
-      if (forceFinalEvolution) {
+      if (augmentUnlocksFinal) {
         targetStage = maxStage;
       } else if (maxStage === 2) {
         if (prevStage === 0 && (nextBattles >= 2 || clearedFloor >= 3)) {
@@ -2654,70 +2782,65 @@ export function advancePartyEvolutions({
     if (targetStage > prevStage) {
       const branches = getStageBranches(line, targetStage);
       const fromStageObj = resolveStageFromLine(line, prevStage, member.branchId);
+      const currentPreview = buildMemberPreview(member, format);
+      const existingMoves = currentPreview?.moves || [];
+      const fromSp = Dex.species.get(fromStageObj.species);
+      const isBranched = branches.length > 0 && !member.branchId;
 
-      // Evolução ramificada ainda sem ramo escolhido -> jogador escolhe!
-      if (branches.length > 0 && !member.branchId) {
-        pendingBranchEvolutions.push({
-          partyIndex,
-          lineId: member.lineId,
-          fromSpecies: fromStageObj.species,
-          fromSpriteId: Dex.species.get(fromStageObj.species)?.spriteid || fromStageObj.species.toLowerCase(),
-          fromDexNum: Dex.species.get(fromStageObj.species)?.num || 0,
-          targetStageIndex: targetStage,
-          autoTriggeredByFloor7: forceFinalEvolution,
-          options: branches.map(({ branchId }) => ({
+      const buildOptionPreview = (branchIdVal) => {
+        const effectiveBranchId = branchIdVal === '__linear__' ? null : branchIdVal;
+        const toStageObj = resolveStageFromLine(line, targetStage, effectiveBranchId);
+        const targetBuild = format === 'doubles' ? toStageObj.doubles : toStageObj.singles;
+        const preservedMoves = sanitizeCustomMovesForStage(
+          toStageObj.species,
+          existingMoves,
+          targetBuild.moves
+        );
+        const isFinal = targetStage >= maxStage;
+        const nextCustomItem =
+          isFinal && member.customItem === 'Eviolite' ? null : member.customItem || null;
+        const nextCustomAbility =
+          member.customAbility && isAbilityLegalForSpecies(toStageObj.species, member.customAbility)
+            ? member.customAbility
+            : null;
+        return buildMemberPreview(
+          {
+            ...member,
+            stageIndex: targetStage,
+            branchId: effectiveBranchId,
+            battlesWon: nextBattles,
+            customItem: nextCustomItem,
+            customMoves: preservedMoves,
+            customAbility: nextCustomAbility,
+          },
+          format
+        );
+      };
+
+      const options = isBranched
+        ? branches.map(({ branchId }) => ({
             branchId,
-            preview: buildMemberPreview(
-              { ...member, stageIndex: targetStage, branchId, battlesWon: nextBattles },
-              format
-            ),
-          })),
-        });
+            preview: buildOptionPreview(branchId),
+          }))
+        : [
+            {
+              branchId: member.branchId || '__linear__',
+              preview: buildOptionPreview(member.branchId || '__linear__'),
+            },
+          ];
 
-        const interimStage = targetStage - prevStage > 1 ? targetStage - 1 : prevStage;
-        return {
-          ...member,
-          stageIndex: interimStage,
-          battlesWon: nextBattles,
-        };
-      }
-
-      const toStageObj = resolveStageFromLine(line, targetStage, member.branchId);
-      evolutions.push({
+      pendingBranchEvolutions.push({
+        partyIndex,
         lineId: member.lineId,
         fromSpecies: fromStageObj.species,
-        toSpecies: toStageObj.species,
+        fromSpriteId:
+          fromSp?.exists && fromSp.spriteid ? fromSp.spriteid : fromStageObj.species.toLowerCase(),
+        fromDexNum: fromSp?.exists ? fromSp.num : 0,
+        targetStageIndex: targetStage,
+        isBranched,
+        autoTriggeredByFloor7: false,
+        options,
       });
-
-      const isFinal = targetStage >= maxStage;
-      let nextCustomItem = member.customItem || null;
-      if (isFinal && nextCustomItem === 'Eviolite') {
-        nextCustomItem = null;
-      }
-
-      // Preserva rigorosamente os golpes atuais do Pokémon ao evoluir (não troca de moveset)
-      const currentPreview = buildMemberPreview(member, format);
-      const existingMoves = currentPreview.moves || [];
-      const targetBuild = format === 'doubles' ? toStageObj.doubles : toStageObj.singles;
-      let nextCustomMoves = sanitizeCustomMovesForStage(
-        toStageObj.species,
-        existingMoves,
-        targetBuild.moves
-      );
-
-      const nextCustomAbility =
-        member.customAbility && isAbilityLegalForSpecies(toStageObj.species, member.customAbility)
-          ? member.customAbility
-          : null;
-
-      return {
-        ...member,
-        stageIndex: targetStage,
-        battlesWon: nextBattles,
-        customItem: nextCustomItem,
-        customMoves: nextCustomMoves,
-        customAbility: nextCustomAbility,
-      };
     }
 
     return {
@@ -2769,14 +2892,24 @@ export function buildRoguelikeBossForFloor({
 
   let pickedMembers = [];
   const usedLineIds = new Set();
+  const usedDexKeys = new Set();
+  const excludedDexKeys = new Set(
+    excludeLineIds.map((id) => getLineDexKey(id)).filter(Boolean)
+  );
 
   for (let i = 0; i < teamSize; i++) {
     const desiredRole = roleOrder[i % roleOrder.length];
     let candidates = ROGUELIKE_EVOLUTION_LINES.filter(
-      (l) => !usedLineIds.has(l.lineId) && !excluded.has(l.lineId)
+      (l) =>
+        !usedLineIds.has(l.lineId) &&
+        !usedDexKeys.has(getLineDexKey(l)) &&
+        !excluded.has(l.lineId) &&
+        !excludedDexKeys.has(getLineDexKey(l))
     );
     if (candidates.length === 0) {
-      candidates = ROGUELIKE_EVOLUTION_LINES.filter((l) => !usedLineIds.has(l.lineId));
+      candidates = ROGUELIKE_EVOLUTION_LINES.filter(
+        (l) => !usedLineIds.has(l.lineId) && !usedDexKeys.has(getLineDexKey(l))
+      );
     }
     const roleMatches = candidates.filter((l) => l.role === desiredRole);
     const pool = roleMatches.length > 0 ? roleMatches : candidates;
@@ -2797,6 +2930,8 @@ export function buildRoguelikeBossForFloor({
     if (!chosen) break;
 
     usedLineIds.add(chosen.lineId);
+    const chosenDexKey = getLineDexKey(chosen);
+    if (chosenDexKey) usedDexKeys.add(chosenDexKey);
 
     const maxIdx = chosen.stages.length - 1;
     let stageIndex = 0;
@@ -2841,9 +2976,10 @@ export function buildRoguelikeBossForFloor({
     explicitLevelBase,
     teamLevelBonus,
   });
-  const preview = pickedMembers
-    .map((m) => buildMemberPreview(m, format, { explicitLevelBase, teamLevelBonus }))
-    .filter(Boolean);
+  const preview = buildRoguelikePartyPreviews(pickedMembers, format, {
+    explicitLevelBase,
+    teamLevelBonus,
+  });
 
   return {
     teamSize: pickedMembers.length,

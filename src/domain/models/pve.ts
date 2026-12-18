@@ -144,6 +144,7 @@ export interface PvEPendingBranchEvolution {
   fromSpriteId?: string;
   fromDexNum: number;
   targetStageIndex: number;
+  isBranched?: boolean;
   autoTriggeredByFloor7?: boolean;
   options: PvEPendingBranchEvolutionOption[];
 }

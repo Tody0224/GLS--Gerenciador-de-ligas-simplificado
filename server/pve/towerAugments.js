@@ -67,11 +67,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'silver',
     category: 'economy',
     icon: 'coins',
-    summary: '+120 moedas imediatas',
-    description: 'Receba 120 moedas agora mesmo para investir assim que a Loja da Torre abrir.',
+    summary: '+70 moedas imediatas',
+    description: 'Receba 70 moedas agora mesmo para investir assim que a Loja da Torre abrir.',
     drawback: null,
     conflictsWith: [],
-    effects: { instantCoins: 120 },
+    effects: { instantCoins: 70 },
   },
   {
     id: 'clube-de-desconto',
@@ -79,11 +79,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'silver',
     category: 'economy',
     icon: 'percent',
-    summary: '25% de desconto na Loja',
-    description: 'Todos os serviços da Loja da Torre (itens, golpes e habilidades) custam 25% menos até o fim da run.',
+    summary: '12% de desconto na Loja',
+    description: 'Todos os serviços da Loja da Torre (itens, golpes e habilidades) custam 12% menos até o fim da run.',
     drawback: null,
     conflictsWith: [],
-    effects: { shopDiscountPct: 25 },
+    effects: { shopDiscountPct: 12 },
   },
   {
     id: 'vitrine-expandida',
@@ -91,11 +91,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'silver',
     category: 'economy',
     icon: 'store',
-    summary: '14 itens na Loja + 1 reroll grátis/andar',
-    description: 'Amplia a vitrine aleatória da Loja de 9 para 14 itens competitivos e libera 1 atualização gratuita por andar.',
+    summary: '12 itens na Loja + 1 reroll grátis/andar',
+    description: 'Amplia a vitrine aleatória da Loja de 9 para 12 itens competitivos e libera 1 atualização gratuita por andar.',
     drawback: null,
     conflictsWith: ['pacto-de-ferro', 'tudo-ou-nada'],
-    effects: { shopStockSize: 14, freeShopRerollsPerFloor: 1 },
+    effects: { shopStockSize: 12, freeShopRerollsPerFloor: 1 },
   },
   {
     id: 'juros-compostos',
@@ -103,11 +103,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'gold',
     category: 'economy',
     icon: 'trending-up',
-    summary: '+15% de juros por vitória (máx. +90)',
-    description: 'Ao vencer cada andar, ganhe 15% de juros extras calculados sobre o seu saldo atual de moedas (até +90 por vitória).',
+    summary: '+10% de juros por vitória (máx. +45)',
+    description: 'Ao vencer cada andar, ganhe 10% de juros extras calculados sobre o seu saldo atual de moedas (até +45 por vitória).',
     drawback: null,
     conflictsWith: [],
-    effects: { interestRatePct: 15, interestMaxCoins: 90 },
+    effects: { interestRatePct: 10, interestMaxCoins: 45 },
   },
   {
     id: 'vale-mercado',
@@ -116,7 +116,7 @@ export const PLAYER_AUGMENT_CATALOG = [
     category: 'economy',
     icon: 'ticket',
     summary: '1º serviço da Loja grátis por andar',
-    description: 'A primeira compra em cada visita à Loja (item, golpe ou habilidade) sai completamente de graça.',
+    description: 'A primeira compra em cada visita à Loja (item, golpe ou habilidade) sai de graça sem alterar diretamente os atributos de batalha.',
     drawback: null,
     conflictsWith: [],
     effects: { freeAnyShopServicePerFloor: 1 },
@@ -127,11 +127,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'gold',
     category: 'economy',
     icon: 'package',
-    summary: '+100 moedas e -40% em itens e habilidades',
-    description: 'Concede 100 moedas imediatas e reduz em 40% o custo de trocar itens e habilidades na Loja.',
+    summary: '+60 moedas e -20% em itens e habilidades',
+    description: 'Concede 60 moedas imediatas e reduz em 20% o custo de trocar itens e habilidades na Loja.',
     drawback: null,
     conflictsWith: ['tudo-ou-nada'],
-    effects: { instantCoins: 100, itemAbilityDiscountPct: 40 },
+    effects: { instantCoins: 60, itemAbilityDiscountPct: 20 },
   },
   {
     id: 'tesouro-da-torre',
@@ -139,11 +139,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'prismatic',
     category: 'economy',
     icon: 'gem',
-    summary: '+350 moedas agora e +50% moedas por vitória',
-    description: 'Injeta 350 moedas imediatas no seu saldo e aumenta em 50% todas as recompensas em moedas até o topo da Torre.',
+    summary: '+160 moedas agora e +25% moedas por vitória',
+    description: 'Injeta 160 moedas imediatas no seu saldo e aumenta em 25% todas as recompensas em moedas até o topo da Torre.',
     drawback: null,
     conflictsWith: [],
-    effects: { instantCoins: 350, coinsBonusPct: 50 },
+    effects: { instantCoins: 160, coinsBonusPct: 25 },
   },
   {
     id: 'cartao-black',
@@ -151,11 +151,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'prismatic',
     category: 'economy',
     icon: 'crown',
-    summary: '50% OFF na Loja, 15 itens e 2 rerolls/andar',
-    description: 'Desconto permanente de 50% em toda a Loja da Torre, vitrine ampliada para 15 itens e 2 atualizações grátis por andar.',
+    summary: '25% OFF na Loja, 14 itens e 2 rerolls/andar',
+    description: 'Desconto permanente de 25% em toda a Loja da Torre, vitrine ampliada para 14 itens e 2 atualizações grátis por andar.',
     drawback: null,
     conflictsWith: ['pacto-de-ferro', 'tudo-ou-nada'],
-    effects: { shopDiscountPct: 50, shopStockSize: 15, freeShopRerollsPerFloor: 2 },
+    effects: { shopDiscountPct: 25, shopStockSize: 14, freeShopRerollsPerFloor: 2 },
   },
 
   // ================= EQUIPE E EVOLUÇÃO (8) =================
@@ -165,11 +165,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'silver',
     category: 'team',
     icon: 'sparkles',
-    summary: 'Evolui +1 estágio agora e forma final no Andar 5',
-    description: 'Evolui toda a equipe atual em 1 estágio imediatamente e antecipa a evolução final automática do Andar 7 para o Andar 5.',
+    summary: 'Libera evolução final opcional no Andar 6',
+    description: 'Antecipa para o Andar 6 a opção de evoluir sua equipe ao estágio final (você continua escolhendo se quer evoluir ou não).',
     drawback: null,
     conflictsWith: ['forma-suprema', 'ascensao-perigosa'],
-    effects: { instantEvolveSteps: 1, forceFinalEvolutionFloor: 5 },
+    effects: { forceFinalEvolutionFloor: 6 },
   },
   {
     id: 'olheiro-de-talentos',
@@ -189,11 +189,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'silver',
     category: 'team',
     icon: 'wand',
-    summary: 'Golpe de cobertura no líder + 1 golpe grátis/andar',
-    description: 'Ensina imediatamente um golpe competitivo de cobertura ao seu líder e libera 1 troca de golpe gratuita por andar na Loja.',
+    summary: '1 troca de golpe grátis por andar na Loja',
+    description: 'Libera 1 troca de golpe gratuita por andar na Loja da Torre, dando mais flexibilidade tática sem alterar status de batalha.',
     drawback: null,
     conflictsWith: [],
-    effects: { instantLeaderCoverageMove: true, freeMoveSwapPerFloor: 1 },
+    effects: { freeMoveSwapPerFloor: 1 },
   },
   {
     id: 'despertar-de-habilidade',
@@ -201,23 +201,23 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'gold',
     category: 'team',
     icon: 'zap',
-    summary: 'Otimiza habilidades agora + troca grátis na Loja',
-    description: 'Atualiza imediatamente as habilidades da equipe atual para suas melhores opções competitivas e zera o custo de troca de habilidades na Loja.',
+    summary: '50% OFF em habilidades + 1 reroll grátis/andar',
+    description: 'Corta pela metade o custo de trocar habilidades na Loja da Torre e libera 1 atualização gratuita da vitrine por andar.',
     drawback: null,
     conflictsWith: [],
-    effects: { instantOptimizeAbilities: true, freeAbilitySwap: true },
+    effects: { abilityDiscountPct: 50, freeShopRerollsPerFloor: 1 },
   },
   {
     id: 'evolucao-instantanea',
-    name: 'Evolução Instantânea',
+    name: 'Evolução Acelerada',
     tier: 'gold',
     category: 'team',
     icon: 'arrow-up-circle',
-    summary: 'Evolui +1 estágio agora e recrutas chegam evoluídos',
-    description: 'Evolui toda a equipe atual em 1 estágio imediatamente e faz todos os recrutamentos futuros chegarem 1 estágio acima.',
+    summary: 'Recrutas +1 estágio e final opcional no Andar 5',
+    description: 'Faz novos recrutamentos chegarem 1 estágio acima (quando possível) e libera a evolução final opcional da equipe no Andar 5.',
     drawback: null,
     conflictsWith: ['forma-suprema', 'ascensao-perigosa'],
-    effects: { instantEvolveSteps: 1, recruitStageBoost: 1 },
+    effects: { recruitStageBoost: 1, forceFinalEvolutionFloor: 5 },
   },
   {
     id: 'arsenal-pronto',
@@ -225,11 +225,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'gold',
     category: 'team',
     icon: 'shield',
-    summary: 'Equipa até 3 itens competitivos agora',
-    description: 'Equipa imediatamente até 3 Pokémon da sua equipe com itens competitivos de alto impacto (Life Orb, Choice Scarf, Leftovers, Focus Sash, Clear Amulet).',
+    summary: 'Equipa 1 item competitivo no líder agora',
+    description: 'Equipa imediatamente 1 item competitivo (Life Orb, Choice Scarf, Leftovers, Clear Amulet ou Focus Sash) apenas no primeiro Pokémon disponível.',
     drawback: null,
     conflictsWith: [],
-    effects: { instantEliteItemsCount: 3 },
+    effects: { instantEliteItemsCount: 1 },
   },
   {
     id: 'forma-suprema',
@@ -237,11 +237,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'prismatic',
     category: 'team',
     icon: 'flame',
-    summary: '100% estágio final agora e nos recrutamentos',
-    description: 'Evolui imediatamente toda a sua equipe para o estágio final máximo e faz todos os recrutamentos futuros virem exclusivamente em forma final.',
+    summary: 'Líder evolui +1 estágio e final opcional no Andar 5',
+    description: 'Evolui apenas o seu líder em 1 estágio agora, libera a evolução final opcional no Andar 5 e faz recrutas chegarem +1 estágio acima.',
     drawback: null,
     conflictsWith: ['pedra-precoce', 'evolucao-instantanea'],
-    effects: { instantEvolveFinal: true, recruitForceFinal: true, forceFinalEvolutionFloor: 1 },
+    effects: { instantEvolveLeaderSteps: 1, recruitStageBoost: 1, forceFinalEvolutionFloor: 5 },
   },
   {
     id: 'draft-de-campeao',
@@ -249,11 +249,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'prismatic',
     category: 'team',
     icon: 'trophy',
-    summary: '5 opções de recruta, +2 níveis nos recrutas e 1 reroll',
-    description: 'Expande o recrutamento pós-vitória para 5 Pokémon, entrega recrutamentos com +2 níveis individuais extras e libera 1 reroll gratuito no draft de recrutamento.',
+    summary: '5 opções de recruta + 1 reroll grátis no draft',
+    description: 'Expande o recrutamento pós-vitória para 5 Pokémon e libera 1 reroll gratuito por andar para encontrar a melhor sinergia.',
     drawback: null,
     conflictsWith: ['ascensao-perigosa', 'escolha-estreita'],
-    effects: { recruitCountDelta: 2, recruitBonusLevel: 2, freeRecruitRerollsPerFloor: 1 },
+    effects: { recruitCountDelta: 2, freeRecruitRerollsPerFloor: 1 },
   },
 
   // ================= RISCO E RECOMPENSA (8) =================
@@ -263,11 +263,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'silver',
     category: 'risk',
     icon: 'scale',
-    summary: '+180 moedas agora e +40% moedas por vitória',
-    description: 'Receba 180 moedas imediatamente e ganhe 40% a mais de moedas em cada vitória na Torre.',
-    drawback: 'Vitrine de itens da Loja reduzida de 9 para apenas 4 itens por andar.',
+    summary: '+95 moedas agora e +20% moedas por vitória',
+    description: 'Receba 95 moedas imediatamente e ganhe 20% a mais de moedas em cada vitória na Torre.',
+    drawback: 'Vitrine de itens da Loja reduzida de 9 para apenas 5 itens por andar.',
     conflictsWith: ['vitrine-expandida', 'cartao-black', 'tudo-ou-nada'],
-    effects: { instantCoins: 180, coinsBonusPct: 40, shopStockCap: 4 },
+    effects: { instantCoins: 95, coinsBonusPct: 20, shopStockCap: 5 },
   },
   {
     id: 'treino-espartano',
@@ -275,11 +275,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'silver',
     category: 'risk',
     icon: 'swords',
-    summary: '+2 níveis para toda a sua equipe',
-    description: 'Todos os seus Pokémon entram em campo com +2 níveis acima do padrão (ex.: Nv. 52 já no Andar 1).',
-    drawback: 'Você recebe 25% menos moedas por vitória pelo resto da escalada.',
+    summary: '+1 nível para toda a sua equipe',
+    description: 'Todos os seus Pokémon entram em campo com +1 nível acima do padrão (ex.: Nv. 51 no modo Augments).',
+    drawback: 'Você recebe 20% menos moedas por vitória pelo resto da escalada.',
     conflictsWith: [],
-    effects: { playerLevelBonus: 2, coinsBonusPct: -25 },
+    effects: { playerLevelBonus: 1, coinsBonusPct: -20 },
   },
   {
     id: 'escolha-estreita',
@@ -287,11 +287,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'gold',
     category: 'risk',
     icon: 'git-branch',
-    summary: 'Evolui +1 estágio agora + 120 moedas',
-    description: 'Evolui toda a equipe atual em 1 estágio imediatamente e adiciona 120 moedas ao seu saldo.',
+    summary: '+110 moedas agora e +20% moedas por vitória',
+    description: 'Adiciona 110 moedas ao seu saldo agora e aumenta em 20% as recompensas em moedas por vitória.',
     drawback: 'Recrutamento pós-vitória oferece apenas 2 opções de Pokémon em vez de 3.',
     conflictsWith: ['olheiro-de-talentos', 'draft-de-campeao', 'ascensao-perigosa'],
-    effects: { instantEvolveSteps: 1, instantCoins: 120, recruitCountDelta: -1 },
+    effects: { instantCoins: 110, coinsBonusPct: 20, recruitCountDelta: -1 },
   },
   {
     id: 'tudo-ou-nada',
@@ -299,11 +299,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'gold',
     category: 'risk',
     icon: 'flame',
-    summary: '+3 níveis na equipe + 3 itens competitivos agora',
-    description: 'Sua equipe ganha +3 níveis permanentes e equipa imediatamente até 3 itens competitivos de topo.',
+    summary: '+1 nível na equipe + 1 item competitivo agora',
+    description: 'Sua equipe ganha +1 nível permanente e equipa imediatamente 1 item competitivo no líder.',
     drawback: 'A aba de troca de itens da Loja da Torre fica bloqueada pelo resto da run.',
     conflictsWith: ['vitrine-expandida', 'cartao-black', 'fornecedor-de-elite', 'pacto-de-ferro', 'aposta-maxima'],
-    effects: { playerLevelBonus: 3, instantEliteItemsCount: 3, itemShopBlocked: true },
+    effects: { playerLevelBonus: 1, instantEliteItemsCount: 1, itemShopBlocked: true },
   },
   {
     id: 'troca-equivalente',
@@ -311,11 +311,17 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'gold',
     category: 'risk',
     icon: 'repeat',
-    summary: 'Recruta 1 Pokémon em estágio final agora',
-    description: 'Adiciona imediatamente um Pokémon de alto impacto já em estágio final à sua equipe (substitui o membro de menor estágio se já tiver 6).',
-    drawback: 'Zera seu saldo atual de moedas e reduz em 40% as moedas ganhas nos próximos 4 andares.',
+    summary: 'Líder evolui +1 estágio + 1 golpe grátis/andar',
+    description: 'Evolui imediatamente o seu líder em 1 estágio e libera 1 troca de golpe gratuita por andar na Loja.',
+    drawback: 'Zera seu saldo atual de moedas e reduz em 25% as moedas ganhas nos próximos 3 andares.',
     conflictsWith: ['ascensao-perigosa'],
-    effects: { instantFinalAce: true, zeroCoinsNow: true, coinPenaltyFloors: 4, coinPenaltyPct: 40 },
+    effects: {
+      instantEvolveLeaderSteps: 1,
+      freeMoveSwapPerFloor: 1,
+      zeroCoinsNow: true,
+      coinPenaltyFloors: 3,
+      coinPenaltyPct: 25,
+    },
   },
   {
     id: 'contrabando-da-torre',
@@ -323,11 +329,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'prismatic',
     category: 'risk',
     icon: 'alert-triangle',
-    summary: '60% OFF na Loja + 200 moedas imediatas',
-    description: 'Desconto permanente de 60% em toda a Loja da Torre e bônus imediato de 200 moedas.',
-    drawback: 'Todos os oponentes futuros da Torre entram com +2 níveis extras.',
+    summary: '30% OFF na Loja + 110 moedas imediatas',
+    description: 'Desconto permanente de 30% em toda a Loja da Torre e bônus imediato de 110 moedas.',
+    drawback: 'Todos os oponentes futuros da Torre entram com +1 nível extra.',
     conflictsWith: [],
-    effects: { shopDiscountPct: 60, instantCoins: 200, enemyLevelBonus: 2 },
+    effects: { shopDiscountPct: 30, instantCoins: 110, enemyLevelBonus: 1 },
   },
   {
     id: 'ascensao-perigosa',
@@ -335,14 +341,13 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'prismatic',
     category: 'risk',
     icon: 'zap',
-    summary: '+4 níveis e forma final imediata em toda a equipe',
-    description: 'Toda a sua equipe atinge o estágio final agora e sobe +4 níveis permanentes para dominar as lutas.',
+    summary: '+1 nível na equipe e final opcional no Andar 4',
+    description: 'Sua equipe ganha +1 nível permanente e libera a evolução final opcional a partir do Andar 4.',
     drawback: 'Recrutamentos pós-vitória ficam bloqueados pelo resto da run (vença com o elenco atual + Loja).',
     conflictsWith: ['olheiro-de-talentos', 'draft-de-campeao', 'escolha-estreita', 'troca-equivalente'],
     effects: {
-      playerLevelBonus: 4,
-      instantEvolveFinal: true,
-      forceFinalEvolutionFloor: 1,
+      playerLevelBonus: 1,
+      forceFinalEvolutionFloor: 4,
       recruitBlocked: true,
     },
   },
@@ -352,11 +357,11 @@ export const PLAYER_AUGMENT_CATALOG = [
     tier: 'prismatic',
     category: 'risk',
     icon: 'crown',
-    summary: '2x moedas por vitória + 1 item grátis por andar',
-    description: 'Dobra (+100%) todas as moedas ganhas por vitória e concede 1 troca de item gratuita na Loja a cada andar.',
-    drawback: 'Chefes Marco (andares 5, 10 e 15) ganham +3 níveis extras além do Augment de Chefe.',
+    summary: '+45% moedas por vitória + 1 item grátis/andar',
+    description: 'Aumenta em 45% todas as moedas ganhas por vitória e concede 1 troca de item gratuita na Loja a cada andar.',
+    drawback: 'Chefes Marco (andares 5, 10 e 15) ganham +1 nível extra além do Augment de Chefe.',
     conflictsWith: ['tudo-ou-nada'],
-    effects: { coinsBonusPct: 100, freeItemSwapPerFloor: 1, milestoneBossExtraLevelBonus: 3 },
+    effects: { coinsBonusPct: 45, freeItemSwapPerFloor: 1, milestoneBossExtraLevelBonus: 1 },
   },
 ];
 
@@ -373,62 +378,60 @@ export const BOSS_AUGMENT_CATALOG = [
     name: 'Veterano de Arena',
     allowedFloors: [5, 10, 15],
     icon: 'swords',
-    summaryForFloor: (floor) => (floor >= 15 ? 'Time do Chefe em +3 níveis' : 'Time do Chefe em +2 níveis'),
-    descriptionForFloor: (floor) =>
-      floor >= 15
-        ? 'Todos os Pokémon do Chefe Final entram em campo com +3 níveis acima do padrão.'
-        : 'Todos os Pokémon deste Chefe Marco entram em campo com +2 níveis acima do padrão.',
-    effectsForFloor: (floor) => ({ bossLevelBonus: floor >= 15 ? 3 : 2 }),
+    summaryForFloor: () => 'Time do Chefe em +1 nível',
+    descriptionForFloor: () =>
+      'Todos os Pokémon deste Chefe Marco entram em campo com +1 nível acima do padrão.',
+    effectsForFloor: () => ({ bossLevelBonus: 1 }),
   },
   {
     id: 'boss-arsenal-competitivo',
     name: 'Arsenal Competitivo',
     allowedFloors: [5, 10, 15],
     icon: 'package',
-    summaryForFloor: () => 'Itens competitivos de topo em toda a equipe',
+    summaryForFloor: () => 'Até 2 itens competitivos no Chefe',
     descriptionForFloor: () =>
-      'Todo o elenco do Chefe Marco equipa itens competitivos de elite sem repetições (Life Orb, Choice Scarf, Clear Amulet, Focus Sash, Leftovers, Assault Vest).',
-    effectsForFloor: () => ({ bossEliteItems: true }),
+      'Até 2 Pokémon do Chefe Marco equipam itens competitivos sem repetições (Life Orb, Choice Scarf, Clear Amulet, Focus Sash, Leftovers).',
+    effectsForFloor: () => ({ bossEliteItemsCount: 2 }),
   },
   {
     id: 'boss-evolucao-antecipada',
     name: 'Evolução Antecipada',
     allowedFloors: [5],
     icon: 'sparkles',
-    summaryForFloor: () => '4 Pokémon em estágio final no Andar 5',
+    summaryForFloor: () => '2 Pokémon em estágio final no Andar 5',
     descriptionForFloor: () =>
-      'O Chefe do Andar 5 quebra a curva inicial e traz 4 Pokémon já totalmente evoluídos antes do Andar 7.',
-    effectsForFloor: () => ({ bossEarlyFinalCount: 4 }),
+      'O Chefe do Andar 5 traz 2 Pokémon já totalmente evoluídos antes do Andar 7.',
+    effectsForFloor: () => ({ bossEarlyFinalCount: 2 }),
   },
   {
     id: 'boss-habilidades-otimizadas',
     name: 'Habilidades Otimizadas',
     allowedFloors: [5, 10, 15],
     icon: 'zap',
-    summaryForFloor: () => 'Habilidades competitivas máximas (incl. HA)',
+    summaryForFloor: () => 'Até 2 Pokémon com habilidade competitiva',
     descriptionForFloor: () =>
-      'Cada Pokémon do Chefe Marco entra com sua habilidade competitiva mais forte (incluindo Habilidades Ocultas).',
-    effectsForFloor: () => ({ bossOptimalAbilities: true }),
+      'Até 2 Pokémon do Chefe Marco entram com sua habilidade competitiva mais forte (incluindo Habilidade Oculta).',
+    effectsForFloor: () => ({ bossOptimalAbilitiesLimit: 2 }),
   },
   {
     id: 'boss-cobertura-cirurgica',
     name: 'Cobertura Cirúrgica',
     allowedFloors: [5, 10, 15],
     icon: 'shield',
-    summaryForFloor: () => 'Moveset agressivo com golpes extras de cobertura',
+    summaryForFloor: () => 'Até 2 Pokémon com golpe extra de cobertura',
     descriptionForFloor: () =>
-      'O Chefe Marco substitui opções passivas por golpes ofensivos de cobertura contra fraquezas comuns (mantendo zero Protect).',
-    effectsForFloor: () => ({ bossCoverageMoves: true }),
+      'Até 2 Pokémon do Chefe Marco substituem uma opção passiva por um golpe ofensivo de cobertura (mantendo zero Protect).',
+    effectsForFloor: () => ({ bossCoverageMovesLimit: 2 }),
   },
   {
     id: 'boss-guarda-de-elite',
     name: 'Guarda de Elite',
     allowedFloors: [10, 15],
     icon: 'crown',
-    summaryForFloor: () => '+2 níveis e itens defensivos/sustentação',
+    summaryForFloor: () => '+1 nível e até 2 itens defensivos',
     descriptionForFloor: () =>
-      'Combina +2 níveis para todo o elenco do Chefe Marco com itens de sustentação e resistência (Leftovers, Rocky Helmet, Sitrus Berry, Clear Amulet).',
-    effectsForFloor: () => ({ bossLevelBonus: 2, bossDefensiveItems: true }),
+      'Combina +1 nível para o Chefe Marco com até 2 itens de sustentação e resistência (Leftovers, Rocky Helmet, Sitrus Berry, Clear Amulet).',
+    effectsForFloor: () => ({ bossLevelBonus: 1, bossDefensiveItemsCount: 2 }),
   },
 ];
 
@@ -652,6 +655,7 @@ export function computeAugmentModifiers(run) {
 
   let shopDiscountPct = 0;
   let itemAbilityDiscountPct = 0;
+  let abilityDiscountPct = 0;
   let freeAbilitySwap = false;
   let shopStockSize = TOWER_SHOP_STOCK_SIZE;
   let shopStockCap = null;
@@ -683,6 +687,7 @@ export function computeAugmentModifiers(run) {
 
     if (fx.shopDiscountPct) shopDiscountPct += fx.shopDiscountPct;
     if (fx.itemAbilityDiscountPct) itemAbilityDiscountPct += fx.itemAbilityDiscountPct;
+    if (fx.abilityDiscountPct) abilityDiscountPct += fx.abilityDiscountPct;
     if (fx.freeAbilitySwap) freeAbilitySwap = true;
     if (fx.shopStockSize) shopStockSize = Math.max(shopStockSize, fx.shopStockSize);
     if (fx.shopStockCap) {
@@ -695,7 +700,7 @@ export function computeAugmentModifiers(run) {
     if (fx.coinsBonusPct) coinsBonusPct += fx.coinsBonusPct;
     if (fx.interestRatePct) {
       interestRatePct = Math.max(interestRatePct, fx.interestRatePct);
-      interestMaxCoins = Math.max(interestMaxCoins, fx.interestMaxCoins || 90);
+      interestMaxCoins = Math.max(interestMaxCoins, fx.interestMaxCoins || 45);
     }
     if (fx.recruitCountDelta) recruitCountDelta += fx.recruitCountDelta;
     if (fx.recruitStageBoost) recruitStageBoost += fx.recruitStageBoost;
@@ -720,22 +725,31 @@ export function computeAugmentModifiers(run) {
     }
   }
 
+  // Teto defensivo para manter o equilíbrio mesmo acumulando múltiplos Augments de risco/nível
+  playerLevelBonus = Math.min(2, Math.max(0, playerLevelBonus));
+  enemyLevelBonus = Math.min(2, Math.max(0, enemyLevelBonus));
+  milestoneBossExtraLevelBonus = Math.min(2, Math.max(0, milestoneBossExtraLevelBonus));
+
   const coinPenaltyFloorsLeft = Math.max(0, Number(runtime.coinPenaltyFloorsLeft) || 0);
   if (coinPenaltyFloorsLeft > 0) {
-    coinsBonusPct -= Math.max(0, Number(runtime.coinPenaltyPct) || 40);
+    coinsBonusPct -= Math.max(0, Number(runtime.coinPenaltyPct) || 25);
   }
 
-  const effectiveShopDiscountPct = Math.min(75, Math.max(0, shopDiscountPct));
+  const effectiveShopDiscountPct = Math.min(45, Math.max(0, shopDiscountPct));
   const effectiveItemAbilityDiscountPct = Math.min(
-    75,
+    60,
     Math.max(0, effectiveShopDiscountPct + itemAbilityDiscountPct)
+  );
+  const effectiveAbilityDiscountPct = Math.min(
+    60,
+    Math.max(0, effectiveItemAbilityDiscountPct + abilityDiscountPct)
   );
   const effectiveStockSize =
     shopStockCap !== null ? Math.min(shopStockSize, shopStockCap) : shopStockSize;
   const effectiveRecruitCount = recruitBlocked
     ? 0
     : Math.max(2, Math.min(5, 3 + recruitCountDelta));
-  const coinsMultiplier = Math.max(0.25, 1 + coinsBonusPct / 100);
+  const coinsMultiplier = Math.max(0.4, Math.min(1.8, 1 + coinsBonusPct / 100));
 
   const floorFloorKey = Math.max(1, Number(run?.currentFloor) || 1);
   const floorUsage =
@@ -777,7 +791,7 @@ export function computeAugmentModifiers(run) {
   );
   const discountedAbilityCost = freeAbilitySwap
     ? 0
-    : Math.round(TOWER_SHOP_COSTS.abilitySwap * (1 - effectiveItemAbilityDiscountPct / 100));
+    : Math.round(TOWER_SHOP_COSTS.abilitySwap * (1 - effectiveAbilityDiscountPct / 100));
 
   const itemCost = freeItemSwapRemaining > 0 || freeAnyShopRemaining > 0 ? 0 : discountedItemCost;
   const moveCost = freeMoveSwapRemaining > 0 || freeAnyShopRemaining > 0 ? 0 : discountedMoveCost;
@@ -961,11 +975,19 @@ export function equipEliteItemsOnParty(party, format = 'singles', maxCount = 3, 
   return { nextParty, equippedCount: equipped };
 }
 
-export function evolvePartyImmediate({ party = [], format = 'singles', steps = 1, toFinal = false }) {
+export function evolvePartyImmediate({
+  party = [],
+  format = 'singles',
+  steps = 1,
+  toFinal = false,
+  onlyLeader = false,
+}) {
   const evolutions = [];
   const pendingBranchEvolutions = [];
+  let leaderEvolved = false;
 
   const nextParty = party.map((member, partyIndex) => {
+    if (onlyLeader && leaderEvolved) return member;
     const line = getEvolutionLine(member.lineId);
     if (!line) return member;
     const prevStage = Math.max(0, Math.min(line.stages.length - 1, Number(member.stageIndex) || 0));
@@ -985,6 +1007,7 @@ export function evolvePartyImmediate({ party = [], format = 'singles', steps = 1
         targetStageIndex: targetStage,
         autoTriggeredByFloor7: Boolean(toFinal),
       });
+      leaderEvolved = true;
       const interimStage = targetStage - prevStage > 1 ? targetStage - 1 : prevStage;
       return {
         ...member,
@@ -998,21 +1021,26 @@ export function evolvePartyImmediate({ party = [], format = 'singles', steps = 1
       fromSpecies: fromStageObj.species,
       toSpecies: toStageObj.species,
     });
+    leaderEvolved = true;
 
     const isFinal = targetStage >= maxStage;
     let nextCustomItem = member.customItem || null;
     if (isFinal && nextCustomItem === 'Eviolite') {
       nextCustomItem = null;
     }
-    let nextCustomMoves = member.customMoves || null;
-    if (Array.isArray(nextCustomMoves) && nextCustomMoves.length === 4) {
-      const targetBuild = format === 'doubles' ? toStageObj.doubles : toStageObj.singles;
-      nextCustomMoves = sanitizeCustomMovesForStage(
-        toStageObj.species,
-        nextCustomMoves,
-        targetBuild.moves
-      );
-    }
+
+    // Preserva o moveset atual durante a evolução (evita trocas automáticas inesperadas)
+    const prevBuild = getBuildForMember(member, format);
+    const targetBuild = format === 'doubles' ? toStageObj.doubles : toStageObj.singles;
+    const candidateMoves =
+      Array.isArray(member.customMoves) && member.customMoves.length === 4
+        ? member.customMoves
+        : prevBuild?.moves || null;
+    const nextCustomMoves =
+      Array.isArray(candidateMoves) && candidateMoves.length === 4
+        ? sanitizeCustomMovesForStage(toStageObj.species, candidateMoves, targetBuild.moves)
+        : null;
+
     const nextCustomAbility =
       member.customAbility && isAbilityLegalForSpecies(toStageObj.species, member.customAbility)
         ? member.customAbility
@@ -1065,6 +1093,24 @@ export function applyAugmentImmediateEffects({ run, augment, format = 'singles' 
     }
     if (evo.evolutions.length > 0) {
       notices.push(`${evo.evolutions.length} Pokémon evoluíram para forma final`);
+    }
+  } else if (fx.instantEvolveLeaderSteps) {
+    const evo = evolvePartyImmediate({
+      party: nextParty,
+      format,
+      steps: fx.instantEvolveLeaderSteps,
+      toFinal: false,
+      onlyLeader: true,
+    });
+    nextParty = evo.nextParty;
+    evolutions = [...evolutions, ...evo.evolutions];
+    for (const pb of evo.pendingBranchEvolutions) {
+      if (!pendingBranches.some((existing) => existing.partyIndex === pb.partyIndex)) {
+        pendingBranches.push(pb);
+      }
+    }
+    if (evo.evolutions.length > 0) {
+      notices.push(`${evo.evolutions[0].toSpecies} evoluiu imediatamente`);
     }
   } else if (fx.instantEvolveSteps) {
     const evo = evolvePartyImmediate({
@@ -1214,25 +1260,42 @@ export function applyBossAugmentToMembers({
     });
   }
 
-  if (fx.bossOptimalAbilities) {
+  const optimalAbilitiesLimit = fx.bossOptimalAbilities
+    ? nextMembers.length
+    : Number(fx.bossOptimalAbilitiesLimit) || 0;
+  if (optimalAbilitiesLimit > 0) {
+    let updated = 0;
     nextMembers = nextMembers.map((m) => {
+      if (updated >= optimalAbilitiesLimit) return m;
       const built = getBuildForMember(m, format, { forbidProtect: true });
       if (!built) return m;
       const bestAb = pickBestCompetitiveAbility(built.stage.species, built.ability);
+      updated += 1;
       return bestAb ? { ...m, customAbility: bestAb } : m;
     });
   }
 
-  if (fx.bossEliteItems) {
-    const res = equipEliteItemsOnParty(nextMembers, format, nextMembers.length, false);
+  const eliteItemsCount = fx.bossEliteItems
+    ? nextMembers.length
+    : Number(fx.bossEliteItemsCount) || 0;
+  const defensiveItemsCount = fx.bossDefensiveItems
+    ? nextMembers.length
+    : Number(fx.bossDefensiveItemsCount) || 0;
+  if (eliteItemsCount > 0) {
+    const res = equipEliteItemsOnParty(nextMembers, format, eliteItemsCount, false);
     nextMembers = res.nextParty;
-  } else if (fx.bossDefensiveItems) {
-    const res = equipEliteItemsOnParty(nextMembers, format, nextMembers.length, true);
+  } else if (defensiveItemsCount > 0) {
+    const res = equipEliteItemsOnParty(nextMembers, format, defensiveItemsCount, true);
     nextMembers = res.nextParty;
   }
 
-  if (fx.bossCoverageMoves) {
+  const coverageMovesLimit = fx.bossCoverageMoves
+    ? nextMembers.length
+    : Number(fx.bossCoverageMovesLimit) || 0;
+  if (coverageMovesLimit > 0) {
+    let updated = 0;
     nextMembers = nextMembers.map((m) => {
+      if (updated >= coverageMovesLimit) return m;
       const built = getBuildForMember(m, format, { forbidProtect: true });
       if (!built) return m;
       const candidates = getCuratedShopMovesForMember(m, format, 12).filter(
@@ -1244,6 +1307,7 @@ export function applyBossAugmentToMembers({
       const statusIdx = moves.findIndex((mv) => Dex.moves.get(mv)?.category === 'Status');
       const replaceIdx = statusIdx >= 0 ? statusIdx : Math.min(3, moves.length - 1);
       moves[replaceIdx] = bestMove.name;
+      updated += 1;
       return {
         ...m,
         customMoves: moves,

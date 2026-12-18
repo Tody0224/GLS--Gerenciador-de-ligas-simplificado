@@ -3466,11 +3466,12 @@ app.post('/api/pve/tower/run/evolve-branch', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Sessão inválida.' });
     }
     presenceTracker.markOnline(userId);
-    const { partyIndex, branchId } = req.body ?? {};
+    const { partyIndex, branchId, skip } = req.body ?? {};
     const result = await pveManager.chooseTowerBranchEvolution({
       userId,
       partyIndex,
       branchId,
+      skip: Boolean(skip),
     });
     return res.json(result);
   } catch (err) {

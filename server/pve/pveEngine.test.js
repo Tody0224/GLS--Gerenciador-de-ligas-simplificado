@@ -21,7 +21,10 @@ import {
   ROGUELIKE_SINGLES_FORMAT,
 } from './pveCatalog.js';
 import {
+  applyAugmentImmediateEffects,
+  applyBossAugmentToMembers,
   BOSS_AUGMENT_CATALOG,
+  computeAugmentModifiers,
   getBossAugmentForFloor,
   PLAYER_AUGMENT_CATALOG,
 } from './towerAugments.js';
@@ -41,7 +44,9 @@ import {
   buildMemberPreview,
   buildRoguelikeBossForFloor,
   buildRoguelikePartyPokePaste,
+  buildRoguelikePartyPreviews,
   getCuratedShopMovesForMember,
+  getSpeciesDexKey,
   isMoveLegalForSpecies,
   ROGUELIKE_EVOLUTION_LINES,
   rollSelectiveRandomChoices,
@@ -263,25 +268,32 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
 
     let step = advancePartyEvolutions({ party, clearedFloor: 1 });
     expect(step.evolutions).toHaveLength(0);
+    expect(step.pendingBranchEvolutions).toHaveLength(0);
     party = step.nextParty;
 
     step = advancePartyEvolutions({ party, clearedFloor: 2 });
-    expect(step.evolutions).toEqual([
-      { lineId: 'trapinch', fromSpecies: 'Trapinch', toSpecies: 'Vibrava' },
+    expect(step.evolutions).toHaveLength(0);
+    expect(step.nextParty[0].stageIndex).toBe(0); // nunca evolui automaticamente
+    expect(step.pendingBranchEvolutions.map((p) => [p.lineId, p.options[0].preview.species])).toEqual([
+      ['trapinch', 'Vibrava'],
     ]);
-    party = step.nextParty;
+    // Simula jogador aceitando a evolução opcional Trapinch -> Vibrava
+    party = step.nextParty.map((m, i) => (i === 0 ? { ...m, stageIndex: 1 } : m));
 
     step = advancePartyEvolutions({ party, clearedFloor: 3 });
-    expect(step.evolutions).toEqual([
-      { lineId: 'shellos', fromSpecies: 'Shellos', toSpecies: 'Gastrodon' },
+    expect(step.evolutions).toHaveLength(0);
+    expect(step.pendingBranchEvolutions.map((p) => [p.lineId, p.options[0].preview.species])).toEqual([
+      ['shellos', 'Gastrodon'],
     ]);
-    party = step.nextParty;
+    // Simula jogador aceitando a evolução opcional Shellos -> Gastrodon
+    party = step.nextParty.map((m, i) => (i === 1 ? { ...m, stageIndex: 1 } : m));
 
     step = advancePartyEvolutions({ party, clearedFloor: 4 });
-    expect(step.evolutions).toEqual([
-      { lineId: 'trapinch', fromSpecies: 'Vibrava', toSpecies: 'Flygon' },
+    expect(step.evolutions).toHaveLength(0);
+    expect(step.pendingBranchEvolutions.map((p) => [p.lineId, p.options[0].preview.species])).toEqual([
+      ['trapinch', 'Flygon'],
     ]);
-    party = step.nextParty;
+    party = step.nextParty.map((m, i) => (i === 0 ? { ...m, stageIndex: 2 } : m));
     expect(party[0].stageIndex).toBe(2);
     expect(party[1].stageIndex).toBe(1);
 
@@ -920,24 +932,30 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
       }
     }
 
-    // 3. Ao concluir o Andar 6 (entrando no Andar 7), membros pendentes evoluem automaticamente
-    // e ramificados (ex: Scyther) geram pendingBranchEvolutions para escolha do jogador
+    // 3. Ao concluir o Andar 6 (entrando no Andar 7), membros do jogador NÃO evoluem automaticamente:
+    // tanto lineares (Trapinch) quanto ramificados (Scyther) viram opções opcionais em pendingBranchEvolutions
     const stepFloor6 = advancePartyEvolutions({
       party: [
-        { lineId: 'trapinch', stageIndex: 0, battlesWon: 0 },
+        { lineId: 'trapinch', stageIndex: 0, battlesWon: 0, customItem: 'Eviolite' },
         { lineId: 'scyther', stageIndex: 0, battlesWon: 0 },
       ],
       clearedFloor: 6,
       format: 'singles',
     });
-    expect(stepFloor6.nextParty[0].stageIndex).toBe(2); // Trapinch -> Flygon automaticamente
-    expect(stepFloor6.pendingBranchEvolutions).toHaveLength(1);
-    expect(stepFloor6.pendingBranchEvolutions[0].lineId).toBe('scyther');
+    expect(stepFloor6.evolutions).toHaveLength(0);
+    expect(stepFloor6.nextParty[0].stageIndex).toBe(0); // NÃO evoluiu automaticamente no Andar 7!
+    expect(stepFloor6.nextParty[1].stageIndex).toBe(0);
+    expect(stepFloor6.pendingBranchEvolutions).toHaveLength(2);
+    expect(stepFloor6.pendingBranchEvolutions[0].lineId).toBe('trapinch');
+    expect(stepFloor6.pendingBranchEvolutions[0].isBranched).toBe(false);
+    expect(stepFloor6.pendingBranchEvolutions[0].options).toHaveLength(1);
+    expect(stepFloor6.pendingBranchEvolutions[1].lineId).toBe('scyther');
+    expect(stepFloor6.pendingBranchEvolutions[1].isBranched).toBe(true);
     expect(
-      stepFloor6.pendingBranchEvolutions[0].options.map((o) => o.preview.species).sort()
+      stepFloor6.pendingBranchEvolutions[1].options.map((o) => o.preview.species).sort()
     ).toEqual(['Kleavor', 'Scizor']);
 
-    // 4. Fluxo completo no PvEManager: escolher evolução ramificada + comprar item e golpe na loja
+    // 4. Fluxo completo no PvEManager: recusar evolução (manter Eviolite), escolher ramificada + comprar na loja
     const localServer = createShowdownLocalServer({});
     const profiles = new Map();
     const storage = {
@@ -952,14 +970,14 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
     const manager = new PvEManager({ showdownLocalServer: localServer, storage, aiDecisionDelayMs: 0 });
     await manager.startTowerRun({ userId: 'u-shop', format: 'singles' });
     const profile = await storage.getPvEProfile('u-shop');
-    // Coloca a run em reward_draft com moedas, Scyther pendente de ramo e Flygon no time
+    // Coloca a run em reward_draft com moedas, Trapinch (com Eviolite) e Scyther com evoluções opcionais pendentes
     profile.towerRun.phase = 'reward_draft';
     profile.towerRun.currentFloor = 7;
     profile.towerRun.highestFloorCleared = 6;
     profile.towerRun.coins = 300;
     profile.towerRun.lastCoinsEarned = 165;
     profile.towerRun.party = [
-      { lineId: 'trapinch', stageIndex: 2, battlesWon: 6, setIndex: 0 },
+      { lineId: 'trapinch', stageIndex: 0, battlesWon: 6, setIndex: 0, customItem: 'Eviolite' },
       { lineId: 'scyther', stageIndex: 0, battlesWon: 6, setIndex: 0 },
     ];
     profile.towerRun.pendingBranchEvolutions = stepFloor6.pendingBranchEvolutions;
@@ -972,13 +990,17 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
     });
     await storage.savePvEProfile(profile);
 
-    // Não permite avançar reward_draft antes de resolver a evolução ramificada
-    await expect(
-      manager.pickTowerChoice({
-        userId: 'u-shop',
-        choiceId: profile.towerRun.pendingChoices[0].choiceId,
-      })
-    ).rejects.toThrow(/ramificada/i);
+    // Recusa evoluir Trapinch -> mantém Trapinch com Eviolite intacto
+    const kept = await manager.chooseTowerBranchEvolution({
+      userId: 'u-shop',
+      partyIndex: 0,
+      branchId: '__skip__',
+      skip: true,
+    });
+    expect(kept.skipped).toBe(true);
+    expect(kept.towerRun.pendingBranchEvolutions).toHaveLength(1);
+    expect(kept.towerRun.party[0].species).toBe('Trapinch');
+    expect(kept.towerRun.party[0].item).toBe('Eviolite');
 
     // Escolhe evoluir Scyther -> Kleavor
     const evolved = await manager.chooseTowerBranchEvolution({
@@ -1047,9 +1069,9 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
       })
     ).rejects.toThrow(/não pode aprender/i);
 
-    // Compra golpe legal da loja no Flygon (90 moedas)
+    // Compra golpe legal da loja no Trapinch mantido sem evoluir (90 moedas)
     const legalOptions = getCuratedShopMovesForMember(
-      { lineId: 'trapinch', stageIndex: 2, battlesWon: 6, setIndex: 0 },
+      { lineId: 'trapinch', stageIndex: 0, battlesWon: 6, setIndex: 0 },
       'singles'
     );
     expect(legalOptions.length).toBeGreaterThan(0);
@@ -1097,7 +1119,12 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
     expect(updatedPaste).toContain(`Ability: ${altAbility.name}`);
     expect(validateTeamAgainstFormat(updatedPaste, ROGUELIKE_SINGLES_FORMAT)).toEqual([]);
 
-    // Escolher o Pokémon de recrutamento NÃO pula a loja automaticamente
+    // Recoloca uma evolução opcional pendente no Trapinch para confirmar que NÃO bloqueia recrutamento nem loja nem avanço
+    const profWithOpt = await storage.getPvEProfile('u-shop');
+    profWithOpt.towerRun.pendingBranchEvolutions = [stepFloor6.pendingBranchEvolutions[0]];
+    await storage.savePvEProfile(profWithOpt);
+
+    // Escolher o Pokémon de recrutamento NÃO pula a loja automaticamente e funciona mesmo com evolução opcional pendente
     const recruitChoiceId = afterAbility.towerRun.pendingChoices[0].choiceId;
     const afterRecruit = await manager.pickTowerChoice({
       userId: 'u-shop',
@@ -1107,6 +1134,7 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
     expect(afterRecruit.towerRun.pendingChoices).toHaveLength(0);
     expect(afterRecruit.towerRun.shop.available).toBe(true);
     expect(afterRecruit.towerRun.party).toHaveLength(3);
+    expect(afterRecruit.towerRun.pendingBranchEvolutions).toHaveLength(1);
 
     // Só sai da tela da loja quando o jogador clicar explicitamente em Avançar (proceed: true)
     const afterProceed = await manager.pickTowerChoice({
@@ -1114,6 +1142,7 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
       proceed: true,
     });
     expect(afterProceed.towerRun.phase).toBe('ready');
+    expect(afterProceed.towerRun.party[0].species).toBe('Trapinch'); // continua sem evoluir!
   });
 
   it('batalhas Doubles PvE (Desafio Diário e Torre Roguelike) usam Bring-6 Pick-4 e a IA escolhe exatamente 4 Pokémon', () => {
@@ -1350,10 +1379,10 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
     expect(afterFloor5Aug.towerRun.phase).toBe('ready');
     expect(afterFloor5Aug.towerRun.activeAugments.map((a) => a.id)).toContain('tudo-ou-nada');
     expect(afterFloor5Aug.towerRun.currentBoss.bossAugment?.id).toBe(expectedFloor5BossAug.id);
-    // Jogador ganhou +3 níveis (Nv. 53)
-    expect(afterFloor5Aug.towerRun.party[0].level).toBe(53);
+    // Jogador ganhou +1 nível (Nv. 51) — rebalanceado para interferir menos nas batalhas
+    expect(afterFloor5Aug.towerRun.party[0].level).toBe(51);
 
-    // Inicia batalha real no Showdown no modo Augments e valida que o nível 53 é preservado sem clamp para 50
+    // Inicia batalha real no Showdown no modo Augments e valida que o nível 51 é preservado sem clamp para 50
     const augSession = await manager.startSession({
       userId: 'u-aug',
       username: 'AugPlayer',
@@ -1367,7 +1396,7 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
       await new Promise((r) => setTimeout(r, 15));
     }
     const reqJson = JSON.parse(augRoom.lastRequest.p1.slice('|request|'.length));
-    expect(reqJson.side.pokemon[0].details).toContain('L53');
+    expect(reqJson.side.pokemon[0].details).toContain('L51');
 
     // 6. Valida bloqueio da loja de itens com Tudo ou Nada + Draft de Campeão (5 opções + reroll)
     const profRisk = await storage.getPvEProfile('u-aug');
@@ -1432,6 +1461,267 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
         expect(validateTeamAgainstFormat(boss.pokePasteText, showdownFmt)).toEqual([]);
         expect(boss.pokePasteText).not.toMatch(/^\-\s*(Protect|Detect)\s*$/mi);
       }
+    }
+  });
+
+  it('Rebalanceamento dos Augments: limita bônus de combate, descontos e evita evoluções globais imediatas', () => {
+    for (const aug of PLAYER_AUGMENT_CATALOG) {
+      const fx = aug.effects || {};
+      expect(fx.playerLevelBonus || 0, `${aug.id} playerLevelBonus`).toBeLessThanOrEqual(1);
+      expect(fx.enemyLevelBonus || 0, `${aug.id} enemyLevelBonus`).toBeLessThanOrEqual(1);
+      expect(
+        fx.milestoneBossExtraLevelBonus || 0,
+        `${aug.id} milestoneBossExtraLevelBonus`
+      ).toBeLessThanOrEqual(1);
+      expect(Boolean(fx.instantEvolveFinal), `${aug.id} instantEvolveFinal`).toBe(false);
+      expect(fx.instantEvolveSteps || 0, `${aug.id} instantEvolveSteps`).toBe(0);
+      expect(Boolean(fx.instantFinalAce), `${aug.id} instantFinalAce`).toBe(false);
+      expect(fx.instantEliteItemsCount || 0, `${aug.id} instantEliteItemsCount`).toBeLessThanOrEqual(1);
+      expect(fx.shopDiscountPct || 0, `${aug.id} shopDiscountPct`).toBeLessThanOrEqual(30);
+      expect(fx.coinsBonusPct || 0, `${aug.id} coinsBonusPct`).toBeLessThanOrEqual(45);
+      expect(fx.instantCoins || 0, `${aug.id} instantCoins`).toBeLessThanOrEqual(160);
+    }
+
+    for (const bossAug of BOSS_AUGMENT_CATALOG) {
+      const fx = bossAug.effectsForFloor(15);
+      expect(fx.bossLevelBonus || 0, `${bossAug.id} bossLevelBonus`).toBeLessThanOrEqual(1);
+      expect(fx.bossEarlyFinalCount || 0, `${bossAug.id} bossEarlyFinalCount`).toBeLessThanOrEqual(2);
+      expect(Boolean(fx.bossEliteItems), `${bossAug.id} bossEliteItems`).toBe(false);
+      expect(Boolean(fx.bossDefensiveItems), `${bossAug.id} bossDefensiveItems`).toBe(false);
+      expect(Boolean(fx.bossOptimalAbilities), `${bossAug.id} bossOptimalAbilities`).toBe(false);
+      expect(Boolean(fx.bossCoverageMoves), `${bossAug.id} bossCoverageMoves`).toBe(false);
+      if (fx.bossEliteItemsCount) expect(fx.bossEliteItemsCount).toBeLessThanOrEqual(2);
+      if (fx.bossDefensiveItemsCount) expect(fx.bossDefensiveItemsCount).toBeLessThanOrEqual(2);
+      if (fx.bossOptimalAbilitiesLimit) expect(fx.bossOptimalAbilitiesLimit).toBeLessThanOrEqual(2);
+      if (fx.bossCoverageMovesLimit) expect(fx.bossCoverageMovesLimit).toBeLessThanOrEqual(2);
+    }
+
+    // Despertar de Habilidade agora corta 50% do custo da Loja (80 -> 40) sem otimizar o time inteiro de graça
+    const modsAbility = computeAugmentModifiers({
+      towerMode: 'augments',
+      currentFloor: 1,
+      activeAugments: [{ id: 'despertar-de-habilidade', floor: 1 }],
+    });
+    expect(modsAbility.freeAbilitySwap).toBe(false);
+    expect(modsAbility.shopCosts.abilitySwap).toBe(40);
+    expect(modsAbility.freeShopRerollsRemaining).toBe(1);
+
+    // Forma Suprema evolui APENAS 1 Pokémon (líder) em +1 estágio, mantendo o resto em estágio 0
+    const formaSuprema = PLAYER_AUGMENT_CATALOG.find((a) => a.id === 'forma-suprema');
+    const applied = applyAugmentImmediateEffects({
+      run: {
+        runId: 'test-bal',
+        currentFloor: 1,
+        coins: 100,
+        party: [
+          { lineId: 'chimchar', stageIndex: 0, branchId: null, setIndex: 0, battlesWon: 0 },
+          { lineId: 'piplup', stageIndex: 0, branchId: null, setIndex: 0, battlesWon: 0 },
+          { lineId: 'gastly', stageIndex: 0, branchId: null, setIndex: 0, battlesWon: 0 },
+        ],
+      },
+      augment: formaSuprema,
+      format: 'doubles',
+    });
+    expect(applied.nextParty[0].stageIndex).toBe(1);
+    expect(applied.nextParty[1].stageIndex).toBe(0);
+    expect(applied.nextParty[2].stageIndex).toBe(0);
+
+    // Boss Arsenal Competitivo aplica no máximo 2 itens
+    const bossRes = applyBossAugmentToMembers({
+      members: [
+        { lineId: 'chimchar', stageIndex: 2, branchId: null, setIndex: 0 },
+        { lineId: 'piplup', stageIndex: 2, branchId: null, setIndex: 0 },
+        { lineId: 'gastly', stageIndex: 2, branchId: null, setIndex: 0 },
+        { lineId: 'deino', stageIndex: 2, branchId: null, setIndex: 0 },
+      ],
+      bossAugment: getBossAugmentForFloor({ floorNumber: 10, cycleKey: '2026-12-18' }),
+      format: 'doubles',
+    });
+    expect(bossRes.members.length).toBe(4);
+    expect(bossRes.members.filter((m) => Boolean(m.customItem)).length).toBeLessThanOrEqual(2);
+    expect(bossRes.members.filter((m) => Boolean(m.customAbility)).length).toBeLessThanOrEqual(2);
+    expect(bossRes.members.filter((m) => Boolean(m.customMoves)).length).toBeLessThanOrEqual(2);
+    for (const m of bossRes.members) {
+      expect(m.levelOffset || 0).toBeLessThanOrEqual(1);
+    }
+
+    // Teto defensivo de níveis acumulados (mesmo combinando 3 cartas de risco de nível)
+    const stackedMods = computeAugmentModifiers({
+      towerMode: 'augments',
+      currentFloor: 10,
+      activeAugments: [
+        { id: 'treino-espartano', floor: 1 },
+        { id: 'tudo-ou-nada', floor: 5 },
+        { id: 'ascensao-perigosa', floor: 10 },
+      ],
+    });
+    expect(stackedMods.playerLevelBonus).toBeLessThanOrEqual(2);
+  });
+
+  it('garante pool expandido (90 linhas) e zero itens ou Pokémon repetidos no time do player e do inimigo (Singles e Doubles)', async () => {
+    expect(ROGUELIKE_EVOLUTION_LINES.length).toBeGreaterThanOrEqual(85);
+    const lineIds = new Set(ROGUELIKE_EVOLUTION_LINES.map((l) => l.lineId));
+    expect(lineIds.size).toBe(ROGUELIKE_EVOLUTION_LINES.length);
+    for (const expectedId of ['eevee', 'applin', 'tyrogue', 'poliwag', 'snorunt', 'rowlet', 'dratini', 'gible', 'larvitar', 'beldum', 'dreepy', 'larvesta']) {
+      expect(lineIds.has(expectedId), `Linha esperada ausente: ${expectedId}`).toBe(true);
+    }
+
+    // 1. Mesmo forçando formas regionais da mesma espécie (ex.: Vulpix + Vulpix-Alola, Growlithe + Growlithe-Hisui),
+    // resolveUniqueTeamBuilds/buildRoguelikePartyPokePaste/buildRoguelikePartyPreviews deduplicam por Pokédex
+    const dupRegionalParty = [
+      { lineId: 'vulpix', stageIndex: 1, setIndex: 0 },
+      { lineId: 'vulpix-alola', stageIndex: 1, setIndex: 0 },
+      { lineId: 'growlithe', stageIndex: 1, setIndex: 0 },
+      { lineId: 'growlithe-hisui', stageIndex: 1, setIndex: 0 },
+    ];
+    for (const fmt of ['singles', 'doubles']) {
+      const previews = buildRoguelikePartyPreviews(dupRegionalParty, fmt);
+      const speciesKeys = previews.map((p) => getSpeciesDexKey(p.species));
+      expect(new Set(speciesKeys).size).toBe(previews.length);
+      expect(previews.length).toBe(2);
+    }
+
+    // 2. Equipe com 6 Pokémon cujos itens padrão colidem (ex.: 6 Eviolite / Focus Sash) recebe 6 itens únicos
+    // e o preview exibido ao jogador bate 1:1 com o PokéPaste usado na batalha
+    const collidingParty = [
+      { lineId: 'dratini', stageIndex: 0, setIndex: 0 },
+      { lineId: 'gible', stageIndex: 0, setIndex: 0 },
+      { lineId: 'larvitar', stageIndex: 0, setIndex: 0 },
+      { lineId: 'beldum', stageIndex: 0, setIndex: 0 },
+      { lineId: 'mankey', stageIndex: 0, setIndex: 0 },
+      { lineId: 'pawniard', stageIndex: 0, setIndex: 0 },
+    ];
+    for (const fmt of ['singles', 'doubles']) {
+      const previews = buildRoguelikePartyPreviews(collidingParty, fmt);
+      const paste = buildRoguelikePartyPokePaste(collidingParty, fmt);
+      const pasteItems = paste
+        .split('\n\n')
+        .map((blk) => blk.split('\n')[0].split(' @ ')[1]?.trim());
+      const previewItems = previews.map((p) => p.item);
+
+      expect(previews.length).toBe(6);
+      expect(pasteItems).toEqual(previewItems);
+      expect(new Set(previewItems.map((it) => Dex.toID(it))).size).toBe(6);
+      expect(new Set(previews.map((p) => getSpeciesDexKey(p.species))).size).toBe(6);
+    }
+
+    // 3. Random Seletivo não oferece forma regional da mesma espécie já presente na equipe
+    const offerFromVulpix = rollSelectiveRandomChoices({
+      party: [{ lineId: 'vulpix', stageIndex: 0, setIndex: 0 }],
+      floorNumber: 3,
+      format: 'doubles',
+      seedKey: 'regional-species-check',
+      count: 60,
+    });
+    expect(offerFromVulpix.some((c) => c.lineId === 'vulpix-alola')).toBe(false);
+    expect(
+      new Set(offerFromVulpix.map((c) => getSpeciesDexKey(c.preview.species))).size
+    ).toBe(offerFromVulpix.length);
+
+    // 4. Chefes da Torre nos Andares 1..15 (Singles e Doubles, incluindo Augments de Chefe em 5/10/15)
+    // nunca têm espécies repetidas (nem regionais) nem itens repetidos em battle ou preview
+    for (let floor = 1; floor <= 15; floor++) {
+      for (const fmt of ['singles', 'doubles']) {
+        const bossAug = [5, 10, 15].includes(floor)
+          ? getBossAugmentForFloor({ floorNumber: floor, cycleKey: '2026-12-18' })
+          : null;
+        const boss = buildRoguelikeBossForFloor({
+          floorNumber: floor,
+          format: fmt,
+          seedKey: 'no-dup-check-2026-12-18',
+          transformMembers: bossAug
+            ? (members) => applyBossAugmentToMembers({ members, bossAugment: bossAug, format: fmt }).members
+            : null,
+        });
+        const bossSpeciesKeys = boss.preview.map((p) => getSpeciesDexKey(p.species));
+        const bossItems = boss.preview.map((p) => Dex.toID(p.item));
+        expect(new Set(bossSpeciesKeys).size, `Chefe F${floor} ${fmt} espécie repetida`).toBe(boss.preview.length);
+        expect(new Set(bossItems).size, `Chefe F${floor} ${fmt} item repetido`).toBe(boss.preview.length);
+        const pasteLines = boss.pokePasteText.split('\n\n').map((b) => b.split('\n')[0]);
+        const pasteItems = pasteLines.map((l) => Dex.toID(l.split(' @ ')[1] || ''));
+        expect(pasteItems).toEqual(bossItems);
+      }
+    }
+
+    // 5. Desafio Diário (oponente + 3 rentals) sem espécies nem itens repetidos em Singles e Doubles
+    for (const fmt of ['singles', 'doubles']) {
+      const daily = generateDailyBalancedMatchup({
+        seedKey: 'daily-no-dup-2026-12-18',
+        playerSeedKey: 'u-check',
+        format: fmt,
+      });
+      for (const paste of [daily.opponentTeamPaste, ...daily.rentalOptions.map((r) => r.pokePasteText)]) {
+        const headers = paste.split('\n\n').map((b) => b.split('\n')[0]);
+        const spKeys = headers.map((h) => getSpeciesDexKey(h.split(' @ ')[0]));
+        const items = headers.map((h) => Dex.toID(h.split(' @ ')[1] || ''));
+        expect(new Set(spKeys).size).toBe(headers.length);
+        expect(new Set(items).size).toBe(headers.length);
+      }
+    }
+
+    // 6. Loja da Torre bloqueia item duplicado também em Singles (não apenas em Doubles)
+    const localServer = createShowdownLocalServer({});
+    const profiles = new Map();
+    const storage = {
+      async getPvEProfile(uid) { return profiles.get(uid) || null; },
+      async getPvEProfilesForUsers(uids) { return uids.map((u) => profiles.get(u)).filter(Boolean); },
+      async savePvEProfile(p) { profiles.set(p.userId, p); },
+      async getPvEDailyEntry() { return null; },
+      async getPvEDailyEntriesForUsers() { return []; },
+      async savePvEDailyEntry() {},
+      async getAcceptedFriendsForUser() { return []; },
+    };
+    const manager = new PvEManager({ showdownLocalServer: localServer, storage, aiDecisionDelayMs: 0 });
+    const runStart = await manager.startTowerRun({
+      userId: 'u-item-clause',
+      format: 'singles',
+      towerMode: 'classic',
+    });
+    const starterIds = runStart.towerRun.pendingChoices.slice(0, 4).map((c) => c.choiceId);
+    const afterStart = await manager.pickTowerChoice({
+      userId: 'u-item-clause',
+      choiceIds: starterIds,
+    });
+    const prof = await storage.getPvEProfile('u-item-clause');
+    prof.towerRun.coins = 999;
+    prof.towerRun.phase = 'reward_draft';
+    await storage.savePvEProfile(prof);
+    const shopOverview = await manager.getOverviewForUser('u-item-clause', 'ItemClauseTester');
+    const partyWithItem = shopOverview.tower.activeRun.party;
+    expect(new Set(partyWithItem.map((p) => Dex.toID(p.item))).size).toBe(partyWithItem.length);
+    const targetItem = shopOverview.tower.activeRun.shop.items.find(
+      (it) =>
+        !it.requiresNotFullyEvolved &&
+        it.name !== 'Assault Vest' &&
+        partyWithItem[0].item !== it.name
+    );
+    expect(targetItem).toBeTruthy();
+    const holderIdx = partyWithItem.findIndex((p) => p.item === targetItem.name);
+    if (holderIdx >= 0) {
+      const otherIdx = holderIdx === 0 ? 1 : 0;
+      await expect(
+        manager.buyTowerShop({
+          userId: 'u-item-clause',
+          kind: 'item',
+          partyIndex: otherIdx,
+          itemName: targetItem.name,
+        })
+      ).rejects.toThrow(/Item Clause/i);
+    } else {
+      await manager.buyTowerShop({
+        userId: 'u-item-clause',
+        kind: 'item',
+        partyIndex: 0,
+        itemName: targetItem.name,
+      });
+      await expect(
+        manager.buyTowerShop({
+          userId: 'u-item-clause',
+          kind: 'item',
+          partyIndex: 1,
+          itemName: targetItem.name,
+        })
+      ).rejects.toThrow(/Item Clause/i);
     }
   });
 });

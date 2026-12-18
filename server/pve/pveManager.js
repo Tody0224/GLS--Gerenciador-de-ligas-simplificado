@@ -22,15 +22,18 @@ import {
   buildMemberPreview,
   buildRoguelikeBossForFloor,
   buildRoguelikePartyPokePaste,
+  buildRoguelikePartyPreviews,
   getBuildForMember,
   getCuratedShopMovesForMember,
   getEvolutionLine,
   getLegalAbilitiesForMember,
+  getLineDexKey,
   getStageBranches,
   getTowerCoinsRewardForFloor,
   isAbilityLegalForSpecies,
   isMoveLegalForSpecies,
   resolveStageFromLine,
+  resolveUniqueTeamBuilds,
   rollSelectiveRandomChoices,
   rollTowerShopItems,
   sanitizeCustomMovesForStage,
@@ -364,14 +367,10 @@ export class PvEManager {
     const mods = computeAugmentModifiers(run);
     const explicitLevelBase = towerMode === 'augments' ? AUGMENT_BASE_LEVEL : null;
 
-    const party = (run.party || [])
-      .map((member) =>
-        buildMemberPreview(member, format, {
-          explicitLevelBase,
-          teamLevelBonus: mods.playerLevelBonus,
-        })
-      )
-      .filter(Boolean);
+    const party = buildRoguelikePartyPreviews(run.party || [], format, {
+      explicitLevelBase,
+      teamLevelBonus: mods.playerLevelBonus,
+    });
 
     const pendingChoices = (run.pendingChoices || [])
       .map((choice) => {
@@ -408,9 +407,69 @@ export class PvEManager {
         const member = (run.party || [])[pending.partyIndex];
         const line = member ? getEvolutionLine(member.lineId) : null;
         if (!member || !line) return null;
+        const maxStage = line.stages.length - 1;
+        if ((member.stageIndex || 0) >= pending.targetStageIndex) return null;
         const branches = getStageBranches(line, pending.targetStageIndex);
-        if (branches.length === 0) return null;
+        const isBranched = branches.length > 0 && !member.branchId;
         const fromSp = Dex.species.get(pending.fromSpecies || '');
+        const currentPreview = buildMemberPreview(member, format, {
+          explicitLevelBase,
+          teamLevelBonus: mods.playerLevelBonus,
+        });
+        const existingMoves = currentPreview?.moves || [];
+
+        const buildOptPreview = (branchIdVal) => {
+          const effectiveBranchId = branchIdVal === '__linear__' ? null : branchIdVal;
+          const targetStage = resolveStageFromLine(
+            line,
+            pending.targetStageIndex,
+            effectiveBranchId
+          );
+          const baseBuild = format === 'doubles' ? targetStage.doubles : targetStage.singles;
+          const preservedMoves = sanitizeCustomMovesForStage(
+            targetStage.species,
+            existingMoves,
+            baseBuild.moves
+          );
+          const isFinal = pending.targetStageIndex >= maxStage;
+          const nextCustomItem =
+            isFinal && member.customItem === 'Eviolite' ? null : member.customItem || null;
+          const nextCustomAbility =
+            member.customAbility && isAbilityLegalForSpecies(targetStage.species, member.customAbility)
+              ? member.customAbility
+              : null;
+          return buildMemberPreview(
+            {
+              ...member,
+              stageIndex: pending.targetStageIndex,
+              branchId: effectiveBranchId,
+              customItem: nextCustomItem,
+              customMoves: preservedMoves,
+              customAbility: nextCustomAbility,
+            },
+            format,
+            {
+              explicitLevelBase,
+              teamLevelBonus: mods.playerLevelBonus,
+            }
+          );
+        };
+
+        const options = isBranched
+          ? branches
+              .map(({ branchId }) => {
+                const preview = buildOptPreview(branchId);
+                return preview ? { branchId, preview } : null;
+              })
+              .filter(Boolean)
+          : (() => {
+              const bId = member.branchId || '__linear__';
+              const preview = buildOptPreview(bId);
+              return preview ? [{ branchId: bId, preview }] : [];
+            })();
+
+        if (options.length === 0) return null;
+
         return {
           partyIndex: pending.partyIndex,
           lineId: member.lineId,
@@ -421,24 +480,9 @@ export class PvEManager {
               : String(pending.fromSpecies || '').toLowerCase(),
           fromDexNum: fromSp?.exists ? fromSp.num : 0,
           targetStageIndex: pending.targetStageIndex,
-          autoTriggeredByFloor7: Boolean(pending.autoTriggeredByFloor7),
-          options: branches
-            .map(({ branchId }) => {
-              const preview = buildMemberPreview(
-                {
-                  ...member,
-                  stageIndex: pending.targetStageIndex,
-                  branchId,
-                },
-                format,
-                {
-                  explicitLevelBase,
-                  teamLevelBonus: mods.playerLevelBonus,
-                }
-              );
-              return preview ? { branchId, preview } : null;
-            })
-            .filter(Boolean),
+          isBranched,
+          autoTriggeredByFloor7: false,
+          options,
         };
       })
       .filter(Boolean);
@@ -950,6 +994,15 @@ export class PvEManager {
         throw new Error('Uma ou mais opções iniciais escolhidas são inválidas.');
       }
 
+      const seenStarterDexKeys = new Set();
+      for (const picked of pickedList) {
+        const dexKey = getLineDexKey(picked.lineId);
+        if (dexKey && seenStarterDexKeys.has(dexKey)) {
+          throw new Error('Não é permitido escolher dois Pokémon da mesma espécie na equipe inicial.');
+        }
+        if (dexKey) seenStarterDexKeys.add(dexKey);
+      }
+
       run.party = pickedList.map((picked) => ({
         lineId: picked.lineId,
         stageIndex: 0,
@@ -975,9 +1028,6 @@ export class PvEManager {
         run.phase = 'ready';
       }
     } else if (run.phase === 'reward_draft') {
-      if (Array.isArray(run.pendingBranchEvolutions) && run.pendingBranchEvolutions.length > 0) {
-        throw new Error('Escolha primeiro a evolução ramificada pendente da sua equipe.');
-      }
       if (proceed) {
         const hasPendingRecruit = Array.isArray(run.pendingChoices) && run.pendingChoices.length > 0;
         if (hasPendingRecruit && nextParty.length < 6 && !mods.recruitBlocked) {
@@ -991,6 +1041,7 @@ export class PvEManager {
           !activeAugs.some((a) => a.floor === run.currentFloor);
 
         run.pendingChoices = [];
+        run.pendingBranchEvolutions = [];
         run.lastEvolutions = [];
         run.lastCoinsEarned = 0;
 
@@ -1024,14 +1075,35 @@ export class PvEManager {
           battlesWon: 0,
         };
 
+        const pickedDexKey = getLineDexKey(picked.lineId);
         if (nextParty.length < 6) {
+          const hasDuplicate = nextParty.some(
+            (m) => m.lineId === picked.lineId || (pickedDexKey && getLineDexKey(m.lineId) === pickedDexKey)
+          );
+          if (hasDuplicate) {
+            throw new Error('Sua equipe já possui um Pokémon desta espécie.');
+          }
           nextParty.push(newMember);
         } else {
           const idx = Number(replaceIndex);
           if (!Number.isInteger(idx) || idx < 0 || idx >= nextParty.length) {
             throw new Error('Selecione qual Pokémon da equipe será substituído.');
           }
+          const hasDuplicate = nextParty.some(
+            (m, i) =>
+              i !== idx &&
+              (m.lineId === picked.lineId || (pickedDexKey && getLineDexKey(m.lineId) === pickedDexKey))
+          );
+          if (hasDuplicate) {
+            throw new Error('Outro Pokémon da sua equipe já é desta espécie.');
+          }
           nextParty[idx] = newMember;
+          // Remove eventual evolução opcional pendente do Pokémon substituído
+          if (Array.isArray(run.pendingBranchEvolutions)) {
+            run.pendingBranchEvolutions = run.pendingBranchEvolutions.filter(
+              (p) => p.partyIndex !== idx
+            );
+          }
         }
 
         // Mantém em reward_draft para NÃO pular a Loja da Torre automaticamente
@@ -1242,7 +1314,7 @@ export class PvEManager {
     };
   }
 
-  async chooseTowerBranchEvolution({ userId, partyIndex, branchId }) {
+  async chooseTowerBranchEvolution({ userId, partyIndex, branchId, skip = false }) {
     if (!userId) {
       throw new Error('Sessão inválida para escolher evolução.');
     }
@@ -1262,7 +1334,7 @@ export class PvEManager {
       : [];
     const pendingPos = pendingList.findIndex((p) => p.partyIndex === idx);
     if (pendingPos === -1) {
-      throw new Error('Nenhuma evolução ramificada pendente para este Pokémon.');
+      throw new Error('Nenhuma evolução pendente para este Pokémon.');
     }
 
     const pending = pendingList[pendingPos];
@@ -1271,26 +1343,59 @@ export class PvEManager {
       throw new Error('Pokémon não encontrado na equipe.');
     }
 
+    const shouldSkip = Boolean(skip) || String(branchId || '').trim() === '__skip__';
+    const now = new Date().toISOString();
+
+    if (shouldSkip) {
+      // Jogador optou por NÃO evoluir — mantém forma atual, Eviolite, habilidade e golpes
+      pendingList.splice(pendingPos, 1);
+      run.pendingBranchEvolutions = pendingList;
+      run.updatedAt = now;
+
+      const nextProfile = this.applyTowerRunState(profile, run);
+      await this.storage.savePvEProfile(nextProfile);
+
+      return {
+        ok: true,
+        skipped: true,
+        towerRun: this.serializeTowerRun(run, todayDateKey),
+        savedRuns: this.serializeTowerSavesList(nextProfile, todayDateKey),
+        maxSaves: MAX_TOWER_SAVES,
+      };
+    }
+
     const line = getEvolutionLine(member.lineId);
     const branches = getStageBranches(line, pending.targetStageIndex);
-    const chosenBranch = branches.find((b) => b.branchId === String(branchId || '').trim());
-    if (!chosenBranch) {
-      throw new Error('Opção de evolução ramificada inválida.');
+    const isBranched = branches.length > 0 && !member.branchId;
+    const requestedBranchId = String(branchId || '').trim();
+
+    let effectiveBranchId = member.branchId || null;
+    if (isBranched) {
+      const chosenBranch = branches.find((b) => b.branchId === requestedBranchId);
+      if (!chosenBranch) {
+        throw new Error('Opção de evolução ramificada inválida.');
+      }
+      effectiveBranchId = chosenBranch.branchId;
     }
 
     const format = run.format === 'doubles' ? 'doubles' : 'singles';
-    const targetStage = resolveStageFromLine(line, pending.targetStageIndex, chosenBranch.branchId);
+    const targetStage = resolveStageFromLine(line, pending.targetStageIndex, effectiveBranchId);
     const isFinal = pending.targetStageIndex >= line.stages.length - 1;
 
     let nextCustomItem = member.customItem || null;
     if (isFinal && nextCustomItem === 'Eviolite') {
       nextCustomItem = null;
     }
-    let nextCustomMoves = member.customMoves || null;
-    if (Array.isArray(nextCustomMoves) && nextCustomMoves.length === 4) {
-      const baseBuild = format === 'doubles' ? targetStage.doubles : targetStage.singles;
-      nextCustomMoves = sanitizeCustomMovesForStage(targetStage.species, nextCustomMoves, baseBuild.moves);
-    }
+
+    // Preserva rigorosamente o moveset atual do Pokémon ao evoluir
+    const currentPreview = buildMemberPreview(member, format);
+    const existingMoves = currentPreview?.moves || [];
+    const baseBuild = format === 'doubles' ? targetStage.doubles : targetStage.singles;
+    const nextCustomMoves = sanitizeCustomMovesForStage(
+      targetStage.species,
+      existingMoves,
+      baseBuild.moves
+    );
 
     const nextCustomAbility =
       member.customAbility && isAbilityLegalForSpecies(targetStage.species, member.customAbility)
@@ -1302,7 +1407,7 @@ export class PvEManager {
         ? {
             ...m,
             stageIndex: pending.targetStageIndex,
-            branchId: chosenBranch.branchId,
+            branchId: effectiveBranchId,
             customItem: nextCustomItem,
             customMoves: nextCustomMoves,
             customAbility: nextCustomAbility,
@@ -1312,7 +1417,6 @@ export class PvEManager {
 
     pendingList.splice(pendingPos, 1);
 
-    const now = new Date().toISOString();
     run.party = nextParty;
     run.pendingBranchEvolutions = pendingList;
     run.lastEvolutions = [
@@ -1403,7 +1507,9 @@ export class PvEManager {
       if (catalogEntry.requiresNotFullyEvolved && isFinal) {
         throw new Error('Eviolite só pode ser equipado em Pokémon que ainda podem evoluir.');
       }
-      if (resolved.item === catalogEntry.name) {
+      const uniquePartyBuilds = resolveUniqueTeamBuilds(run.party, format);
+      const effectiveMemberItem = uniquePartyBuilds[idx]?.resolved?.item || resolved.item;
+      if (Dex.toID(effectiveMemberItem) === Dex.toID(catalogEntry.name)) {
         throw new Error(`${resolved.stage.species} já está segurando ${catalogEntry.name}.`);
       }
       if (
@@ -1414,17 +1520,14 @@ export class PvEManager {
           `${resolved.stage.species} possui golpe de Status e não pode usar Assault Vest.`
         );
       }
-      if (format === 'doubles') {
-        const duplicateHolder = run.party.find((other, otherIdx) => {
-          if (otherIdx === idx) return false;
-          const otherBuild = getBuildForMember(other, format);
-          return otherBuild?.item === catalogEntry.name;
-        });
-        if (duplicateHolder) {
-          throw new Error(
-            `Item Clause (Doubles): outro Pokémon da equipe já está usando ${catalogEntry.name}.`
-          );
-        }
+      const duplicateHolder = uniquePartyBuilds.find(
+        (entry, otherIdx) =>
+          otherIdx !== idx && Dex.toID(entry.resolved?.item) === Dex.toID(catalogEntry.name)
+      );
+      if (duplicateHolder) {
+        throw new Error(
+          `Item Clause: outro Pokémon da equipe já está usando ${catalogEntry.name}.`
+        );
       }
 
       if (mods.freeItemSwapRemaining > 0) {
@@ -1739,9 +1842,6 @@ export class PvEManager {
             : 'Inicie a Torre Roguelike e escolha seus 4 Pokémon iniciais antes de batalhar.'
         );
       }
-      if (Array.isArray(run.pendingBranchEvolutions) && run.pendingBranchEvolutions.length > 0) {
-        throw new Error('Escolha a evolução ramificada pendente antes de iniciar a batalha.');
-      }
       const runCycleKey = run.dateKey || run.weekKey;
       const cycleKey = runCycleKey || todayDateKey;
       const floorNum = Math.max(1, Math.min(TOWER_TOTAL_FLOORS, Number(run.currentFloor) || 1));
@@ -2039,7 +2139,8 @@ export class PvEManager {
             lineId: p.lineId,
             fromSpecies: p.fromSpecies,
             targetStageIndex: p.targetStageIndex,
-            autoTriggeredByFloor7: Boolean(p.autoTriggeredByFloor7),
+            isBranched: Boolean(p.isBranched),
+            autoTriggeredByFloor7: false,
           }));
           pendingBranchEvolutionsCount = pendingBranches.length;
 

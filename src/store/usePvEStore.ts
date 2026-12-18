@@ -36,6 +36,7 @@ export interface BuyTowerShopParams {
 export interface ChooseTowerBranchParams {
   partyIndex: number;
   branchId: string;
+  skip?: boolean;
 }
 
 interface PvEState {

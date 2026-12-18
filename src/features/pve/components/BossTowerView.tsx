@@ -410,8 +410,9 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               </h2>
               <p className="text-sm text-[#8793A1] leading-relaxed">
                 Comece escolhendo 4 entre 6 Pokémon Base sorteados aleatoriamente para sua conta. A
-                cada vitória, seus Pokémon evoluem automaticamente e você recruta +1 Pokémon entre 3
-                opções de random seletivo. Os chefes e elencos da Torre renovam todos os dias.
+                cada vitória, você escolhe se deseja evoluir seus Pokémon elegíveis e recruta +1
+                Pokémon entre 3 opções de random seletivo. Os chefes e elencos da Torre renovam
+                todos os dias.
               </p>
             </div>
 
@@ -440,11 +441,12 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             </div>
             <div className="border border-[#28313C] rounded bg-[#0B0E14] p-3.5 space-y-1">
               <div className="text-xs font-semibold text-[#F0F2F5]">
-                2. Evolução & Ramificações (Nv. 7+ Final)
+                2. Evolução Opcional &amp; Ramificações
               </div>
               <p className="text-xs text-[#8793A1] leading-relaxed">
-                Seus Pokémon evoluem automaticamente e você escolhe evoluções ramificadas (como
-                Scyther → Scizor ou Kleavor). A partir do Andar 7, todos entram em forma final.
+                Após cada vitória você escolhe se evolui cada Pokémon elegível ou mantém a forma
+                atual (ex.: Scyther → Scizor ou Kleavor). A partir do Andar 7, todos os inimigos
+                entram 100% evoluídos.
               </p>
             </div>
             <div className="border border-[#28313C] rounded bg-[#0B0E14] p-3.5 space-y-1">
@@ -834,7 +836,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               <p className="text-xs text-[#8793A1]">
                 {activeRun.towerMode === 'augments'
                   ? `Pool sorteado aleatoriamente para a sua conta. Após confirmar seus ${starterTarget} iniciais, você escolherá seu 1º Augment antes da batalha do Andar 1.`
-                  : `Pool sorteado aleatoriamente para a sua conta. Seus ${starterTarget} escolhidos começam no Andar 1 (4v4) e evoluem conforme você vence andares.`}
+                  : `Pool sorteado aleatoriamente para a sua conta. Seus ${starterTarget} escolhidos começam no Andar 1 (4v4) e você escolhe se quer evoluí-los após vencer andares.`}
               </p>
             </div>
 
@@ -979,8 +981,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
     );
     const pendingBranches = activeRun.pendingBranchEvolutions || [];
     const hasPendingBranch = pendingBranches.length > 0;
-    const canProceedToNextFloor =
-      !hasPendingBranch && (!hasPendingRecruitment || isPartyFull || isRecruitBlocked);
+    const canProceedToNextFloor = !hasPendingRecruitment || isPartyFull || isRecruitBlocked;
     const coins = activeRun.coins ?? 0;
     const lastCoinsEarned = activeRun.lastCoinsEarned ?? 0;
     const shop = activeRun.shop;
@@ -1096,8 +1097,8 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   {activeRun.totalFloors}
                 </span>
                 {isAugmentsMode && <span className="text-amber-300">· MODO AUGMENTS</span>}
-                {activeRun.currentFloor >= forceFinalFloor && (
-                  <span className="text-[#38C8E8]">· FASE FINAL (100% EVOLUÍDOS)</span>
+                {activeRun.currentFloor >= 7 && (
+                  <span className="text-[#38C8E8]">· INIMIGOS 100% EVOLUÍDOS</span>
                 )}
                 {activeRun.isToday === false && activeRun.dateLabel && (
                   <span className="text-amber-300">· SAVE DE {activeRun.dateLabel}</span>
@@ -1111,7 +1112,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               </h2>
               <p className="text-xs text-[#8793A1]">
                 {hasPendingBranch
-                  ? 'Escolha primeiro a evolução ramificada da sua equipe. Depois recrute e use a Loja da Torre antes de avançar.'
+                  ? 'Evoluções opcionais disponíveis abaixo: você pode evoluir cada Pokémon elegível ou mantê-lo na forma atual antes de avançar.'
                   : isRecruitBlocked
                     ? `Recrutamento bloqueado por ${mods?.recruitBlockedBy || 'Augment de Risco'}. Use a Loja da Torre e avance quando estiver pronto.`
                     : !hasPendingRecruitment
@@ -1192,109 +1193,133 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
             </div>
           )}
 
-          {/* SELETOR DE EVOLUÇÃO RAMIFICADA (EX: SCYTHER -> SCIZOR OU KLEAVOR) */}
+          {/* SELETOR DE EVOLUÇÃO OPCIONAL (LINEAR OU RAMIFICADA) */}
           {hasPendingBranch && (
             <div className="rounded border border-[#38C8E8]/55 bg-[#0E1621] p-4 sm:p-5 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.08em] text-[#38C8E8]">
                     <GitBranch className="w-3.5 h-3.5" />
-                    <span>Evolução Ramificada Disponível</span>
+                    <span>Evolução Opcional Disponível</span>
                   </div>
                   <h3 className="text-base font-bold text-[#F0F2F5]">
-                    Escolha o destino evolutivo da sua equipe
+                    Escolha se deseja evoluir sua equipe
                   </h3>
                   <p className="text-xs text-[#8793A1]">
-                    {pendingBranches[0].autoTriggeredByFloor7
-                      ? 'A partir do Andar 7 todos os Pokémon evoluem para a forma final. Selecione qual evolução você prefere:'
-                      : 'Seu Pokémon atingiu uma evolução com múltiplos caminhos. Escolha qual forma assumir:'}
+                    Evoluir é totalmente opcional (seus golpes atuais são preservados). Você pode
+                    manter a forma atual para segurar itens como Eviolite ou evoluir agora:
                   </p>
                 </div>
               </div>
 
-              {pendingBranches.map((branch) => (
-                <div
-                  key={`${branch.lineId}-${branch.partyIndex}`}
-                  className="border border-[#28313C] rounded bg-[#0B0E14] p-4 space-y-3"
-                >
-                  <div className="flex items-center gap-2.5 text-sm font-semibold text-[#F0F2F5]">
-                    <SpriteBox
-                      dexNum={branch.fromDexNum}
-                      species={branch.fromSpecies}
-                      spriteId={branch.fromSpriteId}
-                      size="sm"
-                    />
-                    <span>
-                      {branch.fromSpecies} está pronto para evoluir! Escolha uma das formas abaixo:
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {branch.options.map((opt) => (
-                      <div
-                        key={opt.branchId}
-                        className="border border-[#28313C] hover:border-[#38C8E8]/70 rounded bg-[#111722] p-3.5 flex flex-col justify-between gap-3 transition-colors"
+              {pendingBranches.map((branch) => {
+                const isMultiBranch = branch.options.length > 1;
+                return (
+                  <div
+                    key={`${branch.lineId}-${branch.partyIndex}`}
+                    className="border border-[#28313C] rounded bg-[#0B0E14] p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 text-sm font-semibold text-[#F0F2F5]">
+                        <SpriteBox
+                          dexNum={branch.fromDexNum}
+                          species={branch.fromSpecies}
+                          spriteId={branch.fromSpriteId}
+                          size="sm"
+                        />
+                        <span>
+                          {isMultiBranch
+                            ? `${branch.fromSpecies} pode evoluir! Escolha uma forma ou mantenha como está:`
+                            : `${branch.fromSpecies} pode evoluir para ${branch.options[0]?.preview.species}!`}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={mutatingRun}
+                        onClick={() =>
+                          onChooseBranchEvolution({
+                            partyIndex: branch.partyIndex,
+                            branchId: '__skip__',
+                            skip: true,
+                          })
+                        }
+                        className="px-3 py-1.5 rounded text-xs font-medium bg-[#141A24] border border-[#2F3A48] text-[#C8D2DE] hover:text-[#F0F2F5] hover:border-[#4A586B] transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        <div className="space-y-2.5">
-                          <div className="flex items-start gap-3">
-                            <SpriteBox
-                              dexNum={opt.preview.dexNum}
-                              species={opt.preview.species}
-                              spriteId={opt.preview.spriteId}
-                              size="md"
-                            />
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="text-sm font-bold text-[#F0F2F5]">
-                                {opt.preview.species}
+                        Manter {branch.fromSpecies} (Não evoluir)
+                      </button>
+                    </div>
+
+                    <div
+                      className={`grid grid-cols-1 gap-3 ${
+                        isMultiBranch ? 'md:grid-cols-2' : 'md:max-w-md'
+                      }`}
+                    >
+                      {branch.options.map((opt) => (
+                        <div
+                          key={opt.branchId}
+                          className="border border-[#28313C] hover:border-[#38C8E8]/70 rounded bg-[#111722] p-3.5 flex flex-col justify-between gap-3 transition-colors"
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex items-start gap-3">
+                              <SpriteBox
+                                dexNum={opt.preview.dexNum}
+                                species={opt.preview.species}
+                                spriteId={opt.preview.spriteId}
+                                size="md"
+                              />
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="text-sm font-bold text-[#F0F2F5]">
+                                  {opt.preview.species}
+                                </div>
+                                <div className="text-[11px] font-mono text-[#38C8E8]">
+                                  {opt.preview.types.join(' / ')}
+                                </div>
+                                <div className="flex items-center gap-1.5 text-[11px] text-[#8793A1] font-mono min-w-0">
+                                  <span className="truncate">{opt.preview.ability}</span>
+                                  <span>·</span>
+                                  {opt.preview.item && (
+                                    <ItemSprite
+                                      name={opt.preview.item}
+                                      className="w-4 h-4 object-contain shrink-0"
+                                      loading="lazy"
+                                    />
+                                  )}
+                                  <span className="truncate">{opt.preview.item || 'Sem item'}</span>
+                                </div>
                               </div>
-                              <div className="text-[11px] font-mono text-[#38C8E8]">
-                                {opt.preview.types.join(' / ')}
-                              </div>
-                              <div className="flex items-center gap-1.5 text-[11px] text-[#8793A1] font-mono min-w-0">
-                                <span className="truncate">{opt.preview.ability}</span>
-                                <span>·</span>
-                                {opt.preview.item && (
-                                  <ItemSprite
-                                    name={opt.preview.item}
-                                    className="w-4 h-4 object-contain shrink-0"
-                                    loading="lazy"
-                                  />
-                                )}
-                                <span className="truncate">{opt.preview.item || 'Sem item'}</span>
-                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {opt.preview.moves.map((mv) => (
+                                <div
+                                  key={mv}
+                                  className="px-2 py-1 rounded bg-[#0B0E14] border border-[#222B36] text-[10px] font-mono text-[#D7DFE8] truncate"
+                                >
+                                  {mv}
+                                </div>
+                              ))}
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {opt.preview.moves.map((mv) => (
-                              <div
-                                key={mv}
-                                className="px-2 py-1 rounded bg-[#0B0E14] border border-[#222B36] text-[10px] font-mono text-[#D7DFE8] truncate"
-                              >
-                                {mv}
-                              </div>
-                            ))}
-                          </div>
+                          <button
+                            type="button"
+                            disabled={mutatingRun}
+                            onClick={() =>
+                              onChooseBranchEvolution({
+                                partyIndex: branch.partyIndex,
+                                branchId: opt.branchId,
+                              })
+                            }
+                            className="w-full py-2 px-3 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            Evoluir para {opt.preview.species}
+                          </button>
                         </div>
-
-                        <button
-                          type="button"
-                          disabled={mutatingRun}
-                          onClick={() =>
-                            onChooseBranchEvolution({
-                              partyIndex: branch.partyIndex,
-                              branchId: opt.branchId,
-                            })
-                          }
-                          className="w-full py-2 px-3 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          Evoluir para {opt.preview.species}
-                        </button>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -1781,7 +1806,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               </div>
               <button
                 type="button"
-                disabled={mutatingRun || hasPendingBranch}
+                disabled={mutatingRun}
                 onClick={() => onPickChoice({ proceed: true })}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
@@ -1803,7 +1828,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   {freeRecruitRerolls > 0 && (
                     <button
                       type="button"
-                      disabled={mutatingRun || hasPendingBranch}
+                      disabled={mutatingRun}
                       onClick={() => void handleRerollRecruit()}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold text-[#38C8E8] bg-[#0B0E14] border border-[#38C8E8]/45 hover:border-[#38C8E8] transition-colors cursor-pointer disabled:opacity-45"
                     >
@@ -1813,13 +1838,13 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                   )}
                   {activeRun.currentFloor >= forceFinalFloor && (
                     <span className="text-[11px] font-mono text-[#38C8E8]">
-                      Apenas evoluções finais disponíveis
+                      Recrutas em estágio final
                     </span>
                   )}
                   {isPartyFull && (
                     <button
                       type="button"
-                      disabled={mutatingRun || hasPendingBranch}
+                      disabled={mutatingRun}
                       onClick={() => {
                         setPendingSwapChoiceId(null);
                         onPickChoice({ skip: true });
@@ -1842,18 +1867,15 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                     key={choice.choiceId}
                     choice={choice}
                     selected={pendingSwapChoiceId === choice.choiceId}
-                    disabled={mutatingRun || hasPendingBranch}
+                    disabled={mutatingRun}
                     actionLabel={
-                      hasPendingBranch
-                        ? 'Escolha a evolução ramificada acima'
-                        : isPartyFull
-                          ? pendingSwapChoiceId === choice.choiceId
-                            ? 'Selecionado — escolha quem sai abaixo'
-                            : `Substituir por ${choice.preview.species}`
-                          : `Adicionar ${choice.preview.species}`
+                      isPartyFull
+                        ? pendingSwapChoiceId === choice.choiceId
+                          ? 'Selecionado — escolha quem sai abaixo'
+                          : `Substituir por ${choice.preview.species}`
+                        : `Adicionar ${choice.preview.species}`
                     }
                     onSelect={() => {
-                      if (hasPendingBranch) return;
                       if (isPartyFull) {
                         setPendingSwapChoiceId(choice.choiceId);
                       } else {
@@ -1880,7 +1902,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
               </div>
               <button
                 type="button"
-                disabled={mutatingRun || hasPendingBranch}
+                disabled={mutatingRun}
                 onClick={() => onPickChoice({ proceed: true })}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
@@ -1891,7 +1913,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
           )}
 
           {/* Seletor de slot para troca quando equipe já está cheia (6/6) */}
-          {isPartyFull && selectedChoice && !hasPendingBranch && (
+          {isPartyFull && selectedChoice && (
             <div className="border border-[#38C8E8]/45 rounded bg-[#0F1620] p-4 space-y-3">
               <div className="text-xs font-semibold text-[#F0F2F5]">
                 Trocar qual Pokémon da equipe por{' '}
@@ -2076,80 +2098,107 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
         </div>
       )}
 
-      {/* Evolução ramificada disparada por Augment instantâneo (ex: Pedra Precoce / Forma Suprema) */}
+      {/* Evolução opcional disponível na tela de preparação (ex: disparada por Augment) */}
       {hasReadyPendingBranch && (
         <section className="gls-panel border border-[#38C8E8]/55 p-4 sm:p-5 space-y-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.08em] text-[#38C8E8]">
               <GitBranch className="w-3.5 h-3.5" />
-              <span>Evolução Ramificada Liberada pelo Augment</span>
+              <span>Evolução Opcional Disponível</span>
             </div>
             <h3 className="text-base font-bold text-[#F0F2F5]">
-              Escolha o destino evolutivo antes de entrar na batalha
+              Escolha se deseja evoluir antes da batalha
             </h3>
           </div>
 
-          {readyPendingBranches.map((branch) => (
-            <div
-              key={`${branch.lineId}-${branch.partyIndex}`}
-              className="border border-[#28313C] rounded bg-[#0B0E14] p-4 space-y-3"
-            >
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-[#F0F2F5]">
-                <SpriteBox
-                  dexNum={branch.fromDexNum}
-                  species={branch.fromSpecies}
-                  spriteId={branch.fromSpriteId}
-                  size="sm"
-                />
-                <span>{branch.fromSpecies} está pronto para evoluir! Escolha uma forma:</span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {branch.options.map((opt) => (
-                  <div
-                    key={opt.branchId}
-                    className="border border-[#28313C] hover:border-[#38C8E8]/70 rounded bg-[#111722] p-3.5 flex flex-col justify-between gap-3 transition-colors"
+          {readyPendingBranches.map((branch) => {
+            const isMultiBranch = branch.options.length > 1;
+            return (
+              <div
+                key={`${branch.lineId}-${branch.partyIndex}`}
+                className="border border-[#28313C] rounded bg-[#0B0E14] p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-sm font-semibold text-[#F0F2F5]">
+                    <SpriteBox
+                      dexNum={branch.fromDexNum}
+                      species={branch.fromSpecies}
+                      spriteId={branch.fromSpriteId}
+                      size="sm"
+                    />
+                    <span>
+                      {isMultiBranch
+                        ? `${branch.fromSpecies} está pronto para evoluir! Escolha uma forma ou mantenha como está:`
+                        : `${branch.fromSpecies} está pronto para evoluir para ${branch.options[0]?.preview.species}!`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={mutatingRun}
+                    onClick={() =>
+                      onChooseBranchEvolution({
+                        partyIndex: branch.partyIndex,
+                        branchId: '__skip__',
+                        skip: true,
+                      })
+                    }
+                    className="px-3 py-1.5 rounded text-xs font-medium bg-[#141A24] border border-[#2F3A48] text-[#C8D2DE] hover:text-[#F0F2F5] hover:border-[#4A586B] transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-start gap-3">
-                        <SpriteBox
-                          dexNum={opt.preview.dexNum}
-                          species={opt.preview.species}
-                          spriteId={opt.preview.spriteId}
-                          size="md"
-                        />
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="text-sm font-bold text-[#F0F2F5]">
-                            {opt.preview.species}
-                          </div>
-                          <div className="text-[11px] font-mono text-[#38C8E8]">
-                            {opt.preview.types.join(' / ')}
-                          </div>
-                          <div className="text-[11px] text-[#8793A1] font-mono truncate">
-                            {opt.preview.ability} · {opt.preview.item || 'Sem item'}
+                    Manter {branch.fromSpecies} (Não evoluir)
+                  </button>
+                </div>
+
+                <div
+                  className={`grid grid-cols-1 gap-3 ${
+                    isMultiBranch ? 'md:grid-cols-2' : 'md:max-w-md'
+                  }`}
+                >
+                  {branch.options.map((opt) => (
+                    <div
+                      key={opt.branchId}
+                      className="border border-[#28313C] hover:border-[#38C8E8]/70 rounded bg-[#111722] p-3.5 flex flex-col justify-between gap-3 transition-colors"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start gap-3">
+                          <SpriteBox
+                            dexNum={opt.preview.dexNum}
+                            species={opt.preview.species}
+                            spriteId={opt.preview.spriteId}
+                            size="md"
+                          />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="text-sm font-bold text-[#F0F2F5]">
+                              {opt.preview.species}
+                            </div>
+                            <div className="text-[11px] font-mono text-[#38C8E8]">
+                              {opt.preview.types.join(' / ')}
+                            </div>
+                            <div className="text-[11px] text-[#8793A1] font-mono truncate">
+                              {opt.preview.ability} · {opt.preview.item || 'Sem item'}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      disabled={mutatingRun}
-                      onClick={() =>
-                        onChooseBranchEvolution({
-                          partyIndex: branch.partyIndex,
-                          branchId: opt.branchId,
-                        })
-                      }
-                      className="w-full py-2 px-3 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      Evoluir para {opt.preview.species}
-                    </button>
-                  </div>
-                ))}
+                      <button
+                        type="button"
+                        disabled={mutatingRun}
+                        onClick={() =>
+                          onChooseBranchEvolution({
+                            partyIndex: branch.partyIndex,
+                            branchId: opt.branchId,
+                          })
+                        }
+                        className="w-full py-2 px-3 rounded text-xs font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        Evoluir para {opt.preview.species}
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </section>
       )}
 
@@ -2165,8 +2214,8 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 Sua Equipe Roguelike ({activeRun.party.length}/6)
               </h2>
               <p className="text-xs text-[#8793A1]">
-                Cada vitória rende moedas para a Loja da Torre, evolui sua equipe e libera +1
-                Pokémon.
+                Cada vitória rende moedas para a Loja da Torre, libera evoluções opcionais e
+                oferece +1 Pokémon.
               </p>
             </div>
             <button
@@ -2307,7 +2356,7 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  disabled={starting || mutatingRun || hasReadyPendingBranch}
+                  disabled={starting || mutatingRun}
                   onClick={onStartBattle}
                   className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded text-sm font-semibold bg-[#38C8E8] text-[#080A0E] hover:bg-[#5DD5F0] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
@@ -2315,11 +2364,6 @@ export const BossTowerView: React.FC<BossTowerViewProps> = ({
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
                       <span>Abrindo Arena...</span>
-                    </>
-                  ) : hasReadyPendingBranch ? (
-                    <>
-                      <GitBranch className="w-4 h-4" />
-                      <span>Escolha a evolução ramificada acima</span>
                     </>
                   ) : (
                     <>
