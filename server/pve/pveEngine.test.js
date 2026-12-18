@@ -1677,11 +1677,51 @@ describe('PvE Engine, Daily 3-Rentals & Roguelike Tower Integration', () => {
       format: 'singles',
       towerMode: 'classic',
     });
+    // Todos os 6 Pokémon iniciais exibidos no draft têm itens únicos (sem repetição de Eviolite/Focus Sash)
+    const starterItems = runStart.towerRun.pendingChoices.map((c) => Dex.toID(c.preview.item));
+    expect(starterItems).toHaveLength(6);
+    expect(new Set(starterItems).size).toBe(6);
+
     const starterIds = runStart.towerRun.pendingChoices.slice(0, 4).map((c) => c.choiceId);
+    const expectedPickedItems = runStart.towerRun.pendingChoices
+      .slice(0, 4)
+      .map((c) => c.preview.item);
     const afterStart = await manager.pickTowerChoice({
       userId: 'u-item-clause',
       choiceIds: starterIds,
     });
+    expect(afterStart.towerRun.party.map((p) => p.item)).toEqual(expectedPickedItems);
+
+    // Run antiga salva (como no print: Mankey, Deino, Goomy, Cleffa, Scorbunny, Larvesta sem customItem)
+    // também exibe 6 itens distintos ao carregar via getOverviewForUser
+    await storage.savePvEProfile({
+      userId: 'u-legacy-draft',
+      towerRun: {
+        runId: 'run-legacy-draft',
+        dateKey: '2026-12-18',
+        format: 'doubles',
+        towerMode: 'classic',
+        phase: 'drafting_starter',
+        currentFloor: 1,
+        floorsCleared: 0,
+        coins: 0,
+        party: [],
+        pendingChoices: [
+          { choiceId: 'c1', lineId: 'mankey', stageIndex: 0, setIndex: 1 },
+          { choiceId: 'c2', lineId: 'deino', stageIndex: 0, setIndex: 1 },
+          { choiceId: 'c3', lineId: 'goomy', stageIndex: 0, setIndex: 0 },
+          { choiceId: 'c4', lineId: 'cleffa', stageIndex: 0, setIndex: 1 },
+          { choiceId: 'c5', lineId: 'scorbunny', stageIndex: 0, setIndex: 1 },
+          { choiceId: 'c6', lineId: 'larvesta', stageIndex: 0, setIndex: 1 },
+        ],
+      },
+      towerSaves: [],
+    });
+    const legacyOverview = await manager.getOverviewForUser('u-legacy-draft', 'LegacyUser');
+    const legacyItems = legacyOverview.tower.activeRun.pendingChoices.map((c) => c.preview.item);
+    expect(legacyItems).toHaveLength(6);
+    expect(new Set(legacyItems.map((it) => Dex.toID(it))).size).toBe(6);
+
     const prof = await storage.getPvEProfile('u-item-clause');
     prof.towerRun.coins = 999;
     prof.towerRun.phase = 'reward_draft';

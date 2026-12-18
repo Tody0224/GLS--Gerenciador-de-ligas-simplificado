@@ -181,15 +181,17 @@ function pickVerifiedAltMoves(speciesName, primaryMoves, format = 'singles', pre
   return result.slice(0, 4);
 }
 
-function pickAlternateItem(primaryItem, format, isEvolved, hasStatusMove) {
+function pickAlternateItem(primaryItem, format, isEvolved, hasStatusMove, speciesName = '') {
   const candidates =
     !isEvolved
-      ? ['Eviolite', 'Focus Sash', 'Life Orb', 'Sitrus Berry']
+      ? ['Sitrus Berry', 'Life Orb', 'Eviolite', 'Focus Sash', 'Clear Amulet', 'Covert Cloak', 'Expert Belt', 'Lum Berry', 'Safety Goggles', 'Leftovers']
       : format === 'doubles'
-        ? ['Sitrus Berry', 'Focus Sash', 'Clear Amulet', 'Covert Cloak', 'Life Orb', 'Safety Goggles', 'Leftovers']
-        : ['Life Orb', 'Leftovers', 'Heavy-Duty Boots', 'Choice Scarf', 'Expert Belt', 'Focus Sash', 'Rocky Helmet'];
+        ? ['Sitrus Berry', 'Focus Sash', 'Clear Amulet', 'Covert Cloak', 'Life Orb', 'Safety Goggles', 'Leftovers', 'Wide Lens', 'Expert Belt']
+        : ['Life Orb', 'Leftovers', 'Heavy-Duty Boots', 'Choice Scarf', 'Expert Belt', 'Focus Sash', 'Rocky Helmet', 'Clear Amulet'];
 
-  for (const item of candidates) {
+  const startOffset = speciesName ? hashSeed(`${speciesName}:${format}:altItem`) % candidates.length : 0;
+  for (let i = 0; i < candidates.length; i++) {
+    const item = candidates[(startOffset + i) % candidates.length];
     if (item === primaryItem) continue;
     if (item === 'Assault Vest' && hasStatusMove) continue;
     return item;
@@ -258,7 +260,7 @@ function makeStage({
         return {
           ...primarySingles,
           label: 'Variante Tática',
-          item: pickAlternateItem(primarySingles.item, 'singles', isFinal, hasStatus),
+          item: pickAlternateItem(primarySingles.item, 'singles', isFinal, hasStatus, species),
           moves: altMoves,
         };
       })();
@@ -271,7 +273,7 @@ function makeStage({
         return {
           ...primaryDoubles,
           label: 'Variante Doubles',
-          item: pickAlternateItem(primaryDoubles.item, 'doubles', isFinal, hasStatus),
+          item: pickAlternateItem(primaryDoubles.item, 'doubles', isFinal, hasStatus, species),
           moves: altMoves,
         };
       })();
@@ -2582,6 +2584,64 @@ export function buildRoguelikePartyPreviews(party = [], format = 'singles', opti
 }
 
 /**
+ * Resolve as opções de draft/recrutamento garantindo que:
+ * - Cada opção tenha um item ÚNICO entre todas as opções exibidas (ex.: 6 itens diferentes nos 6 iniciais)
+ * - Nenhuma opção colida com os itens já equipados na equipe atual (party)
+ * - Funciona também para runs antigas salvas sem `customItem` gravado em `pendingChoices`
+ */
+export function resolveUniqueChoicePreviews(
+  choices = [],
+  party = [],
+  format = 'singles',
+  options = {}
+) {
+  const normalizedFormat = format === 'doubles' ? 'doubles' : 'singles';
+  const usedItemIds = new Set(
+    resolveUniqueTeamBuilds(party, normalizedFormat).map(({ resolved }) => Dex.toID(resolved.item))
+  );
+
+  return choices
+    .map((choice) => {
+      const member = {
+        lineId: choice.lineId,
+        stageIndex: choice.stageIndex || 0,
+        branchId: choice.branchId || null,
+        setIndex: choice.setIndex || 0,
+        levelOffset: Number(choice.levelOffset) || 0,
+        customItem: choice.customItem || null,
+        battlesWon: 0,
+      };
+      const resolved = getBuildForMember(member, normalizedFormat);
+      if (!resolved) return null;
+
+      let chosenItem = resolved.item;
+      const itemId = Dex.toID(chosenItem);
+      if (!itemId || usedItemIds.has(itemId)) {
+        chosenItem = pickSafeUniqueItemForBuild(member, resolved, usedItemIds);
+      }
+      usedItemIds.add(Dex.toID(chosenItem));
+
+      const preview = buildMemberPreview(member, normalizedFormat, {
+        ...options,
+        overrideItem: chosenItem,
+      });
+      if (!preview) return null;
+
+      return {
+        choiceId: choice.choiceId,
+        lineId: choice.lineId,
+        stageIndex: choice.stageIndex || 0,
+        branchId: choice.branchId || null,
+        setIndex: choice.setIndex || 0,
+        levelOffset: Number(choice.levelOffset) || 0,
+        customItem: chosenItem,
+        preview,
+      };
+    })
+    .filter(Boolean);
+}
+
+/**
  * Converte a equipe atual da run roguelike em PokéPaste válido para Showdown,
  * garantindo Item Clause (itens únicos) em Doubles e 0 Terastallization.
  * No modo Augments, aplica nível explícito por Pokémon (ex.: Nv. 50 + bônus de Augment).
@@ -2711,6 +2771,10 @@ export function rollSelectiveRandomChoices({
     }
   }
 
+  const usedChoiceItemIds = new Set(
+    resolveUniqueTeamBuilds(party, format).map(({ resolved }) => Dex.toID(resolved.item))
+  );
+
   return chosenLines.map((line, idx) => {
     const stageIndex = getRecruitStageForFloor(line, floorNumber, stageOpts);
     const branches = getStageBranches(line, stageIndex);
@@ -2718,10 +2782,26 @@ export function rollSelectiveRandomChoices({
       branches.length > 0 ? branches[Math.floor(rng() * branches.length)].branchId : null;
     const setIndex = Math.floor(rng() * 2);
     const levelOffset = Number(bonusLevel) || 0;
+    const memberDraft = {
+      lineId: line.lineId,
+      stageIndex,
+      branchId,
+      setIndex,
+      battlesWon: 0,
+      levelOffset,
+    };
+    const resolved = getBuildForMember(memberDraft, format);
+    let chosenItem = resolved?.item || 'Sitrus Berry';
+    const itemId = Dex.toID(chosenItem);
+    if (resolved && (!itemId || usedChoiceItemIds.has(itemId))) {
+      chosenItem = pickSafeUniqueItemForBuild(memberDraft, resolved, usedChoiceItemIds);
+    }
+    usedChoiceItemIds.add(Dex.toID(chosenItem));
+
     const preview = buildMemberPreview(
-      { lineId: line.lineId, stageIndex, branchId, setIndex, battlesWon: 0, levelOffset },
+      { ...memberDraft, customItem: chosenItem },
       format,
-      { explicitLevelBase, teamLevelBonus }
+      { explicitLevelBase, teamLevelBonus, overrideItem: chosenItem }
     );
     return {
       choiceId: `${line.lineId}-s${stageIndex}${branchId ? `-${branchId}` : ''}-v${setIndex}-${idx}`,
@@ -2730,6 +2810,7 @@ export function rollSelectiveRandomChoices({
       branchId,
       setIndex,
       levelOffset,
+      customItem: chosenItem,
       preview,
     };
   });

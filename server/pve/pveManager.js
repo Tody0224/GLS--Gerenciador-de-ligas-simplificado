@@ -33,6 +33,7 @@ import {
   isAbilityLegalForSpecies,
   isMoveLegalForSpecies,
   resolveStageFromLine,
+  resolveUniqueChoicePreviews,
   resolveUniqueTeamBuilds,
   rollSelectiveRandomChoices,
   rollTowerShopItems,
@@ -372,35 +373,15 @@ export class PvEManager {
       teamLevelBonus: mods.playerLevelBonus,
     });
 
-    const pendingChoices = (run.pendingChoices || [])
-      .map((choice) => {
-        const preview = buildMemberPreview(
-          {
-            lineId: choice.lineId,
-            stageIndex: choice.stageIndex || 0,
-            branchId: choice.branchId || null,
-            setIndex: choice.setIndex || 0,
-            levelOffset: Number(choice.levelOffset) || 0,
-            battlesWon: 0,
-          },
-          format,
-          {
-            explicitLevelBase,
-            teamLevelBonus: mods.playerLevelBonus,
-          }
-        );
-        if (!preview) return null;
-        return {
-          choiceId: choice.choiceId,
-          lineId: choice.lineId,
-          stageIndex: choice.stageIndex || 0,
-          branchId: choice.branchId || null,
-          setIndex: choice.setIndex || 0,
-          levelOffset: Number(choice.levelOffset) || 0,
-          preview,
-        };
-      })
-      .filter(Boolean);
+    const pendingChoices = resolveUniqueChoicePreviews(
+      run.pendingChoices || [],
+      run.party || [],
+      format,
+      {
+        explicitLevelBase,
+        teamLevelBonus: mods.playerLevelBonus,
+      }
+    );
 
     const pendingBranchEvolutions = (run.pendingBranchEvolutions || [])
       .map((pending) => {
@@ -928,6 +909,7 @@ export class PvEManager {
         branchId: c.branchId || null,
         setIndex: c.setIndex || 0,
         levelOffset: 0,
+        customItem: c.customItem || null,
       })),
       pendingBranchEvolutions: [],
       lastEvolutions: [],
@@ -973,6 +955,7 @@ export class PvEManager {
     }
 
     const todayDateKey = getTodayDateKey();
+    const format = run.format === 'doubles' ? 'doubles' : 'singles';
     const mods = computeAugmentModifiers(run);
     const nextParty = Array.isArray(run.party) ? run.party.map((m) => ({ ...m })) : [];
     const now = new Date().toISOString();
@@ -988,7 +971,12 @@ export class PvEManager {
         throw new Error('Escolha exatamente 4 dos 6 Pokémon Base para iniciar a Torre.');
       }
 
-      const availableById = new Map((run.pendingChoices || []).map((c) => [c.choiceId, c]));
+      const resolvedStarterChoices = resolveUniqueChoicePreviews(
+        run.pendingChoices || [],
+        [],
+        format
+      );
+      const availableById = new Map(resolvedStarterChoices.map((c) => [c.choiceId, c]));
       const pickedList = requestedIds.map((id) => availableById.get(id)).filter(Boolean);
       if (pickedList.length !== 4) {
         throw new Error('Uma ou mais opções iniciais escolhidas são inválidas.');
@@ -1008,6 +996,7 @@ export class PvEManager {
         stageIndex: 0,
         branchId: picked.branchId || null,
         setIndex: picked.setIndex || 0,
+        customItem: picked.customItem || null,
         levelOffset: 0,
         battlesWon: 0,
       }));
@@ -1062,7 +1051,12 @@ export class PvEManager {
         }
         run.pendingChoices = [];
       } else {
-        const picked = (run.pendingChoices || []).find((c) => c.choiceId === choiceId);
+        const resolvedRewardChoices = resolveUniqueChoicePreviews(
+          run.pendingChoices || [],
+          nextParty,
+          format
+        );
+        const picked = resolvedRewardChoices.find((c) => c.choiceId === choiceId);
         if (!picked) {
           throw new Error('Opção de recompensa inválida.');
         }
@@ -1071,6 +1065,7 @@ export class PvEManager {
           stageIndex: picked.stageIndex || 0,
           branchId: picked.branchId || null,
           setIndex: picked.setIndex || 0,
+          customItem: picked.customItem || null,
           levelOffset: Number(picked.levelOffset) || 0,
           battlesWon: 0,
         };
@@ -1300,6 +1295,7 @@ export class PvEManager {
       branchId: c.branchId || null,
       setIndex: c.setIndex || 0,
       levelOffset: Number(c.levelOffset) || 0,
+      customItem: c.customItem || null,
     }));
     run.updatedAt = new Date().toISOString();
 
@@ -2201,6 +2197,7 @@ export class PvEManager {
               branchId: c.branchId || null,
               setIndex: c.setIndex || 0,
               levelOffset: Number(c.levelOffset) || 0,
+              customItem: c.customItem || null,
             }));
             needsRewardDraft = true;
           }
